@@ -33,12 +33,12 @@ void UpdatePlayer(GameState& state, const char keys[]) {
 	float moveX = 0.0f;
 
 	// Aキーを押している間
-	if (keys[DIK_A] != 0 || Controller::IsLeftStickLeftDown()) {
+	if (keys[DIK_A] != 0 || Controller::IsLeftStickLeftDown() || Controller::IsDown(Controller::Button::kPadButton2)) {
 		moveX -= 1.0f;
 	}
 
 	// Dキーを押している間
-	if (keys[DIK_D] != 0 || Controller::IsLeftStickRightDown()) {
+	if (keys[DIK_D] != 0 || Controller::IsLeftStickRightDown() || Controller::IsDown(Controller::Button::kPadButton3)) {
 		moveX += 1.0f;
 	}
 
