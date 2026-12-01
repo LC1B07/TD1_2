@@ -4,12 +4,6 @@
 #include <cstring>
 #include <cmath>
 
-#pragma region .h 読み込み
-
-#include "Source/Boss/BossA/BossA.h"
-#include "Source/Boss/BossB/BossB.h"
-#include "Source/Boss/boss.h"
-
 #pragma region 読み込み
 #include "Source/Boss/BossA/BossA.h" // 鬼
 #include "Source/Boss/BossB/BossB.h" // 竜
@@ -168,6 +162,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		// 更新処理
 		// --------------------------------
 
+#ifdef USE_IMGUI
 #pragma region ImGuiのフレーム開始
 		// ウィンドウの初期サイズを設定
 		// ImGuiCond_Once == 起動後の初回だけ適用（移動・サイズ変更は可能）
@@ -228,6 +223,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		ImGui::End();
 #pragma endregion
+#endif
 
 		DrawBackground();
 
