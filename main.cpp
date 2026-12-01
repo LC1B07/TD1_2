@@ -808,6 +808,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     const int playerClashTexture = Novice::LoadTexture("./Resources/player_tubazeri.png");
     const int playerAttackL = Novice::LoadTexture("./Resources/player_attckL.png");
     const int playerAttackR = Novice::LoadTexture("./Resources/player_attckR.png");
+    const int playerAttack2R = Novice::LoadTexture("./Resources/player_attck2R.png");
+    const int playerAttack2L = Novice::LoadTexture("./Resources/player_attck2L.png");
     // 攻撃画像は斬撃を含めて横256px、縦128pxの4コマ。
     const int kPlayerAttackWidth = 256;
     const int kPlayerAttackFrames = 4;
@@ -886,6 +888,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     DashAfterimage dashImages[kDashAfterimageCount] = {};
     int dashImageIndex = 0;
     int swordSwingTimer = 0; // 残り斬撃フレーム（ゲーム速度に合わせて進める）
+    int swordComboStage = 1; // 通常攻撃の段数
+    bool swordComboQueued = false; // 二段目の先行入力
     bool swordRequest = false; // スロー中の入力を取りこぼさない
     bool normalSwordRequest = false; // 通常攻撃の予約
     bool normalSwordActive = false; // カウンター成功後は通常攻撃判定を出さない
@@ -1033,6 +1037,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                     swordRequest = false;
                     normalSwordRequest = false;
                     normalSwordActive = false;
+                    swordComboQueued = false;
+                    swordComboStage = 1;
                     swordHitBoss = false;
                     swordHitFlashTimer = 0;
                     counterWindowTimer = 0;
@@ -1090,7 +1096,13 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             if (counterCooldown > 0) --counterCooldown;
             // H（R2）の通常攻撃とカウンターを統合。連打で斬撃を上書きしない。
             if (keys[DIK_H] && !preKeys[DIK_H] && wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH &&
+                swordSwingTimer > 0 && normalSwordActive && swordComboStage == 1) {
+                swordComboQueued = true; // 一段目の途中で二段目を予約
+            }
+            if (keys[DIK_H] && !preKeys[DIK_H] && wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH &&
                 !swordRequest && swordSwingTimer == 0 && counterCooldown == 0) {
+                swordComboStage = 1;
+                swordComboQueued = false;
                 swordRequest = true;
                 normalSwordRequest = true;
                 counterArmed = true;
@@ -1365,6 +1377,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                         swordRequest = false;
                         normalSwordRequest = false;
                         normalSwordActive = false;
+                        swordComboQueued = false;
+                        swordComboStage = 1;
                     }
                     else if (dashTimer > 0) {
                         dashDodgeEffect = 20;
@@ -1531,6 +1545,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                     dashTimer = 0;
                     dashRequest = jumpRequest = false;
                     swordRequest = normalSwordRequest = normalSwordActive = false;
+                    swordComboQueued = false;
+                    swordComboStage = 1;
                     swordSwingTimer = 0;
                     counterArmed = false;
                     counterWindowTimer = 0;
@@ -1558,6 +1574,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                     dashRequest = false;
                     jumpRequest = false;
                     swordRequest = normalSwordRequest = normalSwordActive = false;
+                    swordComboQueued = false;
+                    swordComboStage = 1;
                     swordSwingTimer = 0;
                     counterArmed = false;
                     counterWindowTimer = 0;
@@ -1666,7 +1684,23 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
             if (updateGame && wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH) {
                 if (swordSwingTimer > 0) --swordSwingTimer;
-                if (swordSwingTimer == 0) normalSwordActive = false;
+                if (!normalSwordActive) swordComboQueued = false;
+                if (swordSwingTimer == 0) {
+                    if (swordComboQueued && swordComboStage == 1 && normalSwordActive) {
+                        swordComboStage = 2;
+                        swordSwingTimer = kSwordSwingFrames;
+                        swordHitBoss = false; // 二段目も一度だけ命中
+                        counterArmed = true;
+                        counterWindowTimer = kJustCounterWindow;
+                        counterCooldown = kCounterRetryCooldown;
+                    }
+                    else {
+                        normalSwordActive = false;
+                        swordComboQueued = false;
+                        swordComboStage = 1;
+                    }
+                    swordComboQueued = false;
+                }
                 if (swordRequest) {
                     swordSwingTimer = kSwordSwingFrames;
                     normalSwordActive = normalSwordRequest;
@@ -1754,7 +1788,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
                 // 座標補正後の位置と、その瞬間の画像・コマを残像に保存する。
                 if (recordDashImage) {
-                    const int attackTex = player.direction == 1 ? playerAttackR : playerAttackL;
+                    const int attackTex = swordComboStage == 2
+                        ? (player.direction == 1 ? playerAttack2R : playerAttack2L)
+                        : (player.direction == 1 ? playerAttackR : playerAttackL);
                     const bool attackPose = swordSwingTimer > 0 && attackTex >= 0;
                     int tex = attackPose ? attackTex : (player.direction == 1 ? playerIdleR : playerIdleL);
                     int frame = (playerAnimTimer / kPlayerIdleDuration) % kPlayerIdleFrames;
@@ -1765,7 +1801,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                     }
                     dashImages[dashImageIndex] = { player.x, player.y, kDashAfterimageFrames,
                         tex, frame, attackPose ? kPlayerAttackWidth : kPlayerFrameSize,
-                        attackPose ? (player.direction == 1 ? 140.0f : 116.0f) : 64.0f };
+                        attackPose ? (swordComboStage == 2 ? (player.direction == 1 ? 106.0f : 150.0f) : (player.direction == 1 ? 140.0f : 116.0f)) : 64.0f };
                     dashImageIndex = (dashImageIndex + 1) % kDashAfterimageCount;
                 }
 
@@ -1793,7 +1829,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                                 charge.y + kChargeHeight * 0.5f, 30, false };
                         }
                         // ダウン中は通常の3倍のダメージ
-                        boss.hp -= hitDownDragon ? 30 : 10;
+                        boss.hp -= swordComboStage == 2 ? (hitDownDragon ? 45 : 15) : (hitDownDragon ? 30 : 10);
                         if (boss.hp < 0) boss.hp = 0;
                         swordHitBoss = true;
                         swordHitFlashTimer = 12;
@@ -1874,6 +1910,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                             counterWindowTimer = 0;
                             swordSwingTimer = kSwordSwingFrames; // 成功時も剣を振る動きを強調
                             normalSwordActive = false; // カウンター成功後は通常攻撃扱いにしない
+                            swordComboQueued = false;
+                            swordComboStage = 1;
                             counterArmed = false;
                         }
                     }
@@ -1897,6 +1935,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                             b.reflected = true;
                             b.reflectLevel = 1;
                             normalSwordActive = false; // 1回の斬撃につき反射は1回
+                            swordComboQueued = false;
+                            swordComboStage = 1;
                             counterCooldown = 0;
                             b.trailCount = 0;
                             counterEffect = { b.x, b.y, 30, false };
@@ -1965,6 +2005,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                     counterEffect = {}; counterText = {}; counterCooldown = 0;
                     swordSwingTimer = counterWindowTimer = swordHitFlashTimer = 0;
                     swordRequest = normalSwordRequest = normalSwordActive = false;
+                    swordComboQueued = false;
+                    swordComboStage = 1;
                     swordHitBoss = counterArmed = jumpRequest = dashRequest = false;
                     dashTimer = dashCooldown = dashDodgeEffect = wireEscapeEffect = 0;
                     dashWave = {};
@@ -2576,7 +2618,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             const bool run = playerRunning && player.onGround && dashTimer == 0 &&
                 wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH && awakeningTimer == 0;
             // 攻撃を優先し、既存の斬撃タイマーに合わせて4コマを一度だけ再生する。
-            const int attackTexture = player.direction == 1 ? playerAttackR : playerAttackL;
+            const int attackTexture = swordComboStage == 2
+                ? (player.direction == 1 ? playerAttack2R : playerAttack2L)
+                : (player.direction == 1 ? playerAttackR : playerAttackL);
             const bool clashing = wire.phase == WIRE_CLASH;
             const bool attacking = (swordSwingTimer > 0 || clashing) && attackTexture >= 0;
             const bool clashSprite = clashing && playerClashTexture >= 0;
@@ -2598,7 +2642,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             // 攻撃画像の本体は右向きでx=140付近、左向きでx=116付近。
             // 待機画像と本体位置を合わせ、斬撃の余白で位置がずれないようにする。
             const float anchorX = clashSprite ? 128.0f
-                : attacking ? (player.direction == 1 ? 140.0f : 116.0f) : 64.0f;
+                : attacking ? (swordComboStage == 2 ? (player.direction == 1 ? 106.0f : 150.0f) : (player.direction == 1 ? 140.0f : 116.0f)) : 64.0f;
             const int px = (int)(player.x + kPlayerHalfWidth - anchorX * kPlayerDrawScale) + shakeX;
             const int py = (int)(player.y + kPlayerHeight - size) + shakeY;
             if (texture >= 0) {
