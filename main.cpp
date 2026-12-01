@@ -1,11 +1,15 @@
 
 #include <Novice.h>
 #include <Windows.h>
+#include <cstring>
+#include <cmath>
 
-#pragma region                       // .h 読み込み
-#include "Source/Boss/BossA/BossA.h" // 鬼
-#include "Source/Boss/BossB/BossB.h" // 竜
-#include "Source/Boss/boss.h"        // チュートリアル
+#pragma region .h 読み込み
+
+#include "Source/Boss/BossA/BossA.h"
+#include "Source/Boss/BossB/BossB.h"
+#include "Source/Boss/boss.h"
+
 #include "Source/Bullet/bullet.h"
 #include "Source/Controller/Controller.h"
 #include "Source/Effect/effect.h"
@@ -13,8 +17,8 @@
 #include "Source/Game/game.h"
 #include "Source/Player/player.h"
 #include "Source/Scene/scene.h"
-#pragma endregion
 
+#pragma endregion
 // 開発補助用　GUI
 #ifdef USE_IMGUI // #ifdef USE_IMGUI と #endif　で囲う
 #include <imgui.h>
@@ -27,6 +31,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 	// 初期化
 	Novice::Initialize(kWindowTitle, kWidth, kHeight);
+
+	// ImGuiの配置をファイルに保存・読み込みしない
+	ImGui::GetIO().IniFilename = nullptr;
 
 	// コントローラー初期化
 	Controller::Initialize();
@@ -156,8 +163,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 #pragma region ImGuiのフレーム開始
 		// ウィンドウの初期サイズを設定
-		// ImGuiCond_FirstUseEver == 初回だけサイズを指定
-		ImGui::SetNextWindowSize(ImVec2(400.0f, 200.0f), ImGuiCond_FirstUseEver);
+		// ImGuiCond_Once == 起動後の初回だけ適用（移動・サイズ変更は可能）
+		ImGui::SetNextWindowPos(ImVec2(1450.0f, 60.0f), ImGuiCond_Once);
+		ImGui::SetNextWindowSize(ImVec2(400.0f, 200.0f), ImGuiCond_Once);
+		ImGui::SetNextWindowCollapsed(false, ImGuiCond_Once);
 
 		// ImGui::Begin("Debug"); と ImGui::End();　で挟むことで、ImGuiのウィンドウを作成することができる
 		ImGui::Begin("Debug");
