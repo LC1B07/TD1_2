@@ -4,12 +4,10 @@
 #include <cstring>
 #include <cmath>
 
-#pragma region .h 読み込み
-
-#include "Source/Boss/BossA/BossA.h"
-#include "Source/Boss/BossB/BossB.h"
-#include "Source/Boss/boss.h"
-
+#pragma region 読み込み
+#include "Source/Boss/BossA/BossA.h" // 鬼
+#include "Source/Boss/BossB/BossB.h" // 竜
+#include "Source/Boss/boss.h"        // チュートリアル
 #include "Source/Bullet/bullet.h"
 #include "Source/Controller/Controller.h"
 #include "Source/Effect/effect.h"
@@ -32,6 +30,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	// 初期化
 	Novice::Initialize(kWindowTitle, kWidth, kHeight);
 
+#ifdef USE_IMGUI
+	// ImGuiの初期
 	// ImGuiの配置をファイルに保存・読み込みしない
 	ImGui::GetIO().IniFilename = nullptr;
 
@@ -101,6 +101,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.25f, 0.35f, 0.48f, 1.00f);
 	colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.35f, 0.50f, 0.68f, 1.00f);
 #pragma endregion
+#endif
 
 	// ウィンドウ情報
 	HWND gameWindow = GetActiveWindow();
@@ -161,6 +162,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		// 更新処理
 		// --------------------------------
 
+#ifdef USE_IMGUI
 #pragma region ImGuiのフレーム開始
 		// ウィンドウの初期サイズを設定
 		// ImGuiCond_Once == 起動後の初回だけ適用（移動・サイズ変更は可能）
@@ -221,6 +223,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		ImGui::End();
 #pragma endregion
+#endif
 
 		DrawBackground();
 
