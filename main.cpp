@@ -30,6 +30,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	// 初期化
 	Novice::Initialize(kWindowTitle, kWidth, kHeight);
 
+// Release する際に USE_IMGUI をコメントアウトすることで、ImGuiを無効化できる。
 #ifdef USE_IMGUI
 	// ImGuiの初期
 	// ImGuiの配置をファイルに保存・読み込みしない
@@ -101,7 +102,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.25f, 0.35f, 0.48f, 1.00f);
 	colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.35f, 0.50f, 0.68f, 1.00f);
 #pragma endregion
-#endif
+
+#endif // endif で IMGUI の有効化を終了する。
 
 	// ウィンドウ情報
 	HWND gameWindow = GetActiveWindow();
@@ -162,6 +164,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		// 更新処理
 		// --------------------------------
 
+// Release する際に USE_IMGUI をコメントアウトすることで、ImGuiを無効化できる。
 #ifdef USE_IMGUI
 #pragma region ImGuiのフレーム開始
 		// ウィンドウの初期サイズを設定
@@ -223,7 +226,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		ImGui::End();
 #pragma endregion
-#endif
+#endif // endif で IMGUI の有効化を終了する。
 
 		DrawBackground();
 
