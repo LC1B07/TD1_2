@@ -1,10 +1,16 @@
 #pragma once
 #include "../../Game/game.h"
+#include <memory>
 
-// 竜ボス担当: Stateと以下の関数の中身は、このフォルダだけで拡張できます。
 namespace BossB {
+namespace DragonDetail {
+struct Battle;
+}
+// 龍専用の状態を所有する。鬼・チュートリアルのGameStateと分離。
 struct State {
-	int frames = 0; // 仮データ。竜のHP・位置・行動状態はここへ追加。
+	State();
+	~State();
+	std::unique_ptr<DragonDetail::Battle> battle;
 };
 void Reset(State& boss);
 void Update(State& boss, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed);

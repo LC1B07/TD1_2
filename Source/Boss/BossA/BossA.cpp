@@ -933,7 +933,8 @@ void Draw(const GameState& state) {
 		const DashAfterimage& a = state.dashImages[i];
 		if (a.timer <= 0)
 			continue;
-		Novice::DrawBox((int)a.x + sx, (int)a.y + sy, 36, 48, 0.0f, WithAlpha(0x4BBFFF00u, a.timer * 9), kFillModeSolid);
+		if (!DrawPlayerAfterimage(a, sx, sy))
+			Novice::DrawBox((int)a.x + sx, (int)a.y + sy, 36, 48, 0.0f, WithAlpha(0x4BBFFF00u, a.timer * 9), kFillModeSolid);
 	}
 	if (state.dashWave.timer > 0) {
 		const int elapsed = kDashWaveFrames - state.dashWave.timer;
@@ -968,12 +969,14 @@ void Draw(const GameState& state) {
 		}
 	}
 
-	// 被弾無敵中のプレイヤーは点滅。
+	// 被弾無敵中のプレイヤーは点滅。画像がない場合は従来描画へ戻す。
 	if (state.playerInvincibleTimer == 0 || (state.playerInvincibleTimer / 5) % 2 == 0) {
-		Novice::DrawBox((int)state.player.x + sx, (int)state.player.y + sy, 36, 48, 0.0f, 0x66BFFFFFu, kFillModeSolid);
+		if (!DrawPlayerSprite(state.player, state.swordSwingTimer, sx, sy, state.boss.state == OniState::Clash)) {
+			Novice::DrawBox((int)state.player.x + sx, (int)state.player.y + sy, 36, 48, 0.0f, 0x66BFFFFFu, kFillModeSolid);
+			if (state.boss.state != OniState::Clash)
+				DrawSword(state.player, state.swordSwingTimer, sx, sy);
+		}
 	}
-	if (state.boss.state != OniState::Clash)
-		DrawSword(state.player, state.swordSwingTimer, sx, sy);
 
 	if (state.boss.state == OniState::Clash) {
 		// 金棒の途中と剣の途中が交差する専用姿勢。

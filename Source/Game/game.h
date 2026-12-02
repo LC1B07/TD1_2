@@ -74,12 +74,17 @@ struct Player {
 	int direction;
 	float velocityY;
 	bool onGround;
+	int animTimer = 0;
+	bool running = false;
 };
 
 // ダッシュ残像
 struct DashAfterimage {
 	float x, y;
 	int timer;
+	int direction = 1;
+	int animTimer = 0;
+	int swordSwingTimer = 0;
 };
 
 // ダッシュ衝撃波

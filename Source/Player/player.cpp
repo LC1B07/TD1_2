@@ -1,6 +1,7 @@
 
 #include "../Player/player.h"
 #include "../Controller/Controller.h"
+#include "../ResourceManager/ResourceManager.h"
 
 // プレイヤー更新
 void UpdatePlayer(GameState& state, const char keys[]) {
@@ -41,6 +42,14 @@ void UpdatePlayer(GameState& state, const char keys[]) {
 	if (keys[DIK_D] != 0 || Controller::IsLeftStickRightDown()) {
 		moveX += 1.0f;
 	}
+
+	// 友達の待機・走行アニメーション。物理や当たり判定とは独立。
+	const bool running = moveX != 0.0f && player.onGround && state.dashTimer == 0;
+	if (running != player.running)
+		player.animTimer = 0;
+	else
+		player.animTimer = (player.animTimer + 1) % 1800;
+	player.running = running;
 
 	// 向き
 	if (moveX < 0.0f) {
@@ -110,7 +119,7 @@ void UpdatePlayer(GameState& state, const char keys[]) {
 
 		player.velocityY = 0.0f;
 
-		state.dashImages[state.dashImageIndex] = {player.x, player.y, 14};
+		state.dashImages[state.dashImageIndex] = {player.x, player.y, 14, player.direction, player.animTimer, state.swordSwingTimer};
 
 		state.dashImageIndex = (state.dashImageIndex + 1) % kDashAfterimageCount;
 	} else {
@@ -253,4 +262,50 @@ void DrawSword(const Player& player, int swingTimer, int shakeX, int shakeY) {
 
 	// 鍔
 	Novice::DrawLine((int)(cx - dy * 7.0f), (int)(cy + dx * 7.0f), (int)(cx + dy * 7.0f), (int)(cy - dx * 7.0f), 0xFFFFFFFFu);
+}
+
+// 友達の描画基準を移植。鬼・チュートリアルの36x48当たり判定は変えないため、
+// 龍戦（38x96）の原寸スプライトに対し0.5倍で足元を合わせる。
+bool DrawPlayerSprite(const Player& player, int swingTimer, int shakeX, int shakeY, bool clashing, unsigned int color) {
+	const bool right = player.direction == 1;
+	const bool attacking = swingTimer > 0;
+	const bool run = player.running && player.onGround && !attacking && !clashing;
+	const int texture = ResourceManager::LoadTexture(
+	    clashing    ? "./Resources/player_tubazeri.png"
+	    : attacking ? (right ? "./Resources/player_attckR.png" : "./Resources/player_attckL.png")
+	    : run       ? (right ? "./Resources/Player_runR.png" : "./Resources/Player_runL.png")
+	                : (right ? "./Resources/player_idel.png" : "./Resources/player_idel_L.png"));
+	if (texture < 0)
+		return false;
+	const int kPlayerFrameSize = 128;
+	const int kPlayerAttackWidth = 256;
+	const float kPlayerDrawScale = 0.5f;
+	int frame = run ? (player.animTimer / 6) % 3 : (player.animTimer / 10) % 5;
+	if (attacking) {
+		frame = (kSwordSwingFrames - swingTimer) * 4 / kSwordSwingFrames;
+		if (frame < 0)
+			frame = 0;
+		if (frame > 3)
+			frame = 3;
+	}
+	if (clashing)
+		frame = 0;
+	const int sourceWidth = (attacking || clashing) ? kPlayerAttackWidth : kPlayerFrameSize;
+	const float anchorX = clashing ? 128.0f : attacking ? (right ? 140.0f : 116.0f) : 64.0f;
+	const int size = (int)(kPlayerFrameSize * kPlayerDrawScale);
+	const int drawWidth = (int)(sourceWidth * kPlayerDrawScale);
+	const int px = (int)(player.x + 18.0f - anchorX * kPlayerDrawScale) + shakeX;
+	const int py = (int)(player.y + 48.0f - size) + shakeY;
+	const int left = clashing && !right ? px + drawWidth : px;
+	const int rightX = clashing && !right ? px : px + drawWidth;
+	Novice::DrawQuad(left, py, rightX, py, left, py + size, rightX, py + size, frame * sourceWidth, 0, sourceWidth, kPlayerFrameSize, texture, color);
+	return true;
+}
+bool DrawPlayerAfterimage(const DashAfterimage& image, int shakeX, int shakeY) {
+	Player pose = {};
+	pose.x = image.x;
+	pose.y = image.y;
+	pose.direction = image.direction;
+	pose.animTimer = image.animTimer;
+	return DrawPlayerSprite(pose, image.swordSwingTimer, shakeX, shakeY, false, WithAlpha(0x75CFFFFFu, image.timer * 9));
 }

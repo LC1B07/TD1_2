@@ -296,7 +296,8 @@ void DrawBossScene(GameState& state) {
 			continue;
 		}
 
-		Novice::DrawBox((int)a.x + shakeX, (int)a.y + shakeY, 36, 48, 0.0f, WithAlpha(0x4BBFFF00u, a.timer * 9), kFillModeSolid);
+		if (!DrawPlayerAfterimage(a, shakeX, shakeY))
+			Novice::DrawBox((int)a.x + shakeX, (int)a.y + shakeY, 36, 48, 0.0f, WithAlpha(0x4BBFFF00u, a.timer * 9), kFillModeSolid);
 	}
 
 	// ダッシュ衝撃波
@@ -325,10 +326,13 @@ void DrawBossScene(GameState& state) {
 	}
 
 	// プレイヤー
-	Novice::DrawBox((int)state.player.x + shakeX, (int)state.player.y + shakeY, 36, 48, 0.0f, 0x66BFFFFF, kFillModeSolid);
+	if (!DrawPlayerSprite(state.player, state.swordSwingTimer, shakeX, shakeY)) {
+		Novice::DrawBox((int)state.player.x + shakeX, (int)state.player.y + shakeY, 36, 48, 0.0f, 0x66BFFFFF, kFillModeSolid);
+		DrawSword(state.player, state.swordSwingTimer, shakeX, shakeY);
+	}
 
 	// 剣
-	DrawSword(state.player, state.swordSwingTimer, shakeX, shakeY);
+	// スプライトに剣を含むため、画像がない場合のみ旧描画を使用。
 
 	// 剣の攻撃判定表示
 	if (state.normalSwordActive && state.swordSwingTimer <= kSwordHitStart && state.swordSwingTimer >= kSwordHitEnd) {
