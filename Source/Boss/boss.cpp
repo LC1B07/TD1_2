@@ -29,8 +29,8 @@ void BossShotBullet(Boss& boss, const Player& player, Bullet bullets[]) {
 			float startX = boss.x;
 			float startY = boss.y + 48.0f;
 
-			float dx = player.x + 18.0f - startX;
-			float dy = player.y + 24.0f - startY;
+			float dx = player.x + kPlayerHalfWidth - startX;
+			float dy = player.y + kPlayerHalfHeight - startY;
 
 			float length = sqrtf(dx * dx + dy * dy);
 
@@ -49,10 +49,10 @@ void BossShotBullet(Boss& boss, const Player& player, Bullet bullets[]) {
 void ResetBossBattle(Player& player, Boss& boss, Bullet bullets[]) {
 
 	// プレイヤー初期位置
-	player = {140.0f, kGroundY - 48.0f, 1, 0.0f, true};
+	player = {140.0f, kGroundY - kPlayerHeight, 1, 0.0f, true};
 
 	// ボス初期位置
-	boss = {1020.0f, 300.0f, 0};
+	boss = {1020.0f, kGroundY - 320.0f, 0}; // 旧地面からの高さを維持
 
 	// 弾を消す
 	for (int i = 0; i < kMaxBullets; ++i) {
@@ -62,7 +62,7 @@ void ResetBossBattle(Player& player, Boss& boss, Bullet bullets[]) {
 
 // チュートリアルボスの剣命中処理（攻撃判定自体はplayer.cppに共通化）。
 void CheckTutorialSwordHit(GameState& state) {
-	if (!IsSwordHitTarget(state, state.boss.x, state.boss.y, 100.0f, 120.0f)) {
+	if (!IsSwordHitTarget(state, state.boss.x, state.boss.y, kTutorialBossWidth, kTutorialBossHeight)) {
 		return;
 	}
 	state.swordHitBoss = true;

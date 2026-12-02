@@ -100,7 +100,7 @@ void UpdatePlayer(GameState& state, const char keys[]) {
 		state.dashTimer = kDashDuration;
 		state.dashCooldown = kDashCooldown;
 
-		state.dashWave = {player.x + 18.0f, player.y + 24.0f, kDashWaveFrames};
+		state.dashWave = {player.x + kPlayerHalfWidth, player.y + kPlayerHalfHeight, kDashWaveFrames};
 
 		if (player.onGround == false) {
 			player.velocityY = 0.0f;
@@ -133,9 +133,9 @@ void UpdatePlayer(GameState& state, const char keys[]) {
 	}
 
 	// 着地
-	if (player.y >= kGroundY - 48.0f) {
+	if (player.y >= kGroundY - kPlayerHeight) {
 
-		player.y = kGroundY - 48.0f;
+		player.y = kGroundY - kPlayerHeight;
 
 		player.velocityY = 0.0f;
 
@@ -154,8 +154,8 @@ void UpdatePlayer(GameState& state, const char keys[]) {
 		player.x = 0.0f;
 	}
 
-	if (player.x > kWidth - 36.0f) {
-		player.x = kWidth - 36.0f;
+	if (player.x > kWidth - kPlayerWidth) {
+		player.x = kWidth - kPlayerWidth;
 	}
 
 	if (player.y < 0.0f) {
@@ -177,8 +177,8 @@ bool IsSwordHitTarget(const GameState& state, float targetX, float targetY, floa
 		return false;
 	}
 
-	const float hitX = state.player.direction == 1 ? state.player.x + 18.0f : state.player.x + 18.0f - kSwordHitWidth;
-	const float hitY = state.player.y + 24.0f - kSwordHitHeight * 0.5f;
+	const float hitX = state.player.direction == 1 ? state.player.x + kPlayerHalfWidth : state.player.x + kPlayerHalfWidth - kSwordHitWidth;
+	const float hitY = state.player.y + kPlayerHalfHeight - kSwordHitHeight * 0.5f;
 
 	return IsHit(hitX, hitY, kSwordHitWidth, kSwordHitHeight, targetX, targetY, targetWidth, targetHeight);
 }
@@ -188,9 +188,9 @@ void DrawSword(const Player& player, int swingTimer, int shakeX, int shakeY) {
 
 	const float pi = 3.14159265f;
 
-	const float cx = player.x + 18.0f + player.direction * 12.0f + shakeX;
+	const float cx = player.x + kPlayerHalfWidth + player.direction * kSwordHandOffset + shakeX;
 
-	const float cy = player.y + 24.0f + shakeY;
+	const float cy = player.y + kPlayerHalfHeight + shakeY;
 
 	bool swinging = false;
 
@@ -264,8 +264,7 @@ void DrawSword(const Player& player, int swingTimer, int shakeX, int shakeY) {
 	Novice::DrawLine((int)(cx - dy * 7.0f), (int)(cy + dx * 7.0f), (int)(cx + dy * 7.0f), (int)(cy - dx * 7.0f), 0xFFFFFFFFu);
 }
 
-// 友達の描画基準を移植。鬼・チュートリアルの36x48当たり判定は変えないため、
-// 龍戦（38x96）の原寸スプライトに対し0.5倍で足元を合わせる。
+// 龍戦と同じ38x96判定・128px原寸スプライト。足元を地面に合わせる。
 bool DrawPlayerSprite(const Player& player, int swingTimer, int shakeX, int shakeY, bool clashing, unsigned int color) {
 	const bool right = player.direction == 1;
 	const bool attacking = swingTimer > 0;
@@ -279,7 +278,6 @@ bool DrawPlayerSprite(const Player& player, int swingTimer, int shakeX, int shak
 		return false;
 	const int kPlayerFrameSize = 128;
 	const int kPlayerAttackWidth = 256;
-	const float kPlayerDrawScale = 0.5f;
 	int frame = run ? (player.animTimer / 6) % 3 : (player.animTimer / 10) % 5;
 	if (attacking) {
 		frame = (kSwordSwingFrames - swingTimer) * 4 / kSwordSwingFrames;
@@ -294,8 +292,8 @@ bool DrawPlayerSprite(const Player& player, int swingTimer, int shakeX, int shak
 	const float anchorX = clashing ? 128.0f : attacking ? (right ? 140.0f : 116.0f) : 64.0f;
 	const int size = (int)(kPlayerFrameSize * kPlayerDrawScale);
 	const int drawWidth = (int)(sourceWidth * kPlayerDrawScale);
-	const int px = (int)(player.x + 18.0f - anchorX * kPlayerDrawScale) + shakeX;
-	const int py = (int)(player.y + 48.0f - size) + shakeY;
+	const int px = (int)(player.x + kPlayerHalfWidth - anchorX * kPlayerDrawScale) + shakeX;
+	const int py = (int)(player.y + kPlayerHeight - size) + shakeY;
 	const int left = clashing && !right ? px + drawWidth : px;
 	const int rightX = clashing && !right ? px : px + drawWidth;
 	Novice::DrawQuad(left, py, rightX, py, left, py + size, rightX, py + size, frame * sourceWidth, 0, sourceWidth, kPlayerFrameSize, texture, color);

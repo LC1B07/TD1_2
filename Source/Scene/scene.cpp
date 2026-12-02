@@ -297,7 +297,7 @@ void DrawBossScene(GameState& state) {
 		}
 
 		if (!DrawPlayerAfterimage(a, shakeX, shakeY))
-			Novice::DrawBox((int)a.x + shakeX, (int)a.y + shakeY, 36, 48, 0.0f, WithAlpha(0x4BBFFF00u, a.timer * 9), kFillModeSolid);
+			Novice::DrawBox((int)a.x + shakeX, (int)a.y + shakeY, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, WithAlpha(0x4BBFFF00u, a.timer * 9), kFillModeSolid);
 	}
 
 	// ダッシュ衝撃波
@@ -327,7 +327,7 @@ void DrawBossScene(GameState& state) {
 
 	// プレイヤー
 	if (!DrawPlayerSprite(state.player, state.swordSwingTimer, shakeX, shakeY)) {
-		Novice::DrawBox((int)state.player.x + shakeX, (int)state.player.y + shakeY, 36, 48, 0.0f, 0x66BFFFFF, kFillModeSolid);
+		Novice::DrawBox((int)state.player.x + shakeX, (int)state.player.y + shakeY, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x66BFFFFF, kFillModeSolid);
 		DrawSword(state.player, state.swordSwingTimer, shakeX, shakeY);
 	}
 
@@ -337,15 +337,15 @@ void DrawBossScene(GameState& state) {
 	// 剣の攻撃判定表示
 	if (state.normalSwordActive && state.swordSwingTimer <= kSwordHitStart && state.swordSwingTimer >= kSwordHitEnd) {
 
-		float hitX = state.player.direction == 1 ? state.player.x + 18.0f : state.player.x + 18.0f - kSwordHitWidth;
+		float hitX = state.player.direction == 1 ? state.player.x + kPlayerHalfWidth : state.player.x + kPlayerHalfWidth - kSwordHitWidth;
 
-		float hitY = state.player.y + 24.0f - kSwordHitHeight * 0.5f;
+		float hitY = state.player.y + kPlayerHalfHeight - kSwordHitHeight * 0.5f;
 
 		Novice::DrawBox((int)hitX + shakeX, (int)hitY + shakeY, (int)kSwordHitWidth, (int)kSwordHitHeight, 0.0f, 0x66EFFFFFu, kFillModeWireFrame);
 	}
 
 	// ボス
-	Novice::DrawBox((int)state.boss.x + shakeX, (int)state.boss.y + shakeY, 100, 120, 0.0f, state.bossFlash > 0 ? 0xFFFFFFFFu : 0xE15B65FF, kFillModeSolid);
+	Novice::DrawBox((int)state.boss.x + shakeX, (int)state.boss.y + shakeY, (int)kTutorialBossWidth, (int)kTutorialBossHeight, 0.0f, state.bossFlash > 0 ? 0xFFFFFFFFu : 0xE15B65FF, kFillModeSolid);
 
 	if (state.swordHitFlashTimer > 0) {
 		Novice::ScreenPrintf(560, 190, "SWORD HIT!");

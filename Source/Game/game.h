@@ -23,7 +23,17 @@ const int kWidth = 1920;
 const int kHeight = 1080;
 
 // ボス戦の設定
-const float kGroundY = 620.0f;
+// 龍戦と同じ地面・プレイヤー当たり判定・画像倍率。
+constexpr float kGroundY = 830.0f;
+constexpr float kPlayerWidth = 38.0f;
+constexpr float kPlayerHeight = 96.0f;
+constexpr float kPlayerHalfWidth = kPlayerWidth * 0.5f;
+constexpr float kPlayerHalfHeight = kPlayerHeight * 0.5f;
+constexpr float kPlayerDrawScale = 1.0f;
+constexpr float kCharacterScale = 2.0f; // 旧64px描画から128pxへ
+constexpr float kSwordHandOffset = 12.0f * kCharacterScale;
+constexpr float kTutorialBossWidth = 100.0f;
+constexpr float kTutorialBossHeight = 120.0f;
 const float kGravity = 0.55f;
 const float kJumpPower = -12.0f;
 const float kMoveSpeed = 5.0f;
@@ -37,9 +47,9 @@ const int kDashAfterimageCount = 8;
 
 // 剣
 const int kSwordSwingFrames = 16;
-const float kSwordLength = 72.0f;
-const float kSwordHitWidth = 112.0f;
-const float kSwordHitHeight = 120.0f;
+const float kSwordLength = 72.0f * kCharacterScale;
+const float kSwordHitWidth = 112.0f * kCharacterScale;
+const float kSwordHitHeight = 120.0f * kCharacterScale;
 
 const int kSwordHitStart = 14;
 const int kSwordHitEnd = 3;

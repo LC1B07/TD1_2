@@ -4,153 +4,120 @@
 // 弾の更新
 void UpdateBullets(GameState& state) {
 
-    for (int i = 0; i < kMaxBullets; ++i) {
+	for (int i = 0; i < kMaxBullets; ++i) {
 
-        Bullet& b = state.bullets[i];
+		Bullet& b = state.bullets[i];
 
-        if (!b.active) {
-            continue;
-        }
+		if (!b.active) {
+			continue;
+		}
 
-        // 反射弾の残像
-        if (b.reflected) {
+		// 反射弾の残像
+		if (b.reflected) {
 
-            for (int j = kTrailLength - 1; j > 0; --j) {
-                b.trail[j] = b.trail[j - 1];
-            }
+			for (int j = kTrailLength - 1; j > 0; --j) {
+				b.trail[j] = b.trail[j - 1];
+			}
 
-            b.trail[0] = { b.x, b.y };
+			b.trail[0] = {b.x, b.y};
 
-            if (b.trailCount < kTrailLength) {
-                ++b.trailCount;
-            }
-        }
+			if (b.trailCount < kTrailLength) {
+				++b.trailCount;
+			}
+		}
 
-        // 弾の移動
-        b.x += b.vx;
-        b.y += b.vy;
+		// 弾の移動
+		b.x += b.vx;
+		b.y += b.vy;
 
-        // カウンター判定
-        if (!b.reflected && state.justWindow) {
+		// カウンター判定
+		if (!b.reflected && state.justWindow) {
 
-            float dx = b.x - (state.player.x + 18.0f);
-            float dy = b.y - (state.player.y + 24.0f);
+			float dx = b.x - (state.player.x + kPlayerHalfWidth);
+			float dy = b.y - (state.player.y + kPlayerHalfHeight);
 
-            if (dx * dx + dy * dy <= 90.0f * 90.0f) {
+			if (dx * dx + dy * dy <= 90.0f * 90.0f) {
 
-                const bool dashJustCounter = state.dashTimer > 0;
+				const bool dashJustCounter = state.dashTimer > 0;
 
-                state.counterEffect = {
-                    b.x,
-                    b.y,
-                    30,
-                    dashJustCounter
-                };
+				state.counterEffect = {b.x, b.y, 30, dashJustCounter};
 
-                state.shakeTotalFrames = dashJustCounter
-                    ? kDashCounterShakeFrames
-                    : kCounterShakeFrames;
+				state.shakeTotalFrames = dashJustCounter ? kDashCounterShakeFrames : kCounterShakeFrames;
 
-                state.shakeMaxPower = dashJustCounter
-                    ? kDashCounterShakePower
-                    : kCounterShakePower;
+				state.shakeMaxPower = dashJustCounter ? kDashCounterShakePower : kCounterShakePower;
 
-                state.shakeTimer = state.shakeTotalFrames;
+				state.shakeTimer = state.shakeTotalFrames;
 
-                state.hitStopTimer = dashJustCounter
-                    ? kDashCounterHitStopFrames
-                    : kCounterHitStopFrames;
+				state.hitStopTimer = dashJustCounter ? kDashCounterHitStopFrames : kCounterHitStopFrames;
 
-                state.slowTimer = dashJustCounter
-                    ? kDashCounterSlowFrames
-                    : kCounterSlowFrames;
+				state.slowTimer = dashJustCounter ? kDashCounterSlowFrames : kCounterSlowFrames;
 
-                if (dashJustCounter) {
-                    state.specialFlashTimer = kDashCounterFlashFrames;
-                }
+				if (dashJustCounter) {
+					state.specialFlashTimer = kDashCounterFlashFrames;
+				}
 
-                state.gameFrameAccumulator = 0.0f;
+				state.gameFrameAccumulator = 0.0f;
 
-                state.counterCooldown = kCounterRetryCooldown;
+				state.counterCooldown = kCounterRetryCooldown;
 
-                float toBossX = state.boss.x + 50.0f - b.x;
-                float toBossY = state.boss.y + 60.0f - b.y;
+				float toBossX = state.boss.x + kTutorialBossWidth * 0.5f - b.x;
+				float toBossY = state.boss.y + kTutorialBossHeight * 0.5f - b.y;
 
-                float length = sqrtf(
-                    toBossX * toBossX +
-                    toBossY * toBossY
-                );
+				float length = sqrtf(toBossX * toBossX + toBossY * toBossY);
 
-                if (length < 0.001f) {
-                    length = 1.0f;
-                }
+				if (length < 0.001f) {
+					length = 1.0f;
+				}
 
-                const float reflectedSpeed = dashJustCounter
-                    ? kDashCounterBulletSpeed
-                    : kCounterBulletSpeed;
+				const float reflectedSpeed = dashJustCounter ? kDashCounterBulletSpeed : kCounterBulletSpeed;
 
-                b.vx = toBossX / length * reflectedSpeed;
-                b.vy = toBossY / length * reflectedSpeed;
+				b.vx = toBossX / length * reflectedSpeed;
+				b.vy = toBossY / length * reflectedSpeed;
 
-                b.reflected = true;
-                b.dashReflected = dashJustCounter;
+				b.reflected = true;
+				b.dashReflected = dashJustCounter;
 
-                b.trailCount = 0;
+				b.trailCount = 0;
 
-                state.counterWindowTimer = 0;
+				state.counterWindowTimer = 0;
 
-                state.swordSwingTimer = kSwordSwingFrames;
+				state.swordSwingTimer = kSwordSwingFrames;
 
-                state.normalSwordActive = false;
-                state.counterArmed = false;
-            }
-        }
+				state.normalSwordActive = false;
+				state.counterArmed = false;
+			}
+		}
 
-        // 画面外
-        if (
-            b.x < -20 || b.x > kWidth + 20 ||
-            b.y < -20 || b.y > kHeight + 20
-            ) {
+		// 画面外
+		if (b.x < -20 || b.x > kWidth + 20 || b.y < -20 || b.y > kHeight + 20) {
 
-            b.active = false;
-            continue;
-        }
+			b.active = false;
+			continue;
+		}
 
-        // ボスへの命中
-        if (
-            b.reflected &&
-            IsHit(
-                state.boss.x, state.boss.y, 100, 120,
-                b.x - 8, b.y - 8, 16, 16
-            )
-            ) {
+		// ボスへの命中
+		if (b.reflected && IsHit(state.boss.x, state.boss.y, kTutorialBossWidth, kTutorialBossHeight, b.x - 8, b.y - 8, 16, 16)) {
 
-            b.active = false;
+			b.active = false;
 
-            state.bossFlash = 12;
+			state.bossFlash = 12;
 
-            if (b.dashReflected) {
+			if (b.dashReflected) {
 
-                state.specialImpactX = b.x;
-                state.specialImpactY = b.y;
+				state.specialImpactX = b.x;
+				state.specialImpactY = b.y;
 
-                state.specialImpactTimer = kDashCounterImpactFrames;
-            }
+				state.specialImpactTimer = kDashCounterImpactFrames;
+			}
 
-            continue;
-        }
+			continue;
+		}
 
-        // プレイヤーへの命中
-        if (
-            !b.reflected &&
-            IsHit(
-                state.player.x, state.player.y, 36, 48,
-                b.x - 8, b.y - 8, 16, 16
-            )
-            ) {
+		// プレイヤーへの命中
+		if (!b.reflected && IsHit(state.player.x, state.player.y, kPlayerWidth, kPlayerHeight, b.x - 8, b.y - 8, 16, 16)) {
 
-            b.active = false;
-            continue;
-        }
-    }
+			b.active = false;
+			continue;
+		}
+	}
 }
