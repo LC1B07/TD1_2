@@ -61,9 +61,6 @@
     <ClCompile Include="Source\Boss\BossB\BossB.cpp">
       <Filter>KamataEngine\ソース ファイル</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Boss\BossTutorial\BossTutorial.cpp">
-      <Filter>KamataEngine\ソース ファイル</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="C:\KamataEngine\DirectXGame\audio\Audio.h">
@@ -174,7 +171,7 @@
     <ClInclude Include="Source\Boss\BossB\BossB.h">
       <Filter>KamataEngine\ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Boss\BossTutorial\BossTutorial.h">
+    <ClInclude Include="Source\Boss\boss.h">
       <Filter>KamataEngine\ヘッダー ファイル</Filter>
     </ClInclude>
   </ItemGroup>
