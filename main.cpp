@@ -4,7 +4,7 @@
 #include <cstring>
 #include <cmath>
 
-#pragma region 読み込み
+#pragma region                       
 #include "Source/Boss/BossA/BossA.h" // 鬼
 #include "Source/Boss/BossB/BossB.h" // 竜
 #include "Source/Boss/boss.h"        // チュートリアル
