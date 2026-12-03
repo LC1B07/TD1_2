@@ -186,9 +186,9 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Boss\boss.cpp" />
     <ClCompile Include="Source\Boss\BossA\BossA.cpp" />
     <ClCompile Include="Source\Boss\BossB\BossB.cpp" />
+    <ClCompile Include="Source\Boss\BossTutorial\BossTutorial.cpp" />
     <ClCompile Include="Source\Controller\Controller.cpp" />
     <ClCompile Include="Source\Bullet\bullet.cpp" />
     <ClCompile Include="C:\KamataEngine\Adapter\Novice.cpp" />
@@ -198,12 +198,13 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Source\Player\player.cpp" />
     <ClCompile Include="Source\Scene\scene.cpp" />
+    <ClCompile Include="TD1_2\Source\Boss\boss.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\DirectXGame\3d\Camera.h" />
-    <ClInclude Include="Source\Boss\boss.h" />
     <ClInclude Include="Source\Boss\BossA\BossA.h" />
     <ClInclude Include="Source\Boss\BossB\BossB.h" />
+    <ClInclude Include="Source\Boss\BossTutorial\BossTutorial.h" />
     <ClInclude Include="Source\Controller\Controller.h" />
     <ClInclude Include="Source\Bullet\bullet.h" />
     <ClInclude Include="C:\KamataEngine\DirectXGame\base\StringUtility.h" />
@@ -237,6 +238,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Game\game.h" />
     <ClInclude Include="Source\Player\player.h" />
     <ClInclude Include="Source\Scene\scene.h" />
+    <ClInclude Include="TD1_2\Source\Boss\boss.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

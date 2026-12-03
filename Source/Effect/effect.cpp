@@ -1,5 +1,5 @@
 
-#include "../Effect/effect.h"
+#include "effect.h"
 #include <cmath>
 
 // 演出タイマー更新

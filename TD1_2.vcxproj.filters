@@ -52,17 +52,17 @@
     <ClCompile Include="Source\Boss\BossB\BossB.cpp">
       <Filter>KamataEngine\ソース ファイル</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Boss\boss.cpp">
-      <Filter>KamataEngine\ソース ファイル</Filter>
-    </ClCompile>
     <ClCompile Include="Source\Boss\BossA\BossA.cpp">
       <Filter>KamataEngine\ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\Boss\BossB\BossB.cpp">
       <Filter>KamataEngine\ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="TD1_2\Source\Boss\boss.cpp">
+      <Filter>KamataEngine</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Boss\BossTutorial\BossTutorial.cpp">
-      <Filter>KamataEngine\ソース ファイル</Filter>
+      <Filter>KamataEngine</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -174,8 +174,7 @@
     <ClInclude Include="Source\Boss\BossB\BossB.h">
       <Filter>KamataEngine\ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Boss\BossTutorial\BossTutorial.h">
-      <Filter>KamataEngine\ヘッダー ファイル</Filter>
-    </ClInclude>
+    <ClInclude Include="TD1_2\Source\Boss\boss.h" />
+    <ClInclude Include="Source\Boss\BossTutorial\BossTutorial.h" />
   </ItemGroup>
 </Project>
