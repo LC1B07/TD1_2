@@ -146,7 +146,7 @@ int GetRecovery(const Boss& boss) {
 }
 float GetChargeSpeed(const Boss& boss) { return boss.isEnraged ? kEnragedChargeSpeed : kOniChargeSpeed; }
 
-// 毎回の突進開始前に、プレイヤーの現在位置を見て向きを決める。
+// 次の突進の予兆に入る際に、プレイヤーの現在位置を見て向きを決める。
 void FaceChargeTarget(Boss& boss, const Player& player) {
 	const float dx = player.x + kPlayerHalfWidth - (boss.x + kOniWidth * 0.5f);
 	if (dx < 0.0f)
@@ -627,10 +627,8 @@ void UpdateBoss(GameState& state) {
 		break;
 
 	case OniState::Telegraph:
-		// 突進のみ予兆中にプレイヤーを追い、開始時の方向で走り切る。
-		// 振り下ろし・薙ぎ払いなどの予兆中は従来通り方向を固定する。
-		if (boss.attack == OniAttack::Charge)
-			FaceChargeTarget(boss, state.player);
+		// 予兆に入った時点の方向を固定し、予兆中も突進中も向き直らない。
+		// 連続突進では次の予兆に入る際にだけ方向を決め直す。
 		--boss.stateTimer;
 		if (boss.stateTimer <= 0) {
 			boss.state = OniState::Attack;
@@ -669,7 +667,7 @@ void UpdateBoss(GameState& state) {
 		if (boss.stateTimer <= 0 || (boss.attack == OniAttack::Charge && boss.isEnraged && ((boss.direction == -1 && boss.x <= 0.0f) || (boss.direction == 1 && boss.x >= kWidth - kOniWidth)))) {
 			if (boss.isEnraged && boss.attack == OniAttack::Charge && boss.chargeCount < 3) {
 				++boss.chargeCount;
-				// 折り返し固定ではなく、次の突進もプレイヤーを狙う。
+				// 次の予兆に入る瞬間だけプレイヤーを狙い、以降は方向を固定。
 				FaceChargeTarget(boss, state.player);
 				boss.state = OniState::Telegraph;
 				boss.stateTimer = GetWindup(boss);
