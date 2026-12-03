@@ -1,6 +1,4 @@
 #pragma once
-
-#include <Novice.h>
 #include "../../Game/game.h"
 #include <memory>
 

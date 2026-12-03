@@ -19,12 +19,15 @@ struct SpritePose {
 SpritePose GetPlayerPose(const PlayerState& state, bool clashing, bool allowRun, int clashTimer) {
 	const Player& player = state.player;
 	const bool right = player.direction == 1;
-	const bool run = allowRun && player.running && player.onGround && state.dashTimer == 0 && !clashing;
+	const bool run = allowRun && state.swordSwingTimer == 0 && player.running && player.onGround && state.dashTimer == 0 && !clashing;
 	const bool second = state.swordComboStage == 2;
+	const bool third = state.swordComboStage == 3;
 	int attackTexture = -1;
 	if (state.swordSwingTimer > 0 || clashing)
 		attackTexture = ResourceManager::LoadTexture(
-		    second ? (right ? "./Resources/player_attck2R.png" : "./Resources/player_attck2L.png") : (right ? "./Resources/player_attckR.png" : "./Resources/player_attckL.png"));
+		    third    ? (right ? "./Resources/player_keriR.png" : "./Resources/player_keriL.png")
+		    : second ? (right ? "./Resources/player_attck2R.png" : "./Resources/player_attck2L.png")
+		             : (right ? "./Resources/player_attckR.png" : "./Resources/player_attckL.png"));
 	if (clashing) {
 		const int tex = ResourceManager::LoadTexture("./Resources/player_tubazeri.png");
 		if (tex >= 0)
@@ -36,7 +39,7 @@ SpritePose GetPlayerPose(const PlayerState& state, bool clashing, bool allowRun,
 			frame = 0;
 		if (frame >= kPlayerAttackFrames)
 			frame = kPlayerAttackFrames - 1;
-		return {attackTexture, frame, kPlayerAttackWidth, second ? (right ? 106.0f : 150.0f) : (right ? 140.0f : 116.0f), false};
+		return {attackTexture, frame, kPlayerAttackWidth, third ? (right ? 100.0f : 156.0f) : second ? (right ? 106.0f : 150.0f) : (right ? 140.0f : 116.0f), false};
 	}
 	const int tex =
 	    ResourceManager::LoadTexture(run ? (right ? "./Resources/Player_runR.png" : "./Resources/Player_runL.png") : (right ? "./Resources/player_idel.png" : "./Resources/player_idel_L.png"));
@@ -109,7 +112,7 @@ void QueuePlayerInput(PlayerState& state, const PlayerInput& input, PlayerAttack
 	}
 	if (!input.attackPressed)
 		return;
-	if (state.normalSwordActive && state.swordSwingTimer > 0 && state.swordComboStage == 1) {
+	if (state.normalSwordActive && state.swordSwingTimer > 0 && state.swordComboStage < 3) {
 		state.swordComboQueued = true;
 	} else if (state.swordRequest && state.normalSwordRequest && state.swordSwingTimer == 0) {
 		state.swordComboQueued = true; // 停止中の二段目入力も保持
@@ -126,6 +129,8 @@ void TickPlayerTimers(PlayerState& state) {
 		--state.dashCooldown;
 	if (state.dashWave.timer > 0)
 		--state.dashWave.timer;
+	if (state.kickWave.timer > 0)
+		--state.kickWave.timer;
 	for (auto& image : state.dashImages)
 		if (image.timer > 0)
 			--image.timer;
@@ -156,6 +161,7 @@ void CancelPlayerActions(PlayerState& state) {
 	state.counterArmed = false;
 	state.counterWindowTimer = 0;
 	state.player.running = false;
+	state.kickWave = {};
 }
 
 bool UpdatePlayer(PlayerState& state, const PlayerInput& input, PlayerAttackMode mode) {
@@ -164,10 +170,10 @@ bool UpdatePlayer(PlayerState& state, const PlayerInput& input, PlayerAttackMode
 	if (!state.normalSwordActive && !state.normalSwordRequest)
 		state.swordComboQueued = false;
 	if (state.swordSwingTimer == 0 && !state.swordRequest) {
-		if (state.swordComboQueued && state.swordComboStage == 1 && state.normalSwordActive) {
-			state.swordComboStage = 2;
+		if (state.swordComboQueued && state.swordComboStage < 3 && state.normalSwordActive) {
+			++state.swordComboStage;
 			state.swordSwingTimer = kSwordSwingFrames;
-			state.swordHitBoss = false; // 二段目も一度だけ命中
+			state.swordHitBoss = false; // 各段で一度だけ命中
 			if (mode == PlayerAttackMode::CombinedCounter)
 				ArmCounter(state);
 		} else {
@@ -268,6 +274,11 @@ bool UpdatePlayer(PlayerState& state, const PlayerInput& input, PlayerAttackMode
 			state.player.velocityY = 0.0f;
 	}
 
+	// 三段目の2コマ目に入った瞬間だけ、蹴りの衝撃波を発生させる。
+	if (state.normalSwordActive && state.swordComboStage == 3 && state.swordSwingTimer == kSwordSwingFrames - 4) {
+		state.kickWaveDirection = state.player.direction;
+		state.kickWave = {state.player.x + kPlayerHalfWidth + state.kickWaveDirection * 35.0f, state.player.y + kPlayerHalfHeight, kKickWaveFrames};
+	}
 	// 座標補正後の位置と、その瞬間の画像・コマを残像に保存する。
 	if (recordDashImage) {
 		const SpritePose pose = GetPlayerPose(state, false, false, 0);
@@ -277,12 +288,199 @@ bool UpdatePlayer(PlayerState& state, const PlayerInput& input, PlayerAttackMode
 	return recordDashImage;
 }
 
-bool IsSwordHitTarget(const PlayerState& state, float targetX, float targetY, float targetWidth, float targetHeight, float hitWidth, float hitHeight) {
-	if (state.swordHitBoss || !state.normalSwordActive || state.swordSwingTimer > kSwordHitStart || state.swordSwingTimer < kSwordHitEnd)
+namespace {
+// 1・2段目は右向き実画像の青い斬撃を8px単位で抽出したコマ別判定。
+// 左向きは画像と同じように反転。3段目は画像未提供のため仮の足先判定。
+struct AttackBox {
+	float x, y, w, h;
+};
+constexpr float kAttackHitPadding = 3.0f;
+constexpr AttackBox kAttack1_0[] = {
+    {24, 48, 40, 8},
+    {8,  56, 88, 8},
+    {0,  64, 80, 8},
+    {0,  72, 48, 8},
+    {64, 72, 24, 8},
+    {8,  80, 80, 8},
+    {24, 88, 40, 8}
+};
+constexpr AttackBox kAttack1_1[] = {
+    {184, 8,  40,  8},
+    {160, 16, 80,  8},
+    {152, 24, 88,  8},
+    {152, 32, 16,  8},
+    {176, 32, 64,  8},
+    {168, 40, 64,  8},
+    {40,  48, 32,  8},
+    {152, 48, 72,  8},
+    {32,  56, 64,  8},
+    {120, 56, 96,  8},
+    {24,  64, 64,  8},
+    {104, 64, 104, 8},
+    {24,  72, 168, 8},
+    {24,  80, 152, 8},
+    {40,  88, 104, 8}
+};
+constexpr AttackBox kAttack1_2[] = {
+    {184, 8,  40,  8 },
+    {160, 16, 80,  8 },
+    {152, 24, 88,  8 },
+    {152, 32, 16,  8 },
+    {184, 32, 56,  8 },
+    {184, 40, 40,  16},
+    {48,  56, 48,  8 },
+    {144, 56, 72,  8 },
+    {32,  64, 40,  8 },
+    {136, 64, 64,  8 },
+    {24,  72, 48,  8 },
+    {80,  72, 112, 8 },
+    {24,  80, 56,  8 },
+    {88,  80, 64,  8 },
+    {48,  88, 80,  8 }
+};
+constexpr AttackBox kAttack1_3[] = {
+    {184, 8,  40, 8},
+    {160, 16, 80, 8},
+    {152, 24, 88, 8},
+    {152, 32, 16, 8},
+    {184, 32, 40, 8},
+    {232, 32, 8,  8},
+    {184, 40, 24, 8},
+    {216, 40, 8,  8},
+    {192, 48, 32, 8},
+    {184, 56, 32, 8},
+    {160, 64, 40, 8},
+    {152, 72, 8,  8},
+    {168, 72, 8,  8},
+    {184, 72, 8,  8},
+    {136, 80, 16, 8}
+};
+constexpr AttackBox kAttack2_0[] = {
+    {48, 8,  40, 8 },
+    {32, 16, 56, 16},
+    {32, 32, 8,  8 },
+    {48, 32, 40, 8 },
+    {48, 40, 8,  8 },
+    {64, 40, 16, 8 },
+    {48, 48, 24, 8 }
+};
+constexpr AttackBox kAttack2_1[] = {
+    {56,  8,   40, 8 },
+    {40,  16,  56, 8 },
+    {136, 16,  16, 8 },
+    {32,  24,  56, 16},
+    {136, 24,  32, 8 },
+    {136, 32,  40, 8 },
+    {56,  40,  40, 8 },
+    {112, 40,  72, 16},
+    {120, 56,  72, 8 },
+    {136, 64,  64, 8 },
+    {144, 72,  56, 16},
+    {104, 80,  24, 8 },
+    {112, 88,  24, 8 },
+    {152, 88,  48, 8 },
+    {120, 96,  80, 8 },
+    {136, 104, 64, 8 }
+};
+constexpr AttackBox kAttack2_2[] = {
+    {56,  8,   40, 8 },
+    {40,  16,  48, 8 },
+    {136, 16,  8,  8 },
+    {32,  24,  56, 16},
+    {136, 24,  24, 8 },
+    {136, 32,  32, 8 },
+    {56,  40,  40, 8 },
+    {112, 40,  72, 16},
+    {120, 56,  72, 8 },
+    {144, 64,  48, 8 },
+    {144, 72,  56, 16},
+    {104, 80,  24, 8 },
+    {112, 88,  24, 8 },
+    {152, 88,  48, 8 },
+    {120, 96,  80, 8 },
+    {136, 104, 64, 8 }
+};
+constexpr AttackBox kAttack2_3[] = {
+    {48,  16,  8,  8 },
+    {40,  32,  16, 8 },
+    {152, 32,  8,  8 },
+    {56,  40,  8,  8 },
+    {144, 40,  24, 8 },
+    {136, 48,  32, 8 },
+    {144, 56,  40, 16},
+    {144, 72,  48, 8 },
+    {104, 80,  24, 8 },
+    {144, 80,  32, 8 },
+    {184, 80,  16, 8 },
+    {112, 88,  24, 8 },
+    {152, 88,  48, 8 },
+    {120, 96,  80, 8 },
+    {136, 104, 64, 8 }
+};
+constexpr AttackBox kAttack3_0[] = {
+    {112, 53, 31, 29}
+};
+constexpr AttackBox kAttack3_1[] = {
+    {115, 48, 70, 32}
+};
+constexpr AttackBox kAttack3_2[] = {
+    {115, 49, 60, 32}
+};
+constexpr AttackBox kAttack3_3[] = {
+    {112, 54, 30, 29}
+};
+struct AttackBoxList {
+	const AttackBox* boxes;
+	int count;
+};
+template<int N> constexpr AttackBoxList BoxList(const AttackBox (&boxes)[N]) { return {boxes, N}; }
+constexpr AttackBoxList kAttackBoxes[3][4] = {
+    {BoxList(kAttack1_0), BoxList(kAttack1_1), BoxList(kAttack1_2), BoxList(kAttack1_3)},
+    {BoxList(kAttack2_0), BoxList(kAttack2_1), BoxList(kAttack2_2), BoxList(kAttack2_3)},
+    {BoxList(kAttack3_0), BoxList(kAttack3_1), BoxList(kAttack3_2), BoxList(kAttack3_3)}
+};
+bool IsAttackHitActive(const PlayerState& state) { return state.normalSwordActive && state.swordSwingTimer <= kSwordHitStart && state.swordSwingTimer >= kSwordHitEnd; }
+AttackBoxList GetAttackBoxes(const PlayerState& state) {
+	const int stage = state.swordComboStage >= 1 && state.swordComboStage <= 3 ? state.swordComboStage : 1;
+	int frame = (kSwordSwingFrames - state.swordSwingTimer) * kPlayerAttackFrames / kSwordSwingFrames;
+	if (frame < 0)
+		frame = 0;
+	if (frame >= kPlayerAttackFrames)
+		frame = kPlayerAttackFrames - 1;
+	return kAttackBoxes[stage - 1][frame];
+}
+AttackBox ToWorldAttackBox(const PlayerState& state, const AttackBox& b) {
+	const float anchor = state.swordComboStage == 3 ? 100.0f : state.swordComboStage == 2 ? 106.0f : 140.0f;
+	const float localX = state.player.direction == 1 ? b.x - anchor : anchor - b.x - b.w;
+	return {
+	    state.player.x + kPlayerHalfWidth + (localX - kAttackHitPadding) * kPlayerDrawScale, state.player.y + kPlayerHeight + (b.y - kPlayerFrameSize - kAttackHitPadding) * kPlayerDrawScale,
+	    (b.w + kAttackHitPadding * 2) * kPlayerDrawScale, (b.h + kAttackHitPadding * 2) * kPlayerDrawScale};
+}
+} // namespace
+bool IsSwordHitTarget(const PlayerState& state, float targetX, float targetY, float targetWidth, float targetHeight, float* hitX, float* hitY) {
+	if (state.swordHitBoss || !IsAttackHitActive(state))
 		return false;
-	const float hitX = state.player.x + kPlayerHalfWidth - (state.player.direction == -1 ? hitWidth : 0.0f);
-	const float hitY = state.player.y + kPlayerHalfHeight - hitHeight * 0.5f;
-	return IsHit(hitX, hitY, hitWidth, hitHeight, targetX, targetY, targetWidth, targetHeight);
+	const auto list = GetAttackBoxes(state);
+	for (int i = 0; i < list.count; ++i) {
+		const auto b = ToWorldAttackBox(state, list.boxes[i]);
+		if (!IsHit(b.x, b.y, b.w, b.h, targetX, targetY, targetWidth, targetHeight))
+			continue;
+		if (hitX)
+			*hitX = (fmaxf(b.x, targetX) + fminf(b.x + b.w, targetX + targetWidth)) * 0.5f;
+		if (hitY)
+			*hitY = (fmaxf(b.y, targetY) + fminf(b.y + b.h, targetY + targetHeight)) * 0.5f;
+		return true;
+	}
+	return false;
+}
+void DrawPlayerAttackHitboxes(const PlayerState& state, int shakeX, int shakeY) {
+	if (!IsAttackHitActive(state))
+		return;
+	const auto list = GetAttackBoxes(state);
+	for (int i = 0; i < list.count; ++i) {
+		const auto b = ToWorldAttackBox(state, list.boxes[i]);
+		Novice::DrawBox((int)b.x + shakeX, (int)b.y + shakeY, (int)b.w, (int)b.h, 0.0f, 0x66EFFFFFu, kFillModeWireFrame);
+	}
 }
 
 // 剣の描画
@@ -368,7 +566,15 @@ void DrawSword(const Player& player, int swingTimer, int shakeX, int shakeY, flo
 
 bool DrawPlayerSprite(const PlayerState& state, int shakeX, int shakeY, bool clashing, unsigned int color, bool allowRun, int clashTimer) {
 	const SpritePose pose = GetPlayerPose(state, clashing, allowRun, clashTimer);
-	return DrawPose(state.player.x, state.player.y, pose, shakeX, shakeY, color);
+	const bool drawn = DrawPose(state.player.x, state.player.y, pose, shakeX, shakeY, color);
+	// 3段目画像が未配置でも、待機画像と簡易の蹴り描画で動作確認できる。
+	if (drawn && !clashing && state.swordComboStage == 3 && state.swordSwingTimer > 0 && pose.sourceWidth == kPlayerFrameSize) {
+		const float reach = state.swordSwingTimer <= 12 && state.swordSwingTimer >= 5 ? 74.0f : 35.0f;
+		const int x = (int)(state.player.x + kPlayerHalfWidth) + shakeX;
+		const int y = (int)(state.player.y + 35.0f) + shakeY;
+		Novice::DrawLine(x, y + 10, x + (int)(state.player.direction * reach), y - 2, color);
+	}
+	return drawn;
 }
 void DrawPlayerDashEffects(const PlayerState& state, int shakeX, int shakeY) {
 	// リングバッファの古い残像から描画する。
@@ -391,5 +597,32 @@ void DrawPlayerDashEffects(const PlayerState& state, int shakeX, int shakeY) {
 			Novice::DrawEllipse(cx, cy, radius - 18, radius - 18, 0.0f, WithAlpha(0xC5F7FF00u, alpha / 2), kFillModeWireFrame);
 		if (elapsed < 4)
 			Novice::DrawEllipse(cx, cy, 22 + elapsed * 5, 22 + elapsed * 5, 0.0f, WithAlpha(0xFFFFFFFFu, 140 - elapsed * 35), kFillModeWireFrame);
+	}
+}
+
+// 友達の蹴り衝撃波を全シーンで共通描画（演出のみ）。
+void DrawPlayerKickWave(const PlayerState& state, int shakeX, int shakeY) {
+	const auto& kickWave = state.kickWave;
+	const int kickWaveDirection = state.kickWaveDirection;
+	if (kickWave.timer > 0) {
+		const int elapsed = kKickWaveFrames - kickWave.timer;
+		const float t = (float)elapsed / kKickWaveFrames;
+		const float cx = kickWave.x + kickWaveDirection * elapsed * kKickWaveSpeed + shakeX;
+		const float cy = kickWave.y + shakeY;
+		const float rx = 18.0f + 28.0f * t;
+		const float ry = 30.0f + 65.0f * t;
+		const int alpha = (int)(230.0f * (1.0f - t));
+		Novice::SetBlendMode(kBlendModeAdd);
+		for (int layer = 0; layer < 3; ++layer) {
+			const float offset = (float)layer * 5.0f;
+			const unsigned int color = WithAlpha(layer == 0 ? 0xC5F4FF00u : 0x247BFF00u, layer == 0 ? alpha : alpha / 2);
+			for (int i = 0; i < 24; ++i) {
+				const float a = -1.35f + 2.7f * i / 24.0f;
+				const float b = -1.35f + 2.7f * (i + 1) / 24.0f;
+				Novice::DrawLine(
+				    (int)(cx + kickWaveDirection * (cosf(a) * rx - offset)), (int)(cy + sinf(a) * ry), (int)(cx + kickWaveDirection * (cosf(b) * rx - offset)), (int)(cy + sinf(b) * ry), color);
+			}
+		}
+		Novice::SetBlendMode(kBlendModeNormal);
 	}
 }

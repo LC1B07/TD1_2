@@ -1,4 +1,4 @@
-#include "BossTutorial.h"
+﻿#include "BossTutorial.h"
 
 #include "../../Player/player.h"
 #include "../../Controller/Controller.h"
@@ -279,14 +279,8 @@ void Draw(const State& tutorial, const GameState& gameState) {
 	Novice::DrawBox((int)gameState.player.x + shakeX, (int)gameState.player.y + shakeY, 36, 48, 0.0f, 0x66BFFFFFu, kFillModeSolid);
 	DrawSword(gameState.player, gameState.swordSwingTimer, shakeX, shakeY);
 
-	if (gameState.normalSwordActive && gameState.swordSwingTimer <= kSwordHitStart && gameState.swordSwingTimer >= kSwordHitEnd) {
-		const float hitX = gameState.player.direction == 1
-			? gameState.player.x + 18.0f
-			: gameState.player.x + 18.0f - kSwordHitWidth;
-		const float hitY = gameState.player.y + 24.0f - kSwordHitHeight * 0.5f;
-		Novice::DrawBox((int)hitX + shakeX, (int)hitY + shakeY, (int)kSwordHitWidth, (int)kSwordHitHeight,
-			0.0f, 0x66EFFFFFu, kFillModeWireFrame);
-	}
+	// プレイヤー側のコマ別攻撃判定を共通描画する。
+	DrawPlayerAttackHitboxes(gameState, shakeX, shakeY);
 
 	// 現在のエリアの敵
 	if (enemy.alive) {

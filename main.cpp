@@ -19,8 +19,6 @@
 #include <cstdlib>
 #include <ctime>
 #pragma endregion
-
-#pragma endregion
 // 開発補助用　GUI
 #ifdef USE_IMGUI // #ifdef USE_IMGUI と #endif　で囲う
 #include <imgui.h>
@@ -109,8 +107,6 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.35f, 0.50f, 0.68f, 1.00f);
 #pragma endregion
 #endif
-
-#endif // endif で IMGUI の有効化を終了する。
 
 	// ウィンドウ情報
 	HWND gameWindow = GetActiveWindow();

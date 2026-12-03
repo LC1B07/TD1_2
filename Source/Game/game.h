@@ -45,17 +45,15 @@ const float kDashSpeed = 16.0f;
 const int kDashDuration = 10;
 const int kDashCooldown = 30;
 const int kDashWaveFrames = 18;
+const int kKickWaveFrames = 18; // 三段目の衝撃波（演出専用）
+const float kKickWaveSpeed = 8.0f;
 const int kDashAfterimageCount = 8;
 const int kDashAfterimageFrames = 18;
 
 // 剣
 const int kSwordSwingFrames = 16;
 const float kSwordLength = 72.0f * kCharacterScale;
-const float kSwordHitWidth = 112.0f * kCharacterScale;
-const float kSwordHitHeight = 120.0f * kCharacterScale;
-// 龍の既存判定は別設定として保持。鬼・チュートリアルのバランスを壊さない。
-const float kDragonSwordHitWidth = 100.0f;
-const float kDragonSwordHitHeight = 100.0f;
+// 通常攻撃判定はplayer.cppのコマ別判定へ移動。
 
 const int kSwordHitStart = 14;
 const int kSwordHitEnd = 3;
@@ -121,6 +119,8 @@ struct PlayerState {
 	int dashCooldown = 0;
 	float dashDirX = 0.0f, dashDirY = 0.0f;
 	DashWave dashWave = {};
+	DashWave kickWave = {};
+	int kickWaveDirection = 1;
 	DashAfterimage dashImages[kDashAfterimageCount] = {};
 	int dashImageIndex = 0;
 	int swordSwingTimer = 0;
@@ -139,13 +139,25 @@ struct PlayerState {
 // 鬼ボスの状態（チュートリアルの射撃ボスとは独立して使用）
 enum class OniState { Idle, Move, Telegraph, Attack, Recovery, Dead, Down, Roar, Clash };
 
-enum class OniAttack { Smash, Sweep, Charge };
+enum class OniAttack { Smash, Sweep, Charge, JumpSlam };
 
 // 鬼専用のダメージ表示
 struct OniDamagePopup {
 	float x, y;
 	int damage;
 	int timer;
+};
+
+// 鬼の着地衝撃波（左右の先端を同時に進める）
+struct OniShockwave {
+	bool active = false;
+	bool hasHit = false;
+	float x = 0.0f;
+	float distance = 0.0f;
+	float speed = 0.0f;
+	float width = 0.0f;
+	float height = 0.0f;
+	int stage = 0;
 };
 
 // ボス
@@ -170,6 +182,8 @@ struct Boss {
 	bool isEnraged = false;
 	int chargeCount = 0;
 	float roarStartX = 0.0f, roarStartY = 0.0f, roarTargetX = 0.0f;
+	int jumpCount = 0;
+	OniShockwave shockwaves[3] = {};
 };
 
 // 弾の残像
@@ -232,6 +246,7 @@ struct GameState : PlayerState {
 	int swordHitFlashTimer = 0;
 
 	bool justWindow = false;
+	bool showOniAttackHitboxes = false; // F1で切り替え
 };
 
 // 共通関数
