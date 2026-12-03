@@ -186,6 +186,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\..\Users\k026g\Downloads\BossTutorial.cpp" />
     <ClCompile Include="Source\Boss\boss.cpp" />
     <ClCompile Include="Source\Boss\BossA\BossA.cpp" />
     <ClCompile Include="Source\Boss\BossB\BossB.cpp" />
@@ -200,6 +201,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Scene\scene.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\..\Users\k026g\Downloads\BossTutorial.h" />
     <ClInclude Include="..\DirectXGame\3d\Camera.h" />
     <ClInclude Include="Source\Boss\boss.h" />
     <ClInclude Include="Source\Boss\BossA\BossA.h" />
