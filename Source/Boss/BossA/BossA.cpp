@@ -25,6 +25,9 @@ constexpr int kChargeActive = 46;
 constexpr int kChargeRecovery = 90;
 constexpr float kOniWalkSpeed = 5.2f;
 constexpr float kOniChargeSpeed = 13.5f;
+// 突進の攻撃判定は従来の身体判定の前方1/3だけ（後ろ・中央は攻撃判定なし）。
+constexpr float kChargeBodyInset = 10.0f * kOniScale;
+constexpr float kChargeHitWidth = (kOniWidth - kChargeBodyInset * 2.0f) / 3.0f;
 constexpr int kClashFrames = 90;
 constexpr int kClashRequiredClicks = 8;
 constexpr float kClashFallSpeed = 22.0f; // 鍔迫り合い中の強制下降速度
@@ -142,6 +145,16 @@ int GetRecovery(const Boss& boss) {
 	}
 }
 float GetChargeSpeed(const Boss& boss) { return boss.isEnraged ? kEnragedChargeSpeed : kOniChargeSpeed; }
+
+// 毎回の突進開始前に、プレイヤーの現在位置を見て向きを決める。
+void FaceChargeTarget(Boss& boss, const Player& player) {
+	const float dx = player.x + kPlayerHalfWidth - (boss.x + kOniWidth * 0.5f);
+	if (dx < 0.0f)
+		boss.direction = -1;
+	else if (dx > 0.0f)
+		boss.direction = 1;
+	// 中心が完全に一致する場合は直前の向きを維持する。
+}
 
 // 線分と矩形の最短距離を利用した金棒のカプセル判定。
 float PointBoxDistSq(float x, float y, const OniAttackBox& b) {
@@ -509,8 +522,9 @@ OniAttackBox GetOniAttackBox(const Boss& boss) {
 	if (boss.attack == OniAttack::Sweep) {
 		return {boss.direction == 1 ? front : front - 235.0f * kOniScale, kGroundY - 100.0f * kOniScale, 235.0f * kOniScale, 96.0f * kOniScale};
 	}
-	// 突進中は鬼の身体が当たり判定。
-	return {boss.x + 10.0f * kOniScale, boss.y + 24.0f * kOniScale, kOniWidth - 20.0f * kOniScale, kOniHeight - 24.0f * kOniScale};
+	// 突進中は進行方向側の前面だけが攻撃判定。
+	const float x = boss.direction == 1 ? boss.x + kOniWidth - kChargeBodyInset - kChargeHitWidth : boss.x + kChargeBodyInset;
+	return {x, boss.y + 24.0f * kOniScale, kChargeHitWidth, kOniHeight - 24.0f * kOniScale};
 }
 
 OniAttackBox GetOniTelegraphBox(const Boss& boss) {
@@ -522,9 +536,11 @@ OniAttackBox GetOniTelegraphBox(const Boss& boss) {
 		const float top = handY - (boss.attack == OniAttack::Sweep ? 125.0f : 160.0f) * kOniScale;
 		return {boss.direction == 1 ? x - kClubRadius : x - reach - kClubRadius, top, reach + kClubRadius * 2.0f, kGroundY - top};
 	}
-	// 突進だけは実際の移動経路を予告する。
+	// 前面の攻撃判定が通過する範囲だけを予告する。
+	const OniAttackBox front = GetOniAttackBox(boss);
 	const float endX = Clamp(boss.x + boss.direction * GetChargeSpeed(boss) * GetActive(boss), 0.0f, kWidth - kOniWidth);
-	return {boss.direction == 1 ? boss.x : endX, boss.y + 24.0f * kOniScale, fabsf(endX - boss.x) + kOniWidth, kOniHeight - 24.0f * kOniScale};
+	const float dx = endX - boss.x;
+	return {front.x + fminf(0.0f, dx), front.y, front.width + fabsf(dx), front.height};
 }
 
 // 攻撃がぶつかったら、攻撃と移動を止めて連打フェーズへ。
@@ -611,7 +627,10 @@ void UpdateBoss(GameState& state) {
 		break;
 
 	case OniState::Telegraph:
-		// 予兆の間は方向を固定。プレイヤーは裏に回って避けられる。
+		// 突進のみ予兆中にプレイヤーを追い、開始時の方向で走り切る。
+		// 振り下ろし・薙ぎ払いなどの予兆中は従来通り方向を固定する。
+		if (boss.attack == OniAttack::Charge)
+			FaceChargeTarget(boss, state.player);
 		--boss.stateTimer;
 		if (boss.stateTimer <= 0) {
 			boss.state = OniState::Attack;
@@ -646,10 +665,12 @@ void UpdateBoss(GameState& state) {
 		TryOniAttackHit(state);
 		if (boss.state != OniState::Attack)
 			break; // カウンターで中断
-		if (boss.stateTimer <= 0 || (boss.attack == OniAttack::Charge && boss.isEnraged && (boss.x <= 0.0f || boss.x >= kWidth - kOniWidth))) {
+		// 画面端から内側へ向かう突進は、端にいることだけでは終了させない。
+		if (boss.stateTimer <= 0 || (boss.attack == OniAttack::Charge && boss.isEnraged && ((boss.direction == -1 && boss.x <= 0.0f) || (boss.direction == 1 && boss.x >= kWidth - kOniWidth)))) {
 			if (boss.isEnraged && boss.attack == OniAttack::Charge && boss.chargeCount < 3) {
 				++boss.chargeCount;
-				boss.direction *= -1;
+				// 折り返し固定ではなく、次の突進もプレイヤーを狙う。
+				FaceChargeTarget(boss, state.player);
 				boss.state = OniState::Telegraph;
 				boss.stateTimer = GetWindup(boss);
 				boss.hasHit = false;
@@ -959,21 +980,11 @@ void Draw(const GameState& state) {
 	}
 
 	if (state.boss.state == OniState::Clash) {
-		// 金棒の途中と剣の途中が交差する専用姿勢。
+		// 剣は共通プレイヤーの鍔迫り合い画像に含まれるため、追加描画しない。
+		// 金棒の接触位置のエフェクトと連打UIだけを残す。
 		const ClubPose club = GetClubPose(state.boss);
 		const float contactX = club.x + (club.tipX - club.x) * 0.8f;
 		const float contactY = club.y + (club.tipY - club.y) * 0.8f;
-		const float handX = state.player.x + kPlayerHalfWidth + state.player.direction * kSwordHandOffset;
-		const float handY = state.player.y + kPlayerHalfHeight;
-		const float dx = contactX - handX, dy = contactY - handY;
-		const float length = sqrtf(dx * dx + dy * dy);
-		const float ux = length > 0.001f ? dx / length : (float)state.player.direction;
-		const float uy = length > 0.001f ? dy / length : 0.0f;
-		const float tipX = handX + ux * kSwordLength, tipY = handY + uy * kSwordLength;
-		Novice::DrawLine((int)handX + sx, (int)handY + sy, (int)tipX + sx, (int)tipY + sy, 0x52BFFFFFu);
-		Novice::DrawLine((int)(handX - uy * 2) + sx, (int)(handY + ux * 2) + sy, (int)(tipX - uy * 2) + sx, (int)(tipY + ux * 2) + sy, 0xE5F9FFFFu);
-		Novice::DrawLine((int)(handX - ux * 12) + sx, (int)(handY - uy * 12) + sy, (int)handX + sx, (int)handY + sy, 0x326E9BFFu);
-		Novice::DrawLine((int)(handX - uy * 7) + sx, (int)(handY + ux * 7) + sy, (int)(handX + uy * 7) + sx, (int)(handY - ux * 7) + sy, 0xFFFFFFFFu);
 		Novice::DrawEllipse((int)contactX + sx, (int)contactY + sy, 12, 12, 0.0f, 0xFFDC55FFu, kFillModeWireFrame);
 		Novice::ScreenPrintf(kWidth / 2 - 100, 220, "CLASH! CLICK RAPIDLY!");
 		Novice::DrawBox(kWidth / 2 - 150, 250, 300, 20, 0.0f, 0x333333FFu, kFillModeSolid);
