@@ -91,25 +91,13 @@ struct DashWave {
 // 鬼ボスの状態（チュートリアルの射撃ボスとは独立して使用）
 enum class OniState { Idle, Move, Telegraph, Attack, Recovery, Dead, Down, Roar, Clash };
 
-enum class OniAttack { Smash, Sweep, Charge, JumpSlam };
+enum class OniAttack { Smash, Sweep, Charge };
 
 // 鬼専用のダメージ表示
 struct OniDamagePopup {
 	float x, y;
 	int damage;
 	int timer;
-};
-
-// 鬼の着地衝撃波（左右の先端を同時に進める）
-struct OniShockwave {
-	bool active = false;
-	bool hasHit = false;
-	float x = 0.0f;
-	float distance = 0.0f;
-	float speed = 0.0f;
-	float width = 0.0f;
-	float height = 0.0f;
-	int stage = 0;
 };
 
 // ボス
@@ -134,8 +122,6 @@ struct Boss {
 	bool isEnraged = false;
 	int chargeCount = 0;
 	float roarStartX = 0.0f, roarStartY = 0.0f, roarTargetX = 0.0f;
-	int jumpCount = 0;
-	OniShockwave shockwaves[3] = {};
 };
 
 // 弾の残像
