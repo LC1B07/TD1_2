@@ -585,46 +585,46 @@ void DrawChargeImage(int texture, float cx, float cy, float angle, unsigned int 
 }
 
 struct Battle : PlayerState {
-	int bgTexture = ResourceManager::LoadTexture("./Resources/haikei.png");
+	int bgTexture = ResourceManager::LoadTexture("./Resources/imagess/haikei.png");
 	// 地面画像（1920x1080、使用する切り出し位置は896px）
-	int groundTexture = ResourceManager::LoadTexture("./Resources/jimen.png");
-	int moonTexture = ResourceManager::LoadTexture("./Resources/tuki.png");
+	int groundTexture = ResourceManager::LoadTexture("./Resources/images/jimen.png");
+	int moonTexture = ResourceManager::LoadTexture("./Resources/images/tuki.png");
 
 	float cloudScroll = 0.0f;
 	float mistScroll = 0.0f;
 	float backgroundTime = 0.0f;
 
 	// カウンター表示画像（実行ファイルの作業フォルダからの相対パス）
-	int parryTexture = ResourceManager::LoadTexture("./Resources/PARRY.png");
-	int perfectTexture = ResourceManager::LoadTexture("./Resources/PERFECT.png");
-	int breakTexture = ResourceManager::LoadTexture("./Resources/BREAK.png");
+	int parryTexture = ResourceManager::LoadTexture("./Resources/images/PARRY.png");
+	int perfectTexture = ResourceManager::LoadTexture("./Resources/images/PERFECT.png");
+	int breakTexture = ResourceManager::LoadTexture("./Resources/images/BREAK.png");
 	// ボス待機アニメーション：1800x1080の横4コマ画像を1枚のまま使用。
 	// 各フレームは450x1080。Resources/ryu.png に配置する。
 	static constexpr int kBossIdleFrameCount = 4;
 	static constexpr int kBossIdleFrameDuration = 10;
 	static constexpr int kBossIdleFrameWidth = 450;
 	static constexpr int kBossIdleFrameHeight = 1080;
-	int bossIdleTexture = ResourceManager::LoadTexture("./Resources/ryu.png");
+	int bossIdleTexture = ResourceManager::LoadTexture("./Resources/images/ryu.png");
 	// 突進前：龍が青い炎へ変化する6コマ（450×1080）。
-	int chargePrepTexture = ResourceManager::LoadTexture("./Resources/tosinmae.png");
+	int chargePrepTexture = ResourceManager::LoadTexture("./Resources/images/tosinmae.png");
 	static constexpr int kChargePrepFrames = 6;
 	static constexpr int kChargeGatherCount = 36;
 
 	// プレイヤーの横並びスプライト（1コマ128x128）
 	// しっぽの出現画像：256x256の横4コマ。
-	int tailTexture = ResourceManager::LoadTexture("./Resources/sipo.png");
+	int tailTexture = ResourceManager::LoadTexture("./Resources/images/sipo.png");
 	static constexpr int kTailSpriteSize = 256;
 	static constexpr int kTailSpriteFrames = 4;
 	static constexpr int kTailSpriteFrameDuration = 4;
 	// しっぽの攻撃画像：横512px、縦256pxの3コマ。
-	int tailAttackTexture = ResourceManager::LoadTexture("./Resources/sipo2.png");
+	int tailAttackTexture = ResourceManager::LoadTexture("./Resources/images/sipo2.png");
 	static constexpr int kTailAttackWidth = 512;
 	static constexpr int kTailAttackHeight = 256;
 	static constexpr int kTailAttackFrames = 3;
 	static constexpr int kTailAttackFrameDuration = 3;
 	bool tailAttackFlip = false;
 	bool playerResourcesReady = PlayerResourcesReady(); // プレイヤー画像のチェックは共通側へ委譲
-	int dragonFlyTexture = ResourceManager::LoadTexture("./Resources/ryu_toujou.png");
+	int dragonFlyTexture = ResourceManager::LoadTexture("./Resources/images/ryu_toujou.png");
 	int bossIntroTimer = 0;
 	int bossPhase = 1;
 	int awakeningTimer = 0;
@@ -632,19 +632,19 @@ struct Battle : PlayerState {
 	int giantGlowFrame = 0; // 魔力球の光を滑らかに脈動させる描画用タイマー
 	int bossIdleFrame = 0;  // 0～3の4コマを順番に再生
 	// ブレンディングで利用するまるpng
-	int maruTexture = ResourceManager::LoadTexture("./Resources/maru.png");
+	int maruTexture = ResourceManager::LoadTexture("./Resources/images/maru.png");
 	// 巨大魔力球の魔法陣（256x256）
-	int giantOrbTexture = ResourceManager::LoadTexture("./Resources/kougeki1.png");
+	int giantOrbTexture = ResourceManager::LoadTexture("./Resources/images/kougeki1.png");
 	// ブレス本体の円形描画を置き換える64x64画像
-	int breathCircleTexture = ResourceManager::LoadTexture("./Resources/maru2.png");
+	int breathCircleTexture = ResourceManager::LoadTexture("./Resources/images/maru2.png");
 
 	// 突進本体と加算発光の画像（500x120）
-	int chargeTexture1 = ResourceManager::LoadTexture("./Resources/tosin1.png");
-	int chargeTexture2 = ResourceManager::LoadTexture("./Resources/tosin2.png");
+	int chargeTexture1 = ResourceManager::LoadTexture("./Resources/images/tosin1.png");
+	int chargeTexture2 = ResourceManager::LoadTexture("./Resources/images/tosin2.png");
 
 	// 雷の描画用画像（Resourcesフォルダに配置）
-	int lightningTexture1 = ResourceManager::LoadTexture("./Resources/kaminari1.png");
-	int lightningTexture2 = ResourceManager::LoadTexture("./Resources/kaminari2.png");
+	int lightningTexture1 = ResourceManager::LoadTexture("./Resources/images/kaminari1.png");
+	int lightningTexture2 = ResourceManager::LoadTexture("./Resources/images/kaminari2.png");
 	// 突進と連動する3本（第二形態は4本）の落雷。位置は突進予告時に決定する。
 	static constexpr int kRushLightningCount = 4; // 最大本数（第二形態）
 	static constexpr int kPhase1LightningCount = 3;

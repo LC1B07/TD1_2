@@ -42,7 +42,7 @@ SpritePose GetPlayerPose(const PlayerState& state, bool clashing, bool allowRun,
 		return {attackTexture, frame, kPlayerAttackWidth, third ? (right ? 100.0f : 156.0f) : second ? (right ? 106.0f : 150.0f) : (right ? 140.0f : 116.0f), false};
 	}
 	const int tex =
-	    ResourceManager::LoadTexture(run ? (right ? "./Resources/Player_runR.png" : "./Resources/images/Player_runL.png") : (right ? "./Resources/player_idel.png" : "./Resources/player_idel_L.png"));
+	    ResourceManager::LoadTexture(run ? (right ? "./Resources/images/Player_runR.png" : "./Resources/images/Player_runL.png") : (right ? "./Resources/images/player_idel.png" : "./Resources/images/player_idel_L.png"));
 	return {tex, run ? (player.animTimer / kPlayerRunDuration) % kPlayerRunFrames : (player.animTimer / kPlayerIdleDuration) % kPlayerIdleFrames, kPlayerFrameSize, 64.0f, false};
 }
 bool DrawPose(float x, float y, const SpritePose& pose, int shakeX, int shakeY, unsigned int color) {
@@ -145,8 +145,8 @@ bool UpdatePlayerCounterWindow(PlayerState& state, int hitStopTimer, bool canCou
 	return justWindow;
 }
 bool PlayerResourcesReady() {
-	const char* paths[] = {"./Resources/player_idel.png",   "./Resources/player_idel_L.png", "./Resources/Player_runR.png",    "./Resources/Player_runL.png",   "./Resources/player_tubazeri.png",
-	                       "./Resources/player_attckL.png", "./Resources/player_attckR.png", "./Resources/player_attck2R.png", "./Resources/player_attck2L.png"};
+	const char* paths[] = {"./Resources/images/player_idel.png",   "./Resources/images/player_idel_L.png", "./Resources/images/Player_runR.png",    "./Resources/images/Player_runL.png",   "./Resources/images/player_tubazeri.png",
+	                       "./Resources/images/player_attckL.png", "./Resources/images/player_attckR.png", "./Resources/images/player_attck2R.png", "./Resources/images/player_attck2L.png"};
 	bool ready = true;
 	for (const char* path : paths)
 		if (ResourceManager::LoadTexture(path) < 0)

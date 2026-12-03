@@ -37,33 +37,33 @@ int Load(std::unordered_map<std::string, int>& cache, const char* path, bool isA
 int LoadTexture(const char* path) { return Load(textures, path, false); }
 int LoadAudio(const char* path) { return Load(audio, path, true); }
 void Preload() {
-	LoadTexture("./Resources/haikei.png");
-	LoadTexture("./Resources/jimen.png");
-	LoadTexture("./Resources/tuki.png");
-	LoadTexture("./Resources/PARRY.png");
-	LoadTexture("./Resources/PERFECT.png");
-	LoadTexture("./Resources/BREAK.png");
-	LoadTexture("./Resources/ryu.png");
-	LoadTexture("./Resources/tosinmae.png");
-	LoadTexture("./Resources/sipo.png");
-	LoadTexture("./Resources/sipo2.png");
-	LoadTexture("./Resources/player_idel.png");
-	LoadTexture("./Resources/player_idel_L.png");
-	LoadTexture("./Resources/Player_runR.png");
-	LoadTexture("./Resources/Player_runL.png");
-	LoadTexture("./Resources/player_tubazeri.png");
-	LoadTexture("./Resources/player_attckL.png");
-	LoadTexture("./Resources/player_attckR.png");
-	LoadTexture("./Resources/player_attck2R.png");
-	LoadTexture("./Resources/player_attck2L.png");
-	LoadTexture("./Resources/ryu_toujou.png");
-	LoadTexture("./Resources/maru.png");
-	LoadTexture("./Resources/kougeki1.png");
-	LoadTexture("./Resources/maru2.png");
-	LoadTexture("./Resources/tosin1.png");
-	LoadTexture("./Resources/tosin2.png");
-	LoadTexture("./Resources/kaminari1.png");
-	LoadTexture("./Resources/kaminari2.png");
+	LoadTexture("./Resources/images/haikei.png");
+	LoadTexture("./Resources/images/jimen.png");
+	LoadTexture("./Resources/images/tuki.png");
+	LoadTexture("./Resources/images/PARRY.png");
+	LoadTexture("./Resources/images/PERFECT.png");
+	LoadTexture("./Resources/images/BREAK.png");
+	LoadTexture("./Resources/images/ryu.png");
+	LoadTexture("./Resources/images/tosinmae.png");
+	LoadTexture("./Resources/images/sipo.png");
+	LoadTexture("./Resources/images/sipo2.png");
+	LoadTexture("./Resources/images/player_idel.png");
+	LoadTexture("./Resources/images/player_idel_L.png");
+	LoadTexture("./Resources/images/Player_runR.png");
+	LoadTexture("./Resources/images/Player_runL.png");
+	LoadTexture("./Resources/images/player_tubazeri.png");
+	LoadTexture("./Resources/images/player_attckL.png");
+	LoadTexture("./Resources/images/player_attckR.png");
+	LoadTexture("./Resources/images/player_attck2R.png");
+	LoadTexture("./Resources/images/player_attck2L.png");
+	LoadTexture("./Resources/images/ryu_toujou.png");
+	LoadTexture("./Resources/images/maru.png");
+	LoadTexture("./Resources/images/kougeki1.png");
+	LoadTexture("./Resources/images/maru2.png");
+	LoadTexture("./Resources/images/tosin1.png");
+	LoadTexture("./Resources/images/tosin2.png");
+	LoadTexture("./Resources/images/kaminari1.png");
+	LoadTexture("./Resources/images/kaminari2.png");
 	// 音声は今回の両ブランチで未使用。必要になった時点でLoadAudioを呼ぶ。
 }
 void Clear() {
