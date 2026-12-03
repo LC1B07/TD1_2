@@ -849,6 +849,13 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     // 突進本体と加算発光の画像（500x120）
     const int chargeTexture1 = Novice::LoadTexture("./Resources/tosin1.png");
     const int chargeTexture2 = Novice::LoadTexture("./Resources/tosin2.png");
+    // 龍のダウン専用画像（横4コマ）
+    const int dragonDownTexture = Novice::LoadTexture("./Resources/ryu_down.png");
+    const int kDragonDownWidth = 1920;
+    const int kDragonDownHeight = 500;
+    const int kDragonDownGroundOffset = 32; // 地面への埋まりを防ぐため上にずらす量
+    const int kDragonDownFrames = 4;
+    const int kDragonDownFrameDuration = 8;
 
     // 雷の描画用画像（Resourcesフォルダに配置）
     const int lightningTexture1 = Novice::LoadTexture("./Resources/kaminari1.png");
@@ -2292,6 +2299,42 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 Novice::SetBlendMode(kBlendModeNormal);
             }
 
+            // ダウン復帰：地面の青い炎を右側へ集め、突進前の消失画像を逆再生する。
+            if (charge.phase == CHARGE_GETUP) {
+                const float t = (float)charge.timer / kChargeGetupFrames;
+                const float gather = fminf(1.0f, t * 2.0f);
+                const float reform = fmaxf(0.0f, t * 2.0f - 1.0f);
+                const float cx = 1710.0f + shakeX;
+                const float cy = 390.0f + shakeY;
+                if (t >= 0.5f && chargePrepTexture >= 0) {
+                    int frame = (int)((1.0f - reform) * (kChargePrepFrames - 1));
+                    Novice::DrawQuad(1490 + shakeX, shakeY, 1940 + shakeX, shakeY,
+                        1490 + shakeX, 1080 + shakeY, 1940 + shakeX, 1080 + shakeY,
+                        frame * 450, 0, 450, 1080, chargePrepTexture, 0xFFFFFFFFu);
+                }
+                Novice::SetBlendMode(kBlendModeAdd);
+                for (int i = 0; i < kChargeGatherCount; ++i) {
+                    const float startX = (i + 0.5f) * kWidth / kChargeGatherCount + shakeX;
+                    const float startY = kGroundY - 25.0f - (i % 5) * 22.0f + shakeY;
+                    const float angle = i * 2.399963f + gather * 8.0f;
+                    const float arc = sinf(gather * 3.14159265f) * 100.0f;
+                    const float x = startX + (cx - startX) * gather + cosf(angle) * arc;
+                    const float y = startY + (cy - startY) * gather + sinf(angle) * arc;
+                    const float size = 18.0f + (i % 5) * 8.0f;
+                    const int alpha = (int)(150.0f * (1.0f - reform));
+                    if (maruTexture >= 0) {
+                        Novice::DrawSprite((int)(x - size * 0.5f), (int)(y - size * 0.5f),
+                            maruTexture, size / 32.0f, size / 32.0f, 0.0f,
+                            WithAlpha(0x48BFFF00u, alpha));
+                    }
+                    if (i % 6 == 0 && chargeTexture2 >= 0 && t < 0.5f) {
+                        DrawChargeImage(chargeTexture2, x, y, atan2f(cy - y, cx - x),
+                            WithAlpha(0x70CFFF00u, (int)(45.0f * (1.0f - gather))));
+                    }
+                }
+                Novice::SetBlendMode(kBlendModeNormal);
+            }
+
             // 第二形態の赤いオーラ（既存の発光素材を使用）。
             if (bossPhase == 2 && charge.phase == CHARGE_IDLE && maruTexture >= 0) {
                 Novice::SetBlendMode(kBlendModeAdd);
@@ -2356,12 +2399,26 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 }
                 unsigned int dragonColor = (charge.downHitFlash > 0 || charge.hitFlash > 0)
                     ? 0xFFFFFFFFu : 0xAD3D4EFFu;
-                Novice::DrawBox(cx, cy, (int)kChargeWidth, (int)kChargeHeight,
-                    rotation, dragonColor, kFillModeSolid);
-                Novice::DrawBox(cx + 12, cy + 14, (int)kChargeWidth - 24,
-                    (int)kChargeHeight - 28, rotation, 0xED7780FFu, kFillModeSolid);
-                if (charge.phase == CHARGE_DOWN) {
-                    Novice::ScreenPrintf(cx + 65, cy - 28, "DOWN! %d", (kChargeDownFrames - charge.timer + 59) / 60);
+                if ((charge.phase == CHARGE_DOWN || charge.phase == CHARGE_GETUP) && dragonDownTexture >= 0) {
+                    // 全画面幅のダウン画像をプレイヤーと同じ地面に固定する。
+                    const int frame = (charge.timer / kDragonDownFrameDuration) % kDragonDownFrames;
+                    const int drawX = (kWidth - kDragonDownWidth) / 2 + shakeX;
+                    const float recoveryT = charge.phase == CHARGE_GETUP ? (float)charge.timer / kChargeGetupFrames : 0.0f;
+                    const int downAlpha = (int)(255.0f * fmaxf(0.0f, 1.0f - recoveryT * 2.0f));
+                    const int drawY = (int)(kGroundY - kDragonDownHeight - kDragonDownGroundOffset) + shakeY;
+                    Novice::DrawQuad(drawX, drawY, drawX + kDragonDownWidth, drawY,
+                        drawX, drawY + kDragonDownHeight, drawX + kDragonDownWidth, drawY + kDragonDownHeight,
+                        frame * kDragonDownWidth, 0, kDragonDownWidth, kDragonDownHeight,
+                        dragonDownTexture, WithAlpha(0xFFFFFF00u, downAlpha));
+                }
+                else if (charge.phase != CHARGE_GETUP) {
+                    Novice::DrawBox(cx, cy, (int)kChargeWidth, (int)kChargeHeight,
+                        rotation, dragonColor, kFillModeSolid);
+                    Novice::DrawBox(cx + 12, cy + 14, (int)kChargeWidth - 24,
+                        (int)kChargeHeight - 28, rotation, 0xED7780FFu, kFillModeSolid);
+                    if (charge.phase == CHARGE_DOWN) {
+                        Novice::ScreenPrintf(cx + 65, cy - 28, "DOWN! %d", (kChargeDownFrames - charge.timer + 59) / 60);
+                    }
                 }
                 // 着地の土煙：最大16個の楕円だけで描画負荷を抑える。
                 if (charge.dustTimer > 0) {
