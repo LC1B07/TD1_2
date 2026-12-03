@@ -231,15 +231,9 @@ void DrawBossScene(GameState& state) {
 	// 剣
 	// スプライトに剣を含むため、画像がない場合のみ旧描画を使用。
 
-	// 剣の攻撃判定表示
-	if (state.normalSwordActive && state.swordSwingTimer <= kSwordHitStart && state.swordSwingTimer >= kSwordHitEnd) {
-
-		float hitX = state.player.direction == 1 ? state.player.x + kPlayerHalfWidth : state.player.x + kPlayerHalfWidth - kSwordHitWidth;
-
-		float hitY = state.player.y + kPlayerHalfHeight - kSwordHitHeight * 0.5f;
-
-		Novice::DrawBox((int)hitX + shakeX, (int)hitY + shakeY, (int)kSwordHitWidth, (int)kSwordHitHeight, 0.0f, 0x66EFFFFFu, kFillModeWireFrame);
-	}
+	// 剣の攻撃判定表示（実際の判定と共通）。
+	DrawPlayerKickWave(state, shakeX, shakeY);
+	DrawPlayerAttackHitboxes(state, shakeX, shakeY);
 
 	// ボス
 	Novice::DrawBox((int)state.boss.x + shakeX, (int)state.boss.y + shakeY, (int)kTutorialBossWidth, (int)kTutorialBossHeight, 0.0f, state.bossFlash > 0 ? 0xFFFFFFFFu : 0xE15B65FF, kFillModeSolid);

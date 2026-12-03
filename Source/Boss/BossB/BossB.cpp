@@ -1313,21 +1313,22 @@ struct Battle : PlayerState {
 			if (updateGame && wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH) {
 				const bool recordDashImage = UpdatePlayer(*this, input, PlayerAttackMode::CombinedCounter);
 
-				// H通常攻撃：プレイヤーの向いている側に100x100の判定を置く。
+				// H通常攻撃：画像のコマ別判定を共通処理で使用する。
 				// 斬撃の中盤だけ有効。カウンター成功後は判定しない。
 				const bool swordHitActive = normalSwordActive && swordSwingTimer <= kSwordHitStart && swordSwingTimer >= kSwordHitEnd;
 				if (swordHitActive && !swordHitBoss) {
 					// ダウン中の龍は、画面右端の通常ボスではなく落下した位置で判定。
-					const bool hitDownDragon = charge.phase == CHARGE_DOWN && IsSwordHitTarget(*this, charge.x, charge.y, kChargeWidth, kChargeHeight, kDragonSwordHitWidth, kDragonSwordHitHeight);
+					const bool hitDownDragon = charge.phase == CHARGE_DOWN && IsSwordHitTarget(*this, charge.x, charge.y, kChargeWidth, kChargeHeight);
 					const bool hitStandingDragon = charge.phase != CHARGE_LEAVE && charge.phase != CHARGE_RUSH && charge.phase != CHARGE_FALL && charge.phase != CHARGE_DOWN &&
-					                               charge.phase != CHARGE_GETUP && IsSwordHitTarget(*this, boss.x, boss.y, kBossWidth, kBossHeight, kDragonSwordHitWidth, kDragonSwordHitHeight);
+					                               charge.phase != CHARGE_GETUP && IsSwordHitTarget(*this, boss.x, boss.y, kBossWidth, kBossHeight);
 					if (hitDownDragon || hitStandingDragon) {
 						if (hitDownDragon) {
 							charge.downHitFlash = 12;
 							counterEffect = {charge.x + kChargeWidth * 0.5f, charge.y + kChargeHeight * 0.5f, 30, false};
 						}
 						// ダウン中は通常の3倍のダメージ
-						boss.hp -= swordComboStage == 2 ? (hitDownDragon ? 45 : 15) : (hitDownDragon ? 30 : 10);
+						const int attackDamage = swordComboStage == 3 ? 20 : swordComboStage == 2 ? 15 : 10;
+						boss.hp -= hitDownDragon ? attackDamage * 3 : attackDamage;
 						if (boss.hp < 0)
 							boss.hp = 0;
 						swordHitBoss = true;
@@ -1999,6 +2000,7 @@ struct Battle : PlayerState {
 		    *this, shakeX, shakeY, clashing, player.invincibleTimer > 0 && (player.invincibleTimer / 4) % 2 ? 0xFF777780u : 0xFFFFFFFFu, wire.phase != WIRE_BOUND && awakeningTimer == 0, wire.timer);
 		if (!spriteDrawn)
 			Novice::DrawBox((int)player.x + shakeX, (int)player.y + shakeY, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x66BFFFFF, kFillModeSolid);
+		DrawPlayerKickWave(*this, shakeX, shakeY);
 		// 拘束中はプレイヤーの手前にも尾を描き、巻き付きを表現する。
 		if (wire.phase == WIRE_BOUND) {
 			for (int i = 0; i <= 16; ++i) {
@@ -2048,11 +2050,8 @@ struct Battle : PlayerState {
 			Novice::ScreenPrintf(30, 230, "F1 HITBOX ON");
 		}
 		// 通常攻撃の判定をデバッグ表示（当たり判定と見た目の調整用）
-		if (showHitboxes && normalSwordActive && swordSwingTimer <= kSwordHitStart && swordSwingTimer >= kSwordHitEnd) {
-			float hitX = player.direction == 1 ? player.x + kPlayerHalfWidth : player.x + kPlayerHalfWidth - kDragonSwordHitWidth;
-			float hitY = player.y + kPlayerHalfHeight - kDragonSwordHitHeight * 0.5f;
-			Novice::DrawBox((int)hitX + shakeX, (int)hitY + shakeY, (int)kDragonSwordHitWidth, (int)kDragonSwordHitHeight, 0.0f, 0x66EFFFFFu, kFillModeWireFrame);
-		}
+		if (showHitboxes)
+			DrawPlayerAttackHitboxes(*this, shakeX, shakeY);
 		// 全画面フラッシュは最前面。徐々に透明にして視界を戻す。
 		if (specialFlashTimer > 0) {
 			int alpha = 165 * specialFlashTimer / kDashCounterFlashFrames;

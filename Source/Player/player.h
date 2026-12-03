@@ -29,7 +29,11 @@ void ResetPlayer(Player& player, float x, int hp = 100);
 
 bool DamagePlayer(Player& player, int damage, int invincibleFrames);
 
-bool IsSwordHitTarget(const PlayerState& state, float targetX, float targetY, float targetWidth, float targetHeight, float hitWidth = kSwordHitWidth, float hitHeight = kSwordHitHeight);
+bool IsSwordHitTarget(const PlayerState& state, float targetX, float targetY, float targetWidth, float targetHeight, float* hitX = nullptr, float* hitY = nullptr);
+
+void DrawPlayerAttackHitboxes(const PlayerState& state, int shakeX, int shakeY);
+
+void DrawPlayerKickWave(const PlayerState& state, int shakeX, int shakeY);
 
 void DrawSword(const Player& player, int swingTimer, int shakeX, int shakeY, float length = kSwordLength, float handOffset = kSwordHandOffset);
 

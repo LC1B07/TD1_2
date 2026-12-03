@@ -214,7 +214,8 @@ bool CanClashWithClub(const GameState& state, const ClubPose& club) {
 	// 双方が向き合っているときだけ成立。
 	if (state.player.direction != -state.boss.direction)
 		return false;
-	const float forward = kSwordHitWidth;
+	// 鍔迫り合い専用の補助範囲。通常の剣ダメージ判定とは独立。
+	const float forward = 112.0f * kCharacterScale;
 	const float left = state.player.direction == 1 ? cx - kClashBackReach : cx - forward;
 	const OniAttackBox reach = {left, cy - kClashVerticalReach, forward + kClashBackReach, kClashVerticalReach * 2.0f};
 	return ClubHitsBox(club, reach, kClubRadius);
@@ -715,26 +716,23 @@ void Reset(GameState& state) {
 void CheckSwordHitBoss(GameState& state) {
 	if (state.boss.state == OniState::Clash)
 		return;
-	if (!IsSwordHitTarget(state, state.boss.x, state.boss.y, kOniWidth, kOniHeight)) {
+	float hitX = 0.0f, hitY = 0.0f;
+	if (!IsSwordHitTarget(state, state.boss.x, state.boss.y, kOniWidth, kOniHeight, &hitX, &hitY)) {
 		return;
 	}
 	state.swordHitBoss = true;
 	if (state.boss.state == OniState::Roar || state.boss.state == OniState::Dead)
 		return;
-	// 剣の攻撃矩形と鬼の矩形の重なりの中心を命中位置にする。
-	const float left = state.player.x + kPlayerHalfWidth - (state.player.direction == -1 ? kSwordHitWidth : 0.0f);
-	const float top = state.player.y + kPlayerHalfHeight - kSwordHitHeight * 0.5f;
-	const float x1 = fmaxf(left, state.boss.x);
-	const float x2 = fminf(left + kSwordHitWidth, state.boss.x + kOniWidth);
-	const float y1 = fmaxf(top, state.boss.y);
-	const float y2 = fminf(top + kSwordHitHeight, state.boss.y + kOniHeight);
-	ApplyOniDamage(state, state.boss.state == OniState::Down ? kDownDamage : kSwordDamage, (x1 + x2) * 0.5f, (y1 + y2) * 0.5f);
+	// 実際に命中したコマ別判定の重なり位置にダメージを表示する。
+	ApplyOniDamage(state, state.boss.state == OniState::Down ? kDownDamage : kSwordDamage, hitX, hitY);
 	state.swordHitFlashTimer = 12;
 	state.bossFlash = 12;
 }
 
 // BossA更新：攻撃入力／カウンター／AI／勝敗判定。
 void Update(GameState& state, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed) {
+	if (keys[DIK_F1] && !preKeys[DIK_F1])
+		state.showOniAttackHitboxes = !state.showOniAttackHitboxes;
 	UpdateEffectTimers(state);
 	UpdateDamagePopups(state.boss);
 	if (state.boss.state == OniState::Roar) {
@@ -977,6 +975,9 @@ void Draw(const GameState& state) {
 		}
 	}
 
+	DrawPlayerKickWave(state, sx, sy);
+	if (state.showOniAttackHitboxes)
+		DrawPlayerAttackHitboxes(state, sx, sy);
 	if (state.boss.state == OniState::Clash) {
 		// 剣は共通プレイヤーの鍔迫り合い画像に含まれるため、追加描画しない。
 		// 金棒の接触位置のエフェクトと連打UIだけを残す。
