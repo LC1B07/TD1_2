@@ -83,6 +83,8 @@ const float kDashSpeed = 16.0f;
 const int kDashDuration = 10;
 const int kDashCooldown = 30; // 実フレームで管理（スロー中の連打防止）
 const int kDashWaveFrames = 18;
+const int kKickWaveFrames = 18; // 三段目の衝撃波の寿命
+const float kKickWaveSpeed = 8.0f; // 前方への移動速度
 const int kDashAfterimageCount = 8;
 const int kDashAfterimageFrames = 18; // 残像が消えるまでの実フレーム数
 // 剣の試作：Hで前方を大きく振る（通常攻撃だけ広い当たり判定）
@@ -759,6 +761,12 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
     // ライブラリの初期化
     Novice::Initialize(kWindowTitle, kWidth, kHeight);
+
+    // ボス戦専用BGM（開発用）。音量は0.0f～1.0f。
+    const int bossBgm = Novice::LoadAudio("./Resources/Devine-Fencer.mp3");
+    const float kBossBgmVolume = 0.5f;
+    int bossBgmVoice = -1;
+
     // 動く背景の4枚の画像（ボス戦専用）
     const int bgTexture = Novice::LoadTexture("./Resources/haikei.png");
     // 地面画像（1920x1080、地面の上端は896px）
@@ -810,6 +818,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     const int playerAttackR = Novice::LoadTexture("./Resources/player_attckR.png");
     const int playerAttack2R = Novice::LoadTexture("./Resources/player_attck2R.png");
     const int playerAttack2L = Novice::LoadTexture("./Resources/player_attck2L.png");
+    // 三段目の蹴り攻撃：256x128の横4コマ。
+    const int playerAttack3R = Novice::LoadTexture("./Resources/player_keriR.png");
+    const int playerAttack3L = Novice::LoadTexture("./Resources/player_keriL.png");
     // 攻撃画像は斬撃を含めて横256px、縦128pxの4コマ。
     const int kPlayerAttackWidth = 256;
     const int kPlayerAttackFrames = 4;
@@ -885,11 +896,13 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     float dashDirX = 0.0f;
     float dashDirY = 0.0f;
     DashWave dashWave = {};
+    DashWave kickWave = {}; // 蹴りの衝撃波（演出専用）
+    int kickWaveDirection = 1;
     DashAfterimage dashImages[kDashAfterimageCount] = {};
     int dashImageIndex = 0;
     int swordSwingTimer = 0; // 残り斬撃フレーム（ゲーム速度に合わせて進める）
     int swordComboStage = 1; // 通常攻撃の段数
-    bool swordComboQueued = false; // 二段目の先行入力
+    bool swordComboQueued = false; // 次の段の先行入力
     bool swordRequest = false; // スロー中の入力を取りこぼさない
     bool normalSwordRequest = false; // 通常攻撃の予約
     bool normalSwordActive = false; // カウンター成功後は通常攻撃判定を出さない
@@ -1031,6 +1044,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                     dashCooldown = 0;
                     dashDirX = dashDirY = 0.0f;
                     dashWave = {};
+                    kickWave = {};
                     for (int i = 0; i < kDashAfterimageCount; ++i) dashImages[i] = {};
                     dashImageIndex = 0;
                     swordSwingTimer = 0;
@@ -1090,14 +1104,15 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             if (dashCooldown > 0) --dashCooldown;
             if (dashDodgeEffect > 0) --dashDodgeEffect;
             if (dashWave.timer > 0) --dashWave.timer;
+            if (kickWave.timer > 0) --kickWave.timer;
             for (int i = 0; i < kDashAfterimageCount; ++i) {
                 if (dashImages[i].timer > 0) --dashImages[i].timer;
             }
             if (counterCooldown > 0) --counterCooldown;
             // H（R2）の通常攻撃とカウンターを統合。連打で斬撃を上書きしない。
             if (keys[DIK_H] && !preKeys[DIK_H] && wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH &&
-                swordSwingTimer > 0 && normalSwordActive && swordComboStage == 1) {
-                swordComboQueued = true; // 一段目の途中で二段目を予約
+                swordSwingTimer > 0 && normalSwordActive && swordComboStage < 3) {
+                swordComboQueued = true; // 一段目・二段目の途中で次の攻撃を予約
             }
             if (keys[DIK_H] && !preKeys[DIK_H] && wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH &&
                 !swordRequest && swordSwingTimer == 0 && counterCooldown == 0) {
@@ -1686,10 +1701,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 if (swordSwingTimer > 0) --swordSwingTimer;
                 if (!normalSwordActive) swordComboQueued = false;
                 if (swordSwingTimer == 0) {
-                    if (swordComboQueued && swordComboStage == 1 && normalSwordActive) {
-                        swordComboStage = 2;
+                    if (swordComboQueued && swordComboStage < 3 && normalSwordActive) {
+                        ++swordComboStage;
                         swordSwingTimer = kSwordSwingFrames;
-                        swordHitBoss = false; // 二段目も一度だけ命中
+                        swordHitBoss = false; // 各段で一度だけ命中
                         counterArmed = true;
                         counterWindowTimer = kJustCounterWindow;
                         counterCooldown = kCounterRetryCooldown;
@@ -1786,9 +1801,18 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                     if (player.velocityY < 0.0f) player.velocityY = 0.0f;
                 }
 
+                // 三段目の2コマ目に入った瞬間だけ、蹴りの衝撃波を発生させる。
+                if (normalSwordActive && swordComboStage == 3 &&
+                    swordSwingTimer == kSwordSwingFrames - 4) {
+                    kickWaveDirection = player.direction;
+                    kickWave = { player.x + kPlayerHalfWidth + kickWaveDirection * 35.0f,
+                        player.y + kPlayerHalfHeight, kKickWaveFrames };
+                }
                 // 座標補正後の位置と、その瞬間の画像・コマを残像に保存する。
                 if (recordDashImage) {
-                    const int attackTex = swordComboStage == 2
+                    const int attackTex = swordComboStage == 3
+                        ? (player.direction == 1 ? playerAttack3R : playerAttack3L)
+                        : swordComboStage == 2
                         ? (player.direction == 1 ? playerAttack2R : playerAttack2L)
                         : (player.direction == 1 ? playerAttackR : playerAttackL);
                     const bool attackPose = swordSwingTimer > 0 && attackTex >= 0;
@@ -1801,7 +1825,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                     }
                     dashImages[dashImageIndex] = { player.x, player.y, kDashAfterimageFrames,
                         tex, frame, attackPose ? kPlayerAttackWidth : kPlayerFrameSize,
-                        attackPose ? (swordComboStage == 2 ? (player.direction == 1 ? 106.0f : 150.0f) : (player.direction == 1 ? 140.0f : 116.0f)) : 64.0f };
+                        attackPose ? (swordComboStage == 3 ? (player.direction == 1 ? 100.0f : 156.0f) : swordComboStage == 2 ? (player.direction == 1 ? 106.0f : 150.0f) : (player.direction == 1 ? 140.0f : 116.0f)) : 64.0f };
                     dashImageIndex = (dashImageIndex + 1) % kDashAfterimageCount;
                 }
 
@@ -1829,7 +1853,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                                 charge.y + kChargeHeight * 0.5f, 30, false };
                         }
                         // ダウン中は通常の3倍のダメージ
-                        boss.hp -= swordComboStage == 2 ? (hitDownDragon ? 45 : 15) : (hitDownDragon ? 30 : 10);
+                        const int attackDamage = swordComboStage == 3 ? 20 : swordComboStage == 2 ? 15 : 10;
+                        boss.hp -= hitDownDragon ? attackDamage * 3 : attackDamage;
                         if (boss.hp < 0) boss.hp = 0;
                         swordHitBoss = true;
                         swordHitFlashTimer = 12;
@@ -2010,6 +2035,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                     swordHitBoss = counterArmed = jumpRequest = dashRequest = false;
                     dashTimer = dashCooldown = dashDodgeEffect = wireEscapeEffect = 0;
                     dashWave = {};
+                    kickWave = {};
                     for (int i = 0; i < kDashAfterimageCount; ++i) dashImages[i] = {};
                     playerAnimTimer = 0;
                     playerRunning = false;
@@ -2027,6 +2053,17 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             default: break;
             }
         }
+        // 登場演出終了後に一度だけ再生。第二形態でも再生を継続する。
+        const bool playBossBgm = currentScene == SCENE_BOSS &&
+            bossIntroTimer >= kBossIntroFrames;
+        if (playBossBgm && bossBgm >= 0 && bossBgmVoice < 0) {
+            bossBgmVoice = Novice::PlayAudio(bossBgm, true, kBossBgmVolume);
+        }
+        else if (!playBossBgm && bossBgmVoice >= 0) {
+            Novice::StopAudio(bossBgmVoice);
+            bossBgmVoice = -1;
+        }
+
         /// ↑更新処理ここまで
         ///
 
@@ -2618,7 +2655,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             const bool run = playerRunning && player.onGround && dashTimer == 0 &&
                 wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH && awakeningTimer == 0;
             // 攻撃を優先し、既存の斬撃タイマーに合わせて4コマを一度だけ再生する。
-            const int attackTexture = swordComboStage == 2
+            const int attackTexture = swordComboStage == 3
+                ? (player.direction == 1 ? playerAttack3R : playerAttack3L)
+                : swordComboStage == 2
                 ? (player.direction == 1 ? playerAttack2R : playerAttack2L)
                 : (player.direction == 1 ? playerAttackR : playerAttackL);
             const bool clashing = wire.phase == WIRE_CLASH;
@@ -2642,7 +2681,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             // 攻撃画像の本体は右向きでx=140付近、左向きでx=116付近。
             // 待機画像と本体位置を合わせ、斬撃の余白で位置がずれないようにする。
             const float anchorX = clashSprite ? 128.0f
-                : attacking ? (swordComboStage == 2 ? (player.direction == 1 ? 106.0f : 150.0f) : (player.direction == 1 ? 140.0f : 116.0f)) : 64.0f;
+                : attacking ? (swordComboStage == 3 ? (player.direction == 1 ? 100.0f : 156.0f) : swordComboStage == 2 ? (player.direction == 1 ? 106.0f : 150.0f) : (player.direction == 1 ? 140.0f : 116.0f)) : 64.0f;
             const int px = (int)(player.x + kPlayerHalfWidth - anchorX * kPlayerDrawScale) + shakeX;
             const int py = (int)(player.y + kPlayerHeight - size) + shakeY;
             if (texture >= 0) {
@@ -2657,6 +2696,31 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             else {
                 Novice::DrawBox((int)player.x + shakeX, (int)player.y + shakeY, (int)kPlayerWidth, (int)kPlayerHeight,
                     0.0f, 0x66BFFFFF, kFillModeSolid);
+            }
+            // 蹴りの衝撃波：前方へ移動しながら三日月状に拡大・消滅する。
+            // 当たり判定は持たない。発生時の向きと座標を保持する。
+            if (kickWave.timer > 0) {
+                const int elapsed = kKickWaveFrames - kickWave.timer;
+                const float t = (float)elapsed / kKickWaveFrames;
+                const float cx = kickWave.x + kickWaveDirection * elapsed * kKickWaveSpeed + shakeX;
+                const float cy = kickWave.y + shakeY;
+                const float rx = 18.0f + 28.0f * t;
+                const float ry = 30.0f + 65.0f * t;
+                const int alpha = (int)(230.0f * (1.0f - t));
+                Novice::SetBlendMode(kBlendModeAdd);
+                for (int layer = 0; layer < 3; ++layer) {
+                    const float offset = (float)layer * 5.0f;
+                    const unsigned int color = WithAlpha(layer == 0 ? 0xC5F4FF00u : 0x247BFF00u,
+                        layer == 0 ? alpha : alpha / 2);
+                    for (int i = 0; i < 24; ++i) {
+                        const float a = -1.35f + 2.7f * i / 24.0f;
+                        const float b = -1.35f + 2.7f * (i + 1) / 24.0f;
+                        Novice::DrawLine(
+                            (int)(cx + kickWaveDirection * (cosf(a) * rx - offset)), (int)(cy + sinf(a) * ry),
+                            (int)(cx + kickWaveDirection * (cosf(b) * rx - offset)), (int)(cy + sinf(b) * ry), color);
+                    }
+                }
+                Novice::SetBlendMode(kBlendModeNormal);
             }
             // 拘束中はプレイヤーの手前にも尾を描き、巻き付きを表現する。
             if (wire.phase == WIRE_BOUND) {
@@ -2819,6 +2883,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     }
 
     // ライブラリの終了
+    // ゲーム終了時にもBGMを停止する。
+    if (bossBgmVoice >= 0) {
+        Novice::StopAudio(bossBgmVoice);
+    }
     Novice::Finalize();
     return 0;
 }
