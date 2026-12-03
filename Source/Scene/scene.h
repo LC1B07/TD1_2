@@ -1,22 +1,16 @@
-
+﻿
 #pragma once
 
 #include "../Game/game.h"
 
 // タイトル更新
-void UpdateTitleScene(GameState& state, Scene& currentScene, int& titleSelection, const char keys[], const char preKeys[]);
-
-// ボス戦更新
-void UpdateBossScene(GameState& state, const char keys[], const char preKeys[], bool leftMousePressed = false, bool rightMousePressed = false);
+void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[], const char preKeys[]);
 
 // その他のシーン更新
-void UpdateOtherScene(const char keys[], const char preKeys[]);
+void UpdateOtherScene(Scene& currentScene, const char keys[], const char preKeys[]);
 
 // タイトル描画
 void DrawTitleScene(int titleSelection);
-
-// ボス戦描画
-void DrawBossScene(GameState& state);
 
 // ゲームオーバー描画
 void DrawGameOverScene();

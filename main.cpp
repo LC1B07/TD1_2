@@ -1,11 +1,13 @@
-
+﻿
 #include <Novice.h>
 #include <Windows.h>
+#include <cstring>
+#include <cmath>
 
 #pragma region                       // .h 読み込み
 #include "Source/Boss/BossA/BossA.h" // 鬼
 #include "Source/Boss/BossB/BossB.h" // 竜
-#include "Source/Boss/boss.h"        // チュートリアル
+#include "Source/Boss/BossTutorial/BossTutorial.h"
 #include "Source/Bullet/bullet.h"
 #include "Source/Controller/Controller.h"
 #include "Source/Effect/effect.h"
@@ -17,7 +19,6 @@
 #include <cstdlib>
 #include <ctime>
 #pragma endregion
-
 // 開発補助用　GUI
 #ifdef USE_IMGUI // #ifdef USE_IMGUI と #endif　で囲う
 #include <imgui.h>
@@ -128,6 +129,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 	// シーンごとに状態を分離。既存stateはチュートリアル専用。
 	GameState state = {};
+	BossTutorial::State tutorialState = {};
 	GameState oniState = {};
 	BossB::State dragonState = {};
 	bool previousLeftDown = false;
@@ -135,7 +137,6 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	BossA::Reset(oniState);
 	BossB::Reset(dragonState);
 
-	ResetBossBattle(state.player, state.boss, state.bullets);
 
 	// ゲームループ
 	while (Novice::ProcessMessage() == 0) {
@@ -237,10 +238,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		if (currentScene != lastScene) {
 			switch (currentScene) {
 			case SCENE_TUTORIAL:
-				state = {};
-				ResetBossBattle(state.player, state.boss, state.bullets);
-				state.shakeTotalFrames = kCounterShakeFrames;
-				state.shakeMaxPower = kCounterShakePower;
+				BossTutorial::Reset(tutorialState, state);
 				break;
 			case SCENE_BOSS_A:
 				BossA::Reset(oniState);
@@ -261,7 +259,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_TITLE:
 
-			UpdateTitleScene(state, currentScene, titleSelection, keys, preKeys);
+			UpdateTitleScene(currentScene, titleSelection, keys, preKeys);
 
 			DrawTitleScene(titleSelection);
 
@@ -269,13 +267,15 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_BGM:
 
-			Novice::ScreenPrintf(10, 10, "Press ENTER to change scene");
+			UpdateOtherScene(currentScene, keys, preKeys);
+			Novice::ScreenPrintf(10, 10, "BGM SETTINGS");
+			Novice::ScreenPrintf(10, 50, "Press ENTER to return to TITLE");
 
 			break;
 
 		case SCENE_CREDITS:
 
-			UpdateOtherScene(keys, preKeys);
+			UpdateOtherScene(currentScene, keys, preKeys);
 
 			DrawCreditsScene();
 
@@ -283,9 +283,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_TUTORIAL:
 
-			UpdateBossScene(state, keys, preKeys);
+			BossTutorial::Update(tutorialState, state, currentScene, keys, preKeys);
 
-			DrawBossScene(state);
+			BossTutorial::Draw(tutorialState, state);
 
 			break;
 
