@@ -167,59 +167,6 @@ void UpdateWindSlashes(State& tutorial) {
 	}
 }
 
-// プレイヤー入力
-void UpdateTutorialInput(GameState& gameState, const char keys[], const char preKeys[]) {
-	// カウンター入力
-	const bool counterPressed =
-		(keys[DIK_J] != 0 && preKeys[DIK_J] == 0) ||
-		Controller::IsPressed(Controller::Button::kPadButton14) ||
-		Controller::IsPressed(Controller::Button::kPadButton15);
-
-	if (counterPressed) {
-		gameState.swordRequest = true;
-		gameState.normalSwordRequest = false;
-		if (gameState.counterCooldown == 0) {
-			gameState.counterArmed = true;
-			gameState.counterWindowTimer = kJustCounterWindow;
-			gameState.counterCooldown = kCounterRetryCooldown;
-		}
-	}
-
-	gameState.justWindow = gameState.counterArmed && gameState.counterWindowTimer > 0;
-	if (gameState.counterWindowTimer > 0) {
-		--gameState.counterWindowTimer;
-		if (gameState.counterWindowTimer == 0) {
-			gameState.counterArmed = false;
-		}
-	}
-
-	// ダッシュ
-	const bool dashPressed =
-		(keys[DIK_LSHIFT] != 0 && preKeys[DIK_LSHIFT] == 0) ||
-		Controller::IsPressed(Controller::Button::kPadButton9) ||
-		Controller::IsPressed(Controller::Button::kPadButton8);
-	if (dashPressed) {
-		gameState.dashRequest = true;
-	}
-
-	// ジャンプ
-	const bool jumpPressed =
-		(keys[DIK_SPACE] != 0 && preKeys[DIK_SPACE] == 0) ||
-		Controller::IsPressed(Controller::Button::kPadButton10);
-	if (jumpPressed) {
-		gameState.jumpRequest = true;
-	}
-
-	// 通常攻撃
-	const bool swordPressed =
-		(keys[DIK_H] != 0 && preKeys[DIK_H] == 0) ||
-		Controller::IsPressed(Controller::Button::kPadButton11);
-	if (swordPressed) {
-		gameState.swordRequest = true;
-		gameState.normalSwordRequest = true;
-	}
-}
-
 // エリア切り替え
 void ChangeArea(State& tutorial, GameState& gameState) {
 	if (tutorial.currentArea >= kTutorialAreaCount - 1) {
@@ -259,8 +206,14 @@ void Update(State& tutorial, GameState& gameState, Scene& currentScene, const ch
 		return;
 	}
 
-	UpdateTutorialInput(gameState, keys, preKeys);
 	UpdateEffectTimers(gameState);
+
+	// 既存のプレイヤー入力システムを利用する。
+	// チュートリアルでは通常攻撃と独立カウンターを使用する。
+	const PlayerAttackMode attackMode = PlayerAttackMode::SeparateCounter;
+	const PlayerInput input = ReadPlayerInput(keys, preKeys, false, false, attackMode);
+	QueuePlayerInput(gameState, input, attackMode);
+	gameState.justWindow = UpdatePlayerCounterWindow(gameState, gameState.hitStopTimer);
 
 	float gameSpeed = 1.0f;
 	if (gameState.hitStopTimer > 0) {
@@ -275,7 +228,7 @@ void Update(State& tutorial, GameState& gameState, Scene& currentScene, const ch
 	if (gameState.gameFrameAccumulator >= 1.0f) {
 		gameState.gameFrameAccumulator -= 1.0f;
 
-		UpdatePlayer(gameState, keys);
+		UpdatePlayer(gameState, input, attackMode);
 
 		Enemy& currentEnemy = tutorial.enemies[tutorial.currentArea];
 		CheckSwordHit(gameState, currentEnemy);

@@ -367,17 +367,17 @@ void UpdateShockwaves(GameState& state) {
 			continue;
 		const float previous = wave.distance;
 		wave.distance += wave.speed;
-		const float half = wave.width * 0.5f;
+		const float waveHalfWidth = wave.width * 0.5f;
 		const float top = kGroundY - wave.height;
 		// 前フレームから現在までの通過範囲を判定し、高速でもすり抜けない。
 		const float span = wave.distance - previous + wave.width;
 		const Player& p = state.player;
-		if (!wave.hasHit && (IsHit(wave.x - wave.distance - half, top, span, wave.height, p.x, p.y, kPlayerWidth, kPlayerHeight) ||
-		                     IsHit(wave.x + previous - half, top, span, wave.height, p.x, p.y, kPlayerWidth, kPlayerHeight))) {
+		if (!wave.hasHit && (IsHit(wave.x - wave.distance - waveHalfWidth, top, span, wave.height, p.x, p.y, kPlayerWidth, kPlayerHeight) ||
+		                     IsHit(wave.x + previous - waveHalfWidth, top, span, wave.height, p.x, p.y, kPlayerWidth, kPlayerHeight))) {
 			wave.hasHit = true;
 			HitPlayer(state); // 従来のダッシュ回避・被弾無敵を維持
 		}
-		if (wave.x - wave.distance + half < 0.0f && wave.x + wave.distance - half > kWidth)
+		if (wave.x - wave.distance + waveHalfWidth < 0.0f && wave.x + wave.distance - waveHalfWidth > kWidth)
 			wave.active = false;
 	}
 }
@@ -733,9 +733,9 @@ static void DrawOniWarning(const Boss& boss, int sx, int sy) {
 	if (boss.attack == OniAttack::JumpSlam) {
 		// 地面だけを予告。着地前にジャンプすることを知らせる。
 		const int stage = boss.jumpCount >= 1 && boss.jumpCount <= 3 ? boss.jumpCount - 1 : 0;
-		const int height = (int)kShockwaveHeights[stage];
-		Novice::DrawBox(sx, (int)kGroundY - height + sy, kWidth, height, 0.0f, 0xFFD34D30u, kFillModeSolid);
-		Novice::DrawBox(sx, (int)kGroundY - height + sy, kWidth, height, 0.0f, 0xFFD34DFFu, kFillModeWireFrame);
+		const int warningHeight = (int)kShockwaveHeights[stage];
+		Novice::DrawBox(sx, (int)kGroundY - warningHeight + sy, kWidth, warningHeight, 0.0f, 0xFFD34D30u, kFillModeSolid);
+		Novice::DrawBox(sx, (int)kGroundY - warningHeight + sy, kWidth, warningHeight, 0.0f, 0xFFD34DFFu, kFillModeWireFrame);
 		const int cx = (int)(boss.x + kOniWidth * 0.5f) + sx;
 		const int y = (int)Clamp(boss.y - 80.0f + sy, 0.0f, kGroundY - 50.0f);
 		const int total = preparing ? GetWindup(boss) : kJumpAirFrames;

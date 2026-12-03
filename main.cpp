@@ -271,13 +271,15 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_BGM:
 
-			Novice::ScreenPrintf(10, 10, "Press ENTER to change scene");
+			UpdateOtherScene(currentScene, keys, preKeys);
+			Novice::ScreenPrintf(10, 10, "BGM SETTINGS");
+			Novice::ScreenPrintf(10, 50, "Press ENTER to return to TITLE");
 
 			break;
 
 		case SCENE_CREDITS:
 
-			UpdateOtherScene(keys, preKeys);
+			UpdateOtherScene(currentScene, keys, preKeys);
 
 			DrawCreditsScene();
 
