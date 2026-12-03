@@ -25,11 +25,11 @@ SpritePose GetPlayerPose(const PlayerState& state, bool clashing, bool allowRun,
 	int attackTexture = -1;
 	if (state.swordSwingTimer > 0 || clashing)
 		attackTexture = ResourceManager::LoadTexture(
-		    third    ? (right ? "./Resources/player_keriR.png" : "./Resources/player_keriL.png")
-		    : second ? (right ? "./Resources/player_attck2R.png" : "./Resources/player_attck2L.png")
-		             : (right ? "./Resources/player_attckR.png" : "./Resources/player_attckL.png"));
+		    third    ? (right ? "./Resources/images/player_keriR.png" : "./Resources/images/player_keriL.png")
+		    : second ? (right ? "./Resources/images/player_attck2R.png" : "./Resources/images/player_attck2L.png")
+		             : (right ? "./Resources/images/player_attckR.png" : "./Resources/images/player_attckL.png"));
 	if (clashing) {
-		const int tex = ResourceManager::LoadTexture("./Resources/player_tubazeri.png");
+		const int tex = ResourceManager::LoadTexture("./Resources/images/player_tubazeri.png");
 		if (tex >= 0)
 			return {tex, 0, kPlayerAttackWidth, 128.0f, !right};
 	}
@@ -42,7 +42,7 @@ SpritePose GetPlayerPose(const PlayerState& state, bool clashing, bool allowRun,
 		return {attackTexture, frame, kPlayerAttackWidth, third ? (right ? 100.0f : 156.0f) : second ? (right ? 106.0f : 150.0f) : (right ? 140.0f : 116.0f), false};
 	}
 	const int tex =
-	    ResourceManager::LoadTexture(run ? (right ? "./Resources/Player_runR.png" : "./Resources/Player_runL.png") : (right ? "./Resources/player_idel.png" : "./Resources/player_idel_L.png"));
+	    ResourceManager::LoadTexture(run ? (right ? "./Resources/Player_runR.png" : "./Resources/images/Player_runL.png") : (right ? "./Resources/player_idel.png" : "./Resources/player_idel_L.png"));
 	return {tex, run ? (player.animTimer / kPlayerRunDuration) % kPlayerRunFrames : (player.animTimer / kPlayerIdleDuration) % kPlayerIdleFrames, kPlayerFrameSize, 64.0f, false};
 }
 bool DrawPose(float x, float y, const SpritePose& pose, int shakeX, int shakeY, unsigned int color) {
