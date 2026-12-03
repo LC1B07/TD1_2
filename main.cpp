@@ -4,7 +4,7 @@
 #include <cstring>
 #include <cmath>
 
-#pragma region 読み込み
+#pragma region                       // .h 読み込み
 #include "Source/Boss/BossA/BossA.h" // 鬼
 #include "Source/Boss/BossB/BossB.h" // 竜
 #include "Source/Boss/BossTutorial/BossTutorial.h"
@@ -14,7 +14,11 @@
 #include "Source/FullScreen/fullScreen.h"
 #include "Source/Game/game.h"
 #include "Source/Player/player.h"
+#include "Source/ResourceManager/ResourceManager.h"
 #include "Source/Scene/scene.h"
+#include <cstdlib>
+#include <ctime>
+#pragma endregion
 
 #pragma endregion
 // 開発補助用　GUI
@@ -29,16 +33,18 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 	// 初期化
 	Novice::Initialize(kWindowTitle, kWidth, kHeight);
+	ResourceManager::Preload();
+	srand(static_cast<unsigned int>(time(nullptr)));
 
-// Release する際に USE_IMGUI をコメントアウトすることで、ImGuiを無効化できる。
 #ifdef USE_IMGUI
-	// ImGuiの初期
 	// ImGuiの配置をファイルに保存・読み込みしない
 	ImGui::GetIO().IniFilename = nullptr;
+#endif
 
 	// コントローラー初期化
 	Controller::Initialize();
 
+#ifdef USE_IMGUI
 #pragma region ImGuiのスタイル設定
 	ImGuiStyle& style = ImGui::GetStyle();
 
@@ -102,6 +108,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.25f, 0.35f, 0.48f, 1.00f);
 	colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.35f, 0.50f, 0.68f, 1.00f);
 #pragma endregion
+#endif
 
 #endif // endif で IMGUI の有効化を終了する。
 
@@ -164,7 +171,6 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		// 更新処理
 		// --------------------------------
 
-// Release する際に USE_IMGUI をコメントアウトすることで、ImGuiを無効化できる。
 #ifdef USE_IMGUI
 #pragma region ImGuiのフレーム開始
 		// ウィンドウの初期サイズを設定
@@ -226,7 +232,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		ImGui::End();
 #pragma endregion
-#endif // endif で IMGUI の有効化を終了する。
+#endif
 
 		DrawBackground();
 
@@ -361,6 +367,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	}
 
 	// 終了処理
+	ResourceManager::Clear();
 	Novice::Finalize();
 
 	return 0;

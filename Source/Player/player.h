@@ -1,13 +1,38 @@
-
 #pragma once
-
 #include "../Game/game.h"
 
-// プレイヤー更新
-void UpdatePlayer(GameState& state, const char keys[]);
+// ボス固有のカウンター仕様だけを切り替える。
+enum class PlayerAttackMode { Normal, SeparateCounter, CombinedCounter };
 
-// 剣の共通攻撃判定（命中後の処理は各ボス側）
-bool IsSwordHitTarget(const GameState& state, float targetX, float targetY, float targetWidth, float targetHeight);
+struct PlayerInput {
+	float moveX = 0.0f, moveY = 0.0f;
+	bool attackPressed = false, counterPressed = false;
+	bool jumpPressed = false, dashPressed = false;
+};
 
-// 剣の描画
-void DrawSword(const Player& player, int swingTimer, int shakeX, int shakeY);
+PlayerInput ReadPlayerInput(const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed, PlayerAttackMode mode);
+
+void QueuePlayerInput(PlayerState& state, const PlayerInput& input, PlayerAttackMode mode);
+
+void TickPlayerTimers(PlayerState& state);
+
+bool UpdatePlayerCounterWindow(PlayerState& state, int hitStopTimer, bool canCounter = true);
+
+bool PlayerResourcesReady();
+
+void CancelPlayerActions(PlayerState& state);
+
+// 戻り値はこのゲームフレームにダッシュ移動したか（龍の強化反射判定用）。
+bool UpdatePlayer(PlayerState& state, const PlayerInput& input, PlayerAttackMode mode = PlayerAttackMode::Normal);
+
+void ResetPlayer(Player& player, float x, int hp = 100);
+
+bool DamagePlayer(Player& player, int damage, int invincibleFrames);
+
+bool IsSwordHitTarget(const PlayerState& state, float targetX, float targetY, float targetWidth, float targetHeight, float hitWidth = kSwordHitWidth, float hitHeight = kSwordHitHeight);
+
+void DrawSword(const Player& player, int swingTimer, int shakeX, int shakeY, float length = kSwordLength, float handOffset = kSwordHandOffset);
+
+bool DrawPlayerSprite(const PlayerState& state, int shakeX, int shakeY, bool clashing = false, unsigned int color = 0xFFFFFFFFu, bool allowRun = true, int clashTimer = 0);
+
+void DrawPlayerDashEffects(const PlayerState& state, int shakeX, int shakeY);

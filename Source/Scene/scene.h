@@ -4,7 +4,10 @@
 #include "../Game/game.h"
 
 // タイトル更新
-void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[], const char preKeys[]);
+void UpdateTitleScene(GameState& state, Scene& currentScene, int& titleSelection, const char keys[], const char preKeys[]);
+
+// ボス戦更新
+void UpdateBossScene(GameState& state, const char keys[], const char preKeys[], bool leftMousePressed = false, bool rightMousePressed = false);
 
 // その他のシーン更新
 void UpdateOtherScene(const char keys[], const char preKeys[]);

@@ -197,6 +197,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Game\game.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Source\Player\player.cpp" />
+    <ClCompile Include="Source\ResourceManager\ResourceManager.cpp" />
     <ClCompile Include="Source\Scene\scene.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -236,6 +237,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\FullScreen\fullScreen.h" />
     <ClInclude Include="Source\Game\game.h" />
     <ClInclude Include="Source\Player\player.h" />
+    <ClInclude Include="Source\ResourceManager\ResourceManager.h" />
     <ClInclude Include="Source\Scene\scene.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

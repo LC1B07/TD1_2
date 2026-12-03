@@ -23,10 +23,22 @@ const int kWidth = 1920;
 const int kHeight = 1080;
 
 // ボス戦の設定
-const float kGroundY = 620.0f;
+// 龍戦と同じ地面・プレイヤー当たり判定・画像倍率。
+constexpr float kGroundY = 830.0f;
+constexpr float kPlayerWidth = 38.0f;
+constexpr float kPlayerHeight = 96.0f;
+constexpr float kPlayerHalfWidth = kPlayerWidth * 0.5f;
+constexpr float kPlayerHalfHeight = kPlayerHeight * 0.5f;
+constexpr float kPlayerDrawScale = 1.0f;
+constexpr float kCharacterScale = 2.0f; // 旧64px描画から128pxへ
+constexpr float kSwordHandOffset = 12.0f * kCharacterScale;
+constexpr float kTutorialBossWidth = 100.0f;
+constexpr float kTutorialBossHeight = 120.0f;
 const float kGravity = 0.55f;
 const float kJumpPower = -12.0f;
-const float kMoveSpeed = 5.0f;
+const float kMoveSpeed = 6.5f;
+const float kSecondJumpPower = -11.0f;
+const int kMaxJumpCount = 2;
 
 // ダッシュ
 const float kDashSpeed = 16.0f;
@@ -34,12 +46,16 @@ const int kDashDuration = 10;
 const int kDashCooldown = 30;
 const int kDashWaveFrames = 18;
 const int kDashAfterimageCount = 8;
+const int kDashAfterimageFrames = 18;
 
 // 剣
 const int kSwordSwingFrames = 16;
-const float kSwordLength = 72.0f;
-const float kSwordHitWidth = 112.0f;
-const float kSwordHitHeight = 120.0f;
+const float kSwordLength = 72.0f * kCharacterScale;
+const float kSwordHitWidth = 112.0f * kCharacterScale;
+const float kSwordHitHeight = 120.0f * kCharacterScale;
+// 龍の既存判定は別設定として保持。鬼・チュートリアルのバランスを壊さない。
+const float kDragonSwordHitWidth = 100.0f;
+const float kDragonSwordHitHeight = 100.0f;
 
 const int kSwordHitStart = 14;
 const int kSwordHitEnd = 3;
@@ -74,18 +90,50 @@ struct Player {
 	int direction;
 	float velocityY;
 	bool onGround;
+	int hp = 100;
+	int invincibleTimer = 0;
+	int jumpCount = 0; // 着地するまでのジャンプ回数
+	int animTimer = 0;
+	bool running = false;
 };
 
 // ダッシュ残像
 struct DashAfterimage {
 	float x, y;
 	int timer;
+	int texture = -1; // 記録時の向き・姿勢の画像
+	int frame = 0;
+	int sourceWidth = 128;
+	float anchorX = 64.0f;
 };
 
 // ダッシュ衝撃波
 struct DashWave {
 	float x, y;
 	int timer;
+};
+
+// 全シーン共通のプレイヤー状態。各戦闘が独立したインスタンスを所有する。
+struct PlayerState {
+	Player player = {};
+	bool dashRequest = false;
+	int dashTimer = 0;
+	int dashCooldown = 0;
+	float dashDirX = 0.0f, dashDirY = 0.0f;
+	DashWave dashWave = {};
+	DashAfterimage dashImages[kDashAfterimageCount] = {};
+	int dashImageIndex = 0;
+	int swordSwingTimer = 0;
+	int swordComboStage = 1;
+	bool swordComboQueued = false;
+	bool swordRequest = false;
+	bool normalSwordRequest = false;
+	bool normalSwordActive = false;
+	bool swordHitBoss = false;
+	int counterCooldown = 0;
+	int counterWindowTimer = 0;
+	bool counterArmed = false;
+	bool jumpRequest = false;
 };
 
 // 鬼ボスの状態（チュートリアルの射撃ボスとは独立して使用）
@@ -155,19 +203,12 @@ struct CounterEffect {
 };
 
 // ゲーム全体の状態
-struct GameState {
-
-	Player player;
+struct GameState : PlayerState {
 	Boss boss;
 	Bullet bullets[kMaxBullets];
 
-	// ボスA（鬼）専用。チュートリアルはこれらを参照しない。
-	int playerHp = 0;
-	int playerInvincibleTimer = 0;
-
 	CounterEffect counterEffect;
 
-	int counterCooldown = 0;
 	int bossFlash = 0;
 
 	int hitStopTimer = 0;
@@ -188,36 +229,7 @@ struct GameState {
 	int shakeX = 0;
 	int shakeY = 0;
 
-	// ダッシュ
-	bool dashRequest = false;
-
-	int dashTimer = 0;
-	int dashCooldown = 0;
-
-	float dashDirX = 0.0f;
-	float dashDirY = 0.0f;
-
-	DashWave dashWave;
-	DashAfterimage dashImages[kDashAfterimageCount];
-
-	int dashImageIndex = 0;
-
-	// 剣
-	int swordSwingTimer = 0;
-
-	bool swordRequest = false;
-	bool normalSwordRequest = false;
-	bool normalSwordActive = false;
-
-	bool swordHitBoss = false;
-
 	int swordHitFlashTimer = 0;
-
-	// カウンター
-	int counterWindowTimer = 0;
-	bool counterArmed = false;
-
-	bool jumpRequest = false;
 
 	bool justWindow = false;
 };
