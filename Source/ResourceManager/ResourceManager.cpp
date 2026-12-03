@@ -64,7 +64,8 @@ void Preload() {
 	LoadTexture("./Resources/images/tosin2.png");
 	LoadTexture("./Resources/images/kaminari1.png");
 	LoadTexture("./Resources/images/kaminari2.png");
-	// 音声は今回の両ブランチで未使用。必要になった時点でLoadAudioを呼ぶ。
+	// SE素材を先読み。BGM側から呼んでもキャッシュが再利用される。
+	LoadAudio("./Resources/Sounds/coin_se.mp3");
 }
 void Clear() {
 	// Noviceのリソース自体はFinalizeで解放される。ここではキャッシュを破棄する。

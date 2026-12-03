@@ -64,6 +64,9 @@
     <ClCompile Include="Source\ResourceManager\ResourceManager.cpp">
       <Filter>KamataEngine\ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\BGM\BGM.cpp">
+      <Filter>KamataEngine\ソース ファイル</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="C:\KamataEngine\DirectXGame\audio\Audio.h">
@@ -178,6 +181,9 @@
       <Filter>KamataEngine\ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\ResourceManager\ResourceManager.h">
+      <Filter>KamataEngine\ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\BGM\BGM.h">
       <Filter>KamataEngine\ヘッダー ファイル</Filter>
     </ClInclude>
   </ItemGroup>

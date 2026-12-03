@@ -8,6 +8,7 @@
 #include "Source/Boss/BossA/BossA.h" // 鬼
 #include "Source/Boss/BossB/BossB.h" // 竜
 #include "Source/Boss/BossTutorial/BossTutorial.h"
+#include "Source/BGM/BGM.h"
 #include "Source/Bullet/bullet.h"
 #include "Source/Controller/Controller.h"
 #include "Source/Effect/effect.h"
@@ -32,6 +33,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	// 初期化
 	Novice::Initialize(kWindowTitle, kWidth, kHeight);
 	ResourceManager::Preload();
+	BGM::Initialize();
 	srand(static_cast<unsigned int>(time(nullptr)));
 
 #ifdef USE_IMGUI
@@ -123,6 +125,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	// シーン
 	Scene currentScene = SCENE_TITLE;
 	Scene lastScene = SCENE_TITLE;
+	BGM::Play(BGM::Type::TITLE);
 
 	int titleSelection = 0;
 	int bossSelection = 0;
@@ -236,6 +239,34 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		// 入場時だけ初期化。チュートリアルと鬼・竜の状態は互いに触れない。
 		if (currentScene != lastScene) {
+			// シーン変更時のBGM切り替えはmain.cppに集約する。
+			switch (currentScene) {
+			case SCENE_TITLE:
+				BGM::Play(BGM::Type::TITLE);
+				break;
+			case SCENE_TUTORIAL:
+				BGM::Play(BGM::Type::TUTORIAL);
+				break;
+			case SCENE_BOSS_A:
+				BGM::Play(BGM::Type::BOSS_A);
+				break;
+			case SCENE_BOSS_B:
+				BGM::Play(BGM::Type::BOSS_B);
+				break;
+			case SCENE_CLEAR:
+				BGM::Play(BGM::Type::CLEAR);
+				break;
+			case SCENE_GAMEOVER:
+				BGM::Play(BGM::Type::GAMEOVER);
+				break;
+			case SCENE_BGM:
+			case SCENE_CREDITS:
+			case SCENE_BOSS_SELECT:
+			default:
+				BGM::Stop();
+				break;
+			}
+
 			switch (currentScene) {
 			case SCENE_TUTORIAL:
 				BossTutorial::Reset(tutorialState, state);
@@ -365,6 +396,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	}
 
 	// 終了処理
+	BGM::Finalize();
 	ResourceManager::Clear();
 	Novice::Finalize();
 
