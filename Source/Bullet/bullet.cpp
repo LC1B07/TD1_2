@@ -1,5 +1,6 @@
 
-#include "../Bullet/bullet.h"
+#include <math.h>
+#include "bullet.h"
 
 // 弾の更新
 void UpdateBullets(GameState& state) {

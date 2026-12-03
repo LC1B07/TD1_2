@@ -1,7 +1,7 @@
 
 #include "../Scene/scene.h"
 
-#include "../Boss/boss.h"
+#include "../Boss/Boss/boss.h"
 #include "../Bullet/bullet.h"
 #include "../Controller/Controller.h"
 #include "../Effect/effect.h"
