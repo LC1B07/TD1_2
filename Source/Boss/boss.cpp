@@ -49,7 +49,7 @@ void BossShotBullet(Boss& boss, const Player& player, Bullet bullets[]) {
 void ResetBossBattle(Player& player, Boss& boss, Bullet bullets[]) {
 
 	// プレイヤー初期位置
-	player = {140.0f, kGroundY - kPlayerHeight, 1, 0.0f, true};
+	ResetPlayer(player, 140.0f);
 
 	// ボス初期位置
 	boss = {1020.0f, kGroundY - 320.0f, 0}; // 旧地面からの高さを維持

@@ -273,10 +273,7 @@ void ApplyOniDamage(GameState& state, int damage, float hitX, float hitY) {
 		// 鬼が端にいる場合も、再開時にプレイヤーと重ならないようにする。
 		if (fabsf(boss.roarTargetX + kPlayerHalfWidth - (boss.x + kOniWidth * 0.5f)) < 220.0f * kCharacterScale)
 			boss.roarTargetX = boss.roarTargetX == 0.0f ? kWidth - kPlayerWidth : 0.0f;
-		state.dashTimer = 0;
-		state.dashRequest = state.jumpRequest = state.swordRequest = state.normalSwordRequest = false;
-		state.swordSwingTimer = 0;
-		state.normalSwordActive = false;
+		CancelPlayerActions(state);
 		state.counterArmed = state.justWindow = false;
 		state.counterWindowTimer = state.counterCooldown = 0;
 		state.hitStopTimer = state.slowTimer = 0;
@@ -300,6 +297,8 @@ void UpdateRoar(GameState& state) {
 		state.player.y = Clamp(boss.roarStartY + (kGroundY - kPlayerHeight - boss.roarStartY) * t - 65.0f * sinf(t * 3.14159265f), 0.0f, kGroundY - kPlayerHeight);
 		state.player.velocityY = 0.0f;
 		state.player.onGround = t >= 1.0f;
+		if (state.player.onGround)
+			state.player.jumpCount = 0;
 	}
 	if (elapsed == 42) {
 		state.shakeTimer = state.shakeTotalFrames = 78;
@@ -308,7 +307,7 @@ void UpdateRoar(GameState& state) {
 	if (--boss.stateTimer <= 0) {
 		boss.state = OniState::Idle;
 		boss.stateTimer = 30;
-		state.playerInvincibleTimer = 30;
+		state.player.invincibleTimer = 30;
 		state.counterCooldown = 0;
 	}
 }
@@ -342,11 +341,9 @@ void StartOniAttack(Boss& boss, const Player& player) {
 }
 
 void HitPlayer(GameState& state) {
-	if (state.playerInvincibleTimer > 0 || state.dashTimer > 0) {
+	if (state.dashTimer > 0 || !DamagePlayer(state.player, 1, kPlayerInvincibleFrames)) {
 		return;
 	}
-	--state.playerHp;
-	state.playerInvincibleTimer = kPlayerInvincibleFrames;
 	state.shakeTimer = 14;
 	state.shakeTotalFrames = 14;
 	state.shakeMaxPower = 13.0f;
@@ -431,7 +428,7 @@ void TryOniAttackHit(GameState& state) {
 } // namespace
 
 void ResetOniBattle(Player& player, Boss& boss, Bullet bullets[]) {
-	player = {260.0f, kGroundY - kPlayerHeight, 1, 0.0f, true};
+	ResetPlayer(player, 260.0f, kPlayerMaxHp);
 	boss = {};
 	boss.x = 1120.0f;
 	boss.y = kGroundY - kOniHeight;
@@ -539,11 +536,8 @@ void StartClash(GameState& state) {
 	state.player.y = Clamp(state.player.y, kGroundY - 145.0f * kCharacterScale, kGroundY - kPlayerHeight);
 	AlignClash(state);
 	state.swordHitBoss = true;
-	state.normalSwordActive = false;
-	state.swordSwingTimer = 0;
-	state.dashTimer = 0;
+	CancelPlayerActions(state);
 	state.player.velocityY = 0.0f;
-	state.swordRequest = state.normalSwordRequest = state.dashRequest = state.jumpRequest = false;
 	state.shakeTimer = state.shakeTotalFrames = 12;
 	state.shakeMaxPower = 10.0f;
 }
@@ -554,6 +548,8 @@ void UpdateClash(GameState& state, bool pressed) {
 	const float floorY = kGroundY - kPlayerHeight;
 	state.player.y = Clamp(state.player.y + kClashFallSpeed, 0.0f, floorY);
 	state.player.onGround = state.player.y >= floorY;
+	if (state.player.onGround)
+		state.player.jumpCount = 0;
 	state.player.velocityY = state.player.onGround ? 0.0f : kClashFallSpeed;
 	AlignClash(state);
 	if (pressed && boss.clashClicks < kClashRequiredClicks) {
@@ -688,8 +684,6 @@ void UpdateBoss(GameState& state) {
 
 void Reset(GameState& state) {
 	state = {};
-	state.playerHp = kPlayerMaxHp;
-	state.playerInvincibleTimer = 0;
 	ResetOniBattle(state.player, state.boss, state.bullets);
 	state.shakeTotalFrames = kCounterShakeFrames;
 	state.shakeMaxPower = kCounterShakePower;
@@ -726,28 +720,17 @@ void Update(GameState& state, Scene& currentScene, const char keys[], const char
 		return;
 	}
 
-	(void)rightMousePressed; // 鬼戦ではガード廃止
+	const PlayerInput input = ReadPlayerInput(keys, preKeys, leftMousePressed, rightMousePressed, PlayerAttackMode::Normal); // 鬼戦ではガード廃止
 	if (state.boss.state == OniState::Clash) {
-		UpdateClash(state, leftMousePressed);
+		UpdateClash(state, input.attackPressed);
 		if (state.boss.hp <= 0)
 			currentScene = SCENE_CLEAR;
-		else if (state.playerHp <= 0)
+		else if (state.player.hp <= 0)
 			currentScene = SCENE_GAMEOVER;
 		return;
 	}
 
-	// 左クリックで通常攻撃（1回のクリックで1回斬る）
-	if (leftMousePressed && state.swordSwingTimer == 0) {
-		state.swordRequest = true;
-		state.normalSwordRequest = true;
-	}
-
-	if (keys[DIK_LSHIFT] != 0 && preKeys[DIK_LSHIFT] == 0) {
-		state.dashRequest = true;
-	}
-	if (keys[DIK_SPACE] != 0 && preKeys[DIK_SPACE] == 0) {
-		state.jumpRequest = true;
-	}
+	QueuePlayerInput(state, input, PlayerAttackMode::Normal);
 
 	float gameSpeed = 1.0f;
 	if (state.hitStopTimer > 0) {
@@ -762,12 +745,12 @@ void Update(GameState& state, Scene& currentScene, const char keys[], const char
 	if (state.gameFrameAccumulator >= 1.0f) {
 		state.gameFrameAccumulator -= 1.0f;
 		// 剣の攻撃判定は共通、命中後の処理はBossAに分離。
-		UpdatePlayer(state, keys);
+		UpdatePlayer(state, input);
 
 		// 被弾後の無敵時間を、ゲームが進むたびに1フレームずつ減らす。
 		// 以前は増えるだけで減らず、一度被弾すると永久に無敵になっていた。
-		if (state.playerInvincibleTimer > 0) {
-			--state.playerInvincibleTimer;
+		if (state.player.invincibleTimer > 0) {
+			--state.player.invincibleTimer;
 		}
 
 		// 鍔迫り合いを通常の命中より優先する。
@@ -779,7 +762,7 @@ void Update(GameState& state, Scene& currentScene, const char keys[], const char
 
 	if (state.boss.hp <= 0) {
 		currentScene = SCENE_CLEAR;
-	} else if (state.playerHp <= 0) {
+	} else if (state.player.hp <= 0) {
 		currentScene = SCENE_GAMEOVER;
 	}
 }
@@ -913,7 +896,7 @@ void Draw(const GameState& state) {
 	const int sy = state.shakeY;
 
 	Novice::ScreenPrintf(30, 24, "BOSS A - ONI");
-	Novice::ScreenPrintf(30, 50, "PLAYER HP : %d / %d", state.playerHp, kPlayerMaxHp);
+	Novice::ScreenPrintf(30, 50, "PLAYER HP : %d / %d", state.player.hp, kPlayerMaxHp);
 	Novice::ScreenPrintf(30, 76, "ONI HP    : %d / %d", state.boss.hp, kOniMaxHp);
 
 	Novice::DrawBox(30, 100, 400, 14, 0.0f, 0x333333FFu, kFillModeSolid);
@@ -931,19 +914,7 @@ void Draw(const GameState& state) {
 	// 地面
 	Novice::DrawBox(0, (int)kGroundY + sy, kWidth, 6, 0.0f, 0x53627CFFu, kFillModeSolid);
 
-	// ダッシュ残像とエフェクトは従来の描画を流用
-	for (int i = 0; i < kDashAfterimageCount; ++i) {
-		const DashAfterimage& a = state.dashImages[i];
-		if (a.timer <= 0)
-			continue;
-		if (!DrawPlayerAfterimage(a, sx, sy))
-			Novice::DrawBox((int)a.x + sx, (int)a.y + sy, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, WithAlpha(0x4BBFFF00u, a.timer * 9), kFillModeSolid);
-	}
-	if (state.dashWave.timer > 0) {
-		const int elapsed = kDashWaveFrames - state.dashWave.timer;
-		const int radius = 12 + elapsed * 7;
-		Novice::DrawEllipse((int)state.dashWave.x + sx, (int)state.dashWave.y + sy, radius, radius, 0.0f, WithAlpha(0x7DDFFF00u, state.dashWave.timer * 190 / kDashWaveFrames), kFillModeWireFrame);
-	}
+	DrawPlayerDashEffects(state, sx, sy);
 
 	// 攻撃範囲を鬼より先に描画し、予兆をはっきり見せる。
 	DrawOniWarning(state.boss, sx, sy);
@@ -973,8 +944,8 @@ void Draw(const GameState& state) {
 	}
 
 	// 被弾無敵中のプレイヤーは点滅。画像がない場合は従来描画へ戻す。
-	if (state.playerInvincibleTimer == 0 || (state.playerInvincibleTimer / 5) % 2 == 0) {
-		if (!DrawPlayerSprite(state.player, state.swordSwingTimer, sx, sy, state.boss.state == OniState::Clash)) {
+	if (state.player.invincibleTimer == 0 || (state.player.invincibleTimer / 5) % 2 == 0) {
+		if (!DrawPlayerSprite(state, sx, sy, state.boss.state == OniState::Clash)) {
 			Novice::DrawBox((int)state.player.x + sx, (int)state.player.y + sy, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x66BFFFFFu, kFillModeSolid);
 			if (state.boss.state != OniState::Clash)
 				DrawSword(state.player, state.swordSwingTimer, sx, sy);
@@ -1023,8 +994,8 @@ void Draw(const GameState& state) {
 	}
 
 	// 操作案内（地面より下に置く）
-	Novice::ScreenPrintf(30, (int)kGroundY + 44, "A/D: MOVE   SPACE: JUMP   SHIFT: DASH");
-	Novice::ScreenPrintf(30, (int)kGroundY + 74, "LEFT CLICK: ATTACK / CLASH");
+	Novice::ScreenPrintf(30, (int)kGroundY + 44, "A/D: MOVE   SPACE: DOUBLE JUMP   SHIFT: DASH");
+	Novice::ScreenPrintf(30, (int)kGroundY + 74, "LEFT CLICK / H: ATTACK / CLASH");
 	Novice::ScreenPrintf(30, (int)kGroundY + 104, "ORANGE: OVERHEAD  PURPLE: SWEEP  RED: CHARGE  YELLOW: JUMP SLAM");
 	Novice::ScreenPrintf(30, (int)kGroundY + 134, "Clash with the club! Dodge charges and jump over shockwaves.");
 

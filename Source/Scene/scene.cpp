@@ -126,43 +126,15 @@ void UpdateTitleScene(GameState& state, Scene& currentScene, int& titleSelection
 }
 
 // ボス戦更新
-void UpdateBossScene(GameState& state, const char keys[], const char preKeys[]) {
+void UpdateBossScene(GameState& state, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed) {
 
 	// 演出タイマー
 	UpdateEffectTimers(state);
 
-	// Jキー
-	bool justPressedJ = false;
+	const PlayerInput input = ReadPlayerInput(keys, preKeys, leftMousePressed, rightMousePressed, PlayerAttackMode::SeparateCounter);
+	QueuePlayerInput(state, input, PlayerAttackMode::SeparateCounter);
 
-	if (keys[DIK_J] != 0 && preKeys[DIK_J] == 0 || Controller::IsDown(Controller::Button::kPadButton14) || Controller::IsDown(Controller::Button::kPadButton15)) {
-		justPressedJ = true;
-	}
-
-	if (justPressedJ) {
-
-		state.swordRequest = true;
-		state.normalSwordRequest = false;
-
-		if (state.counterCooldown == 0) {
-
-			state.counterArmed = true;
-
-			state.counterWindowTimer = kJustCounterWindow;
-
-			state.counterCooldown = kCounterRetryCooldown;
-		}
-	}
-
-	state.justWindow = state.counterArmed && state.counterWindowTimer > 0;
-
-	if (state.hitStopTimer == 0 && state.counterWindowTimer > 0) {
-
-		--state.counterWindowTimer;
-
-		if (state.counterWindowTimer == 0) {
-			state.counterArmed = false;
-		}
-	}
+	state.justWindow = UpdatePlayerCounterWindow(state, state.hitStopTimer);
 
 	// ゲーム速度
 	float gameSpeed = 1.0f;
@@ -177,45 +149,6 @@ void UpdateBossScene(GameState& state, const char keys[], const char preKeys[]) 
 		gameSpeed = kCounterSlowScale;
 
 		--state.slowTimer;
-	}
-
-	// ダッシュ入力
-	bool dashPressed = false;
-
-	if ((keys[DIK_LSHIFT] != 0 && preKeys[DIK_LSHIFT] == 0) || Controller::IsPressed(Controller::Button::kPadButton9) || Controller::IsPressed(Controller::Button::kPadButton8)) {
-		dashPressed = true;
-	}
-
-	if (dashPressed) {
-		state.dashRequest = true;
-	}
-
-	if (keys[DIK_LSHIFT] == 0 || Controller::IsDown(Controller::Button::kPadButton9) || Controller::IsDown(Controller::Button::kPadButton8)) {
-		state.dashRequest = false;
-	}
-
-	// ジャンプ入力
-	bool jumpPressed = false;
-
-	if (keys[DIK_SPACE] != 0 && preKeys[DIK_SPACE] == 0 || Controller::IsDown(Controller::Button::kPadButton10)) {
-		jumpPressed = true;
-	}
-
-	if (jumpPressed) {
-		state.jumpRequest = true;
-	}
-
-	// Hキー通常攻撃
-	bool swordPressed = false;
-
-	if (keys[DIK_H] != 0 && preKeys[DIK_H] == 0 || Controller::IsDown(Controller::Button::kPadButton11)) {
-		swordPressed = true;
-	}
-
-	if (swordPressed) {
-
-		state.swordRequest = true;
-		state.normalSwordRequest = true;
 	}
 
 	// ゲームフレーム計算
@@ -233,7 +166,7 @@ void UpdateBossScene(GameState& state, const char keys[], const char preKeys[]) 
 	if (updateGame) {
 
 		// プレイヤー更新
-		UpdatePlayer(state, keys);
+		UpdatePlayer(state, input, PlayerAttackMode::SeparateCounter);
 
 		// チュートリアルボスへの剣命中処理
 		CheckTutorialSwordHit(state);
@@ -287,46 +220,10 @@ void DrawBossScene(GameState& state) {
 	// 地面
 	Novice::DrawBox(0, (int)kGroundY + shakeY, kWidth, 4, 0.0f, 0x53627CFF, kFillModeSolid);
 
-	// ダッシュ残像
-	for (int i = 0; i < kDashAfterimageCount; ++i) {
-
-		const DashAfterimage& a = state.dashImages[i];
-
-		if (a.timer <= 0) {
-			continue;
-		}
-
-		if (!DrawPlayerAfterimage(a, shakeX, shakeY))
-			Novice::DrawBox((int)a.x + shakeX, (int)a.y + shakeY, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, WithAlpha(0x4BBFFF00u, a.timer * 9), kFillModeSolid);
-	}
-
-	// ダッシュ衝撃波
-	if (state.dashWave.timer > 0) {
-
-		int elapsed = kDashWaveFrames - state.dashWave.timer;
-
-		int cx = (int)state.dashWave.x + shakeX;
-		int cy = (int)state.dashWave.y + shakeY;
-
-		int alpha = state.dashWave.timer * 190 / kDashWaveFrames;
-
-		int radius = 12 + elapsed * 7;
-
-		Novice::DrawEllipse(cx, cy, radius, radius, 0.0f, WithAlpha(0x7DDFFF00u, alpha), kFillModeWireFrame);
-
-		if (radius > 18) {
-
-			Novice::DrawEllipse(cx, cy, radius - 18, radius - 18, 0.0f, WithAlpha(0xC5F7FF00u, alpha / 2), kFillModeWireFrame);
-		}
-
-		if (elapsed < 4) {
-
-			Novice::DrawEllipse(cx, cy, 22 + elapsed * 5, 22 + elapsed * 5, 0.0f, WithAlpha(0xFFFFFFFFu, 140 - elapsed * 35), kFillModeWireFrame);
-		}
-	}
+	DrawPlayerDashEffects(state, shakeX, shakeY);
 
 	// プレイヤー
-	if (!DrawPlayerSprite(state.player, state.swordSwingTimer, shakeX, shakeY)) {
+	if (!DrawPlayerSprite(state, shakeX, shakeY)) {
 		Novice::DrawBox((int)state.player.x + shakeX, (int)state.player.y + shakeY, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x66BFFFFF, kFillModeSolid);
 		DrawSword(state.player, state.swordSwingTimer, shakeX, shakeY);
 	}
@@ -432,7 +329,7 @@ void DrawBossScene(GameState& state) {
 	}
 
 	// 操作説明
-	Novice::ScreenPrintf(30, 30, "A/D : MOVE  SPACE : JUMP  SHIFT : DASH  H : SWORD  J : COUNTER");
+	Novice::ScreenPrintf(30, 30, "A/D : MOVE  SPACE : DOUBLE JUMP  SHIFT : DASH  H/CLICK : SWORD  J/RIGHT CLICK : COUNTER");
 
 	Novice::ScreenPrintf(30, 55, "J PRESS : 8F COUNTER WINDOW  |  ENTER : TEST CLEAR");
 

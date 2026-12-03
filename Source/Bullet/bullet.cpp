@@ -84,6 +84,9 @@ void UpdateBullets(GameState& state) {
 				state.swordSwingTimer = kSwordSwingFrames;
 
 				state.normalSwordActive = false;
+				state.swordComboQueued = false;
+				state.swordComboStage = 1;
+				state.swordRequest = state.normalSwordRequest = false;
 				state.counterArmed = false;
 			}
 		}
