@@ -836,6 +836,11 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     int bossIntroTimer = kBossIntroFrames;
     int bossPhase = 1;
     int awakeningTimer = 0;
+    // 最終撃破演出：実フレームで5秒間再生する。
+    const int kDefeatFrames = 300;
+    int defeatTimer = -1; // -1: 通常戦闘
+    DragonCharge defeatCharge = {};
+    bool defeatRushImage = false;
     int bossIdleTimer = 0;
     int giantGlowFrame = 0; // 魔力球の光を滑らかに脈動させる描画用タイマー
     int bossIdleFrame = 0; // 0～3の4コマを順番に再生
@@ -959,6 +964,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
         // キー入力を受け取る
         memcpy(preKeys, keys, 256);
         Novice::GetHitKeyStateAll(keys);
+        // デバッグ用：ゲームパッド合成前のEnter入力を取得する。
+        static bool debugEnterPrev = false;
+        const bool debugEnter = keys[DIK_RETURN] && !debugEnterPrev;
+        debugEnterPrev = keys[DIK_RETURN] != 0;
         static bool showHitboxes = false;
         if (keys[DIK_F1] && !preKeys[DIK_F1]) showHitboxes = !showHitboxes;
 
@@ -1022,6 +1031,15 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
         bool enter = preKeys[DIK_RETURN] == 0 && keys[DIK_RETURN] != 0;
         bool up = preKeys[DIK_W] == 0 && keys[DIK_W] != 0;
         bool down = preKeys[DIK_S] == 0 && keys[DIK_S] != 0;
+
+        // デバッグ用：ボス戦でEnterを押すと最終撃破へ進む。
+        const bool debugKillBoss = currentScene == SCENE_BOSS && defeatTimer < 0 && debugEnter;
+        if (debugKillBoss) {
+            bossPhase = 2;
+            boss.hp = 0;
+            bossIntroTimer = kBossIntroFrames;
+            awakeningTimer = 0;
+        }
 
         if (currentScene == SCENE_TITLE) {
             // W/Sキーでタイトルのボタンを選択
@@ -1089,6 +1107,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                     bossIntroTimer = 0;
                     bossPhase = 1;
                     awakeningTimer = 0;
+                    defeatTimer = -1;
+                    defeatCharge = {};
+                    defeatRushImage = false;
                     bossIdleTimer = 0;
                     bossIdleFrame = 0;
                     currentScene = SCENE_BOSS;
@@ -1100,919 +1121,934 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             // 登場中は戦闘更新を行わない。背景と待機アニメーションは描画側で進む。
             ++bossIntroTimer;
         }
+        else if (currentScene == SCENE_BOSS && defeatTimer >= 0) {
+            // 攻撃・入力・被弾を停止し、空中のプレイヤーだけ自然に着地させる。
+            ++defeatTimer;
+            player.velocityY += kGravity;
+            player.y += player.velocityY;
+            if (player.y >= kGroundY - kPlayerHeight) {
+                player.y = kGroundY - kPlayerHeight;
+                player.velocityY = 0.0f;
+                player.onGround = true;
+            }
+            ++playerAnimTimer;
+            if (defeatTimer >= kDefeatFrames) currentScene = SCENE_CLEAR;
+        }
         else if (currentScene == SCENE_BOSS && awakeningTimer > 0) {
             // 覚醒中は戦闘を停止し、HPを徐々に回復する。
             --awakeningTimer;
             boss.hp = kBossPhase2MaxHP * (kAwakeningFrames - awakeningTimer) / kAwakeningFrames;
         }
         else if (currentScene == SCENE_BOSS) {
-            // 演出はヒットストップ・スロー中も実時間で進める
-            if (player.invincibleTimer > 0) --player.invincibleTimer;
-            if (dashCooldown > 0) --dashCooldown;
-            if (dashDodgeEffect > 0) --dashDodgeEffect;
-            if (dashWave.timer > 0) --dashWave.timer;
-            if (kickWave.timer > 0) --kickWave.timer;
-            for (int i = 0; i < kDashAfterimageCount; ++i) {
-                if (dashImages[i].timer > 0) --dashImages[i].timer;
-            }
-            if (counterCooldown > 0) --counterCooldown;
-            // H（R2）の通常攻撃とカウンターを統合。連打で斬撃を上書きしない。
-            if (keys[DIK_H] && !preKeys[DIK_H] && wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH &&
-                swordSwingTimer > 0 && normalSwordActive && swordComboStage < 3) {
-                swordComboQueued = true; // 一段目・二段目の途中で次の攻撃を予約
-            }
-            if (keys[DIK_H] && !preKeys[DIK_H] && wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH &&
-                !swordRequest && swordSwingTimer == 0 && counterCooldown == 0) {
-                swordComboStage = 1;
-                swordComboQueued = false;
-                swordRequest = true;
-                normalSwordRequest = true;
-                counterArmed = true;
-                counterWindowTimer = kJustCounterWindow;
-                counterCooldown = kCounterRetryCooldown;
-            }
-            if (counterEffect.timer > 0) --counterEffect.timer;
-            if (counterText.timer > 0) --counterText.timer;
-            if (bossFlash > 0) --bossFlash;
-            if (swordHitFlashTimer > 0) --swordHitFlashTimer;
-            if (shakeTimer > 0) --shakeTimer;
-            if (specialFlashTimer > 0) --specialFlashTimer;
-            if (specialImpactTimer > 0) --specialImpactTimer;
-            if (wireEscapeEffect > 0) --wireEscapeEffect;
-            if (wire.flashTimer > 0) --wire.flashTimer;
-            if (charge.hitFlash > 0) --charge.hitFlash;
-            if (charge.dustTimer > 0) --charge.dustTimer;
-            if (charge.downHitFlash > 0) --charge.downHitFlash;
+            if (!debugKillBoss) {
+                // 演出はヒットストップ・スロー中も実時間で進める
+                if (player.invincibleTimer > 0) --player.invincibleTimer;
+                if (dashCooldown > 0) --dashCooldown;
+                if (dashDodgeEffect > 0) --dashDodgeEffect;
+                if (dashWave.timer > 0) --dashWave.timer;
+                if (kickWave.timer > 0) --kickWave.timer;
+                for (int i = 0; i < kDashAfterimageCount; ++i) {
+                    if (dashImages[i].timer > 0) --dashImages[i].timer;
+                }
+                if (counterCooldown > 0) --counterCooldown;
+                // H（R2）の通常攻撃とカウンターを統合。連打で斬撃を上書きしない。
+                if (keys[DIK_H] && !preKeys[DIK_H] && wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH &&
+                    swordSwingTimer > 0 && normalSwordActive && swordComboStage < 3) {
+                    swordComboQueued = true; // 一段目・二段目の途中で次の攻撃を予約
+                }
+                if (keys[DIK_H] && !preKeys[DIK_H] && wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH &&
+                    !swordRequest && swordSwingTimer == 0 && counterCooldown == 0) {
+                    swordComboStage = 1;
+                    swordComboQueued = false;
+                    swordRequest = true;
+                    normalSwordRequest = true;
+                    counterArmed = true;
+                    counterWindowTimer = kJustCounterWindow;
+                    counterCooldown = kCounterRetryCooldown;
+                }
+                if (counterEffect.timer > 0) --counterEffect.timer;
+                if (counterText.timer > 0) --counterText.timer;
+                if (bossFlash > 0) --bossFlash;
+                if (swordHitFlashTimer > 0) --swordHitFlashTimer;
+                if (shakeTimer > 0) --shakeTimer;
+                if (specialFlashTimer > 0) --specialFlashTimer;
+                if (specialImpactTimer > 0) --specialImpactTimer;
+                if (wireEscapeEffect > 0) --wireEscapeEffect;
+                if (wire.flashTimer > 0) --wire.flashTimer;
+                if (charge.hitFlash > 0) --charge.hitFlash;
+                if (charge.dustTimer > 0) --charge.dustTimer;
+                if (charge.downHitFlash > 0) --charge.downHitFlash;
 
-            // 攻撃が完全に終わるまで次の攻撃を選ばない。
-            // 反射された通常弾も消えるまで待つので攻撃が重ならない。
-            bool bulletRemaining = false;
-            for (int i = 0; i < kMaxBullets; ++i) {
-                if (bullets[i].active) { bulletRemaining = true; break; }
-            }
-            // 魔力球からブレスへの派生は最大1回。拘束・ダウンとは重ねない。
-            bool comboBreath = false;
-            if (orbComboTimer > 0 && --orbComboTimer == 0 && bulletRemaining &&
-                wire.phase == WIRE_IDLE && charge.phase == CHARGE_IDLE &&
-                breath.phase == BREATH_IDLE && breathSecond.phase == BREATH_IDLE && breathThird.phase == BREATH_IDLE) {
-                comboBreath = true;
-            }
-            const bool bossBusy = wire.phase != WIRE_IDLE ||
-                breath.phase != BREATH_IDLE || breathSecond.phase != BREATH_IDLE || breathThird.phase != BREATH_IDLE || charge.phase != CHARGE_IDLE || bulletRemaining || giantChargeTimer > 0;
-            if (bossBusy && !comboBreath) {
-                attackInProgress = true;
-            }
-            else if (attackInProgress && !comboBreath) {
-                attackInProgress = false;
-                orbComboTimer = 0;
-                nextAttackWait = bossPhase == 2 ? 25 + rand() % 26 : kAttackWaitMin + rand() % kAttackWaitRandom;
-            }
-            else if (nextAttackWait > 0 && !comboBreath) {
-                --nextAttackWait;
-            }
-            else {
-                // 直前と同じ攻撃は選ばない。4種類をランダムに切り替える。
-                // 距離・空中状態・HPで重みを変更する。3連続は禁止。
-                float distance = boss.x - (player.x + kPlayerHalfWidth);
-                int weights[4] = { 25, 15, 20, 40 };
-                if (distance > 900.0f) { weights[0] = 45; weights[1] = 10; weights[2] = 30; weights[3] = 15; }
-                else if (distance < 350.0f) { weights[0] = 15; weights[1] = 45; weights[2] = 20; weights[3] = 20; }
-                if (!player.onGround) weights[3] += 15;
-                if (boss.hp <= 300) { weights[2] += 10; weights[3] += 10; }
-                if (attackStreak >= 2 && lastAttack >= 0) weights[lastAttack] = 0;
-                int total = 0;
-                for (int i = 0;i < 4;++i) total += weights[i];
-                int roll = rand() % total;
-                int choice = 0;
-                while (choice < 3 && roll >= weights[choice]) { roll -= weights[choice]; ++choice; }
-                if (comboBreath) choice = 2;
-                attackStreak = choice == lastAttack ? attackStreak + 1 : 1;
-                lastAttack = choice;
-                attackVariant = rand() % (bossPhase == 2 || boss.hp <= 700 ? 3 : 2);
-                attackInProgress = true;
-                if (choice == 3) {
-                    // 毎回ランダムな角度で左画面外から突進する（約-18～+18度）。
-                    // プレイヤーの予告開始時の位置を通る軌道に固定する。
-                    charge = {};
-                    charge.phase = CHARGE_WARNING;
-                    // 画面の地面に3か所（第二形態は4か所）の着弾位置をランダム決定。
-                    // 互いに近すぎる位置を避けて回避できる隙間を作る。
-                    for (int i = 0; i < (bossPhase == 2 ? kRushLightningCount : kPhase1LightningCount); ++i) {
-                        float candidate = 170.0f;
-                        for (int attempt = 0; attempt < 30; ++attempt) {
-                            candidate = 170.0f + (float)(rand() % (kWidth - 340));
-                            bool separated = true;
-                            for (int j = 0; j < i; ++j) {
-                                if (fabsf(candidate - lightningX[j]) < 230.0f) separated = false;
-                            }
-                            if (separated) break;
-                        }
-                        lightningX[i] = candidate;
-                        lightningTimer[i] = 0;
-                        lightningHit[i] = false;
-                    }
-                    rushLightningReady = true;
-                    const float degrees = attackVariant == 0 ? 0.0f : (float)(rand() % 37 - 18);
-                    charge.angle = degrees * 3.14159265f / 180.0f + (attackVariant == 2 ? 3.14159265f : 0.0f);
-                    charge.vx = cosf(charge.angle) * kChargeSpeed;
-                    charge.vy = sinf(charge.angle) * kChargeSpeed;
-                    charge.targetY = player.y + kPlayerHalfHeight;
-                    charge.x = charge.vx > 0.0f ? -(kChargeWidth + 30.0f) : kWidth + 30.0f;
-                    // プレイヤーのX位置で指定した高さになるよう、開始位置を逆算。
-                    charge.y = charge.targetY - kChargeHeight * 0.5f
-                        - (player.x + kPlayerHalfWidth - charge.x) * (charge.vy / charge.vx);
+                // 攻撃が完全に終わるまで次の攻撃を選ばない。
+                // 反射された通常弾も消えるまで待つので攻撃が重ならない。
+                bool bulletRemaining = false;
+                for (int i = 0; i < kMaxBullets; ++i) {
+                    if (bullets[i].active) { bulletRemaining = true; break; }
                 }
-                else if (choice == 1) {
-                    wire = {};
-                    tailRemaining = attackVariant;
-                    wire.phase = WIRE_WARNING;
-                    wire.timer = 0;
-                    // 予告開始時のプレイヤーの真下を出現地点として固定する。
-                    wire.groundX = player.x + kPlayerHalfWidth;
-                    wire.groundY = kGroundY + 16.0f;
-                    wire.targetX = player.x + kPlayerHalfWidth;
-                    wire.targetY = player.y + kPlayerHalfHeight;
+                // 魔力球からブレスへの派生は最大1回。拘束・ダウンとは重ねない。
+                bool comboBreath = false;
+                if (orbComboTimer > 0 && --orbComboTimer == 0 && bulletRemaining &&
+                    wire.phase == WIRE_IDLE && charge.phase == CHARGE_IDLE &&
+                    breath.phase == BREATH_IDLE && breathSecond.phase == BREATH_IDLE && breathThird.phase == BREATH_IDLE) {
+                    comboBreath = true;
                 }
-                else if (choice == 2) {
-                    // ブレスを画面上部の左右から2本、第二形態は中央を加えた3本を発射する。
-                    // それぞれ地面のランダムな位置を狙い、予告開始時に着弾位置を固定する。
-                    const float breathStartY = 70.0f;
-                    const float breathStartLeftX = 110.0f;
-                    const float breathStartRightX = (float)kWidth - 110.0f;
-                    const int targetMargin = 160;
-                    const int targetRange = kWidth - targetMargin * 2;
-                    const float firstTargetX = (float)(targetMargin + rand() % targetRange);
-                    float secondTargetX = (float)(targetMargin + rand() % targetRange);
-                    // 2本の着弾地点が近すぎる場合は再抽選する。
-                    for (int retry = 0; retry < 12 && fabsf(secondTargetX - firstTargetX) < 280.0f; ++retry) {
-                        secondTargetX = (float)(targetMargin + rand() % targetRange);
-                    }
-                    float thirdTargetX = 0.0f;
-                    if (bossPhase == 2) {
-                        thirdTargetX = (float)(targetMargin + rand() % targetRange);
-                        // 左右の着弾点から離れた位置を選ぶ。
-                        for (int retry = 0; retry < 30 &&
-                            (fabsf(thirdTargetX - firstTargetX) < 280.0f ||
-                                fabsf(thirdTargetX - secondTargetX) < 280.0f); ++retry) {
-                            thirdTargetX = (float)(targetMargin + rand() % targetRange);
-                        }
-                    }
-                    for (int i = 0; i < (bossPhase == 2 ? 3 : 2); ++i) {
-                        DragonBreath& currentBreath = (i == 0) ? breath : (i == 1 ? breathSecond : breathThird);
-                        currentBreath = {};
-                        currentBreath.phase = BREATH_WARNING;
-                        currentBreath.waitTimer = (attackVariant != 0) ? i * 55 : 0;
-                        if (comboBreath && bossPhase == 1 && i == 1) { currentBreath.phase = BREATH_IDLE; continue; }
-                        currentBreath.startX = (i == 0) ? breathStartLeftX : (i == 1 ? breathStartRightX : kWidth * 0.5f);
-                        currentBreath.startY = breathStartY;
-                        const float targetX = (i == 0) ? firstTargetX : (i == 1 ? secondTargetX : thirdTargetX);
-                        const float targetY = kGroundY;
-                        const float dx = targetX - currentBreath.startX;
-                        const float dy = targetY - currentBreath.startY;
-                        float dist = sqrtf(dx * dx + dy * dy);
-                        if (dist < 0.001f) dist = 1.0f;
-                        currentBreath.dirX = dx / dist;
-                        currentBreath.dirY = dy / dist;
-                    }
+                const bool bossBusy = wire.phase != WIRE_IDLE ||
+                    breath.phase != BREATH_IDLE || breathSecond.phase != BREATH_IDLE || breathThird.phase != BREATH_IDLE || charge.phase != CHARGE_IDLE || bulletRemaining || giantChargeTimer > 0;
+                if (bossBusy && !comboBreath) {
+                    attackInProgress = true;
+                }
+                else if (attackInProgress && !comboBreath) {
+                    attackInProgress = false;
+                    orbComboTimer = 0;
+                    nextAttackWait = bossPhase == 2 ? 25 + rand() % 26 : kAttackWaitMin + rand() % kAttackWaitRandom;
+                }
+                else if (nextAttackWait > 0 && !comboBreath) {
+                    --nextAttackWait;
                 }
                 else {
-                    // 通常弾の代わりに、巨大魔力球の溜め攻撃を開始する。
-                    giantChargeTimer = 1;
-                    orbWave = 0;
-                }
-            }
-
-            // 巨大魔力球：チャージ後に5個同時発射する。
-            // 発射方向を扇状にずらし、最初の30ゲームフレームだけ緩やかに追尾する。
-            if (giantChargeTimer > 0) {
-                ++giantChargeTimer;
-                if (giantChargeTimer >= kGiantChargeFrames) {
-                    const bool stagger = attackVariant == 1;
-                    const int waveCount = stagger ? (orbWave == 0 ? 2 : 3) : kGiantOrbCount;
-                    giantChargeTimer = (stagger && orbWave == 0) ? kGiantChargeFrames - 42 : 0;
-                    ++orbWave;
-                    if (giantChargeTimer == 0 && (bossPhase == 2 || boss.hp <= 700) && rand() % 100 < (bossPhase == 2 ? 65 : boss.hp <= 300 ? 45 : 25)) orbComboTimer = 45;
-                    const float sx = boss.x + kDragonMouthOffsetX;
-                    const float sy = boss.y + kDragonMouthY;
-                    const float dx = player.x + kPlayerHalfWidth - sx;
-                    const float dy = player.y + kPlayerHalfHeight - sy;
-                    const float baseAngle = atan2f(dy, dx);
-                    int spawned = 0;
-                    for (int i = 0; i < kMaxBullets && spawned < waveCount; ++i) {
-                        if (bullets[i].active) continue;
-                        // 5発を約±24度の扇形に発射。出現位置も少しずらして重なりを減らす。
-                        const float offset = (float)(spawned - 2);
-                        const float angle = baseAngle + offset * 0.21f;
-                        const float vx = cosf(angle) * kGiantOrbSpeed;
-                        const float vy = sinf(angle) * kGiantOrbSpeed;
-                        bullets[i] = {};
-                        bullets[i].x = sx + cosf(baseAngle + 1.5707963f) * offset * 22.0f;
-                        bullets[i].y = sy + sinf(baseAngle + 1.5707963f) * offset * 22.0f;
-                        if (attackVariant == 2) {
-                            bullets[i].x = 180.0f + spawned * 300.0f;
-                            bullets[i].y = 80.0f;
+                    // 直前と同じ攻撃は選ばない。4種類をランダムに切り替える。
+                    // 距離・空中状態・HPで重みを変更する。3連続は禁止。
+                    float distance = boss.x - (player.x + kPlayerHalfWidth);
+                    int weights[4] = { 25, 15, 20, 40 };
+                    if (distance > 900.0f) { weights[0] = 45; weights[1] = 10; weights[2] = 30; weights[3] = 15; }
+                    else if (distance < 350.0f) { weights[0] = 15; weights[1] = 45; weights[2] = 20; weights[3] = 20; }
+                    if (!player.onGround) weights[3] += 15;
+                    if (boss.hp <= 300) { weights[2] += 10; weights[3] += 10; }
+                    if (attackStreak >= 2 && lastAttack >= 0) weights[lastAttack] = 0;
+                    int total = 0;
+                    for (int i = 0;i < 4;++i) total += weights[i];
+                    int roll = rand() % total;
+                    int choice = 0;
+                    while (choice < 3 && roll >= weights[choice]) { roll -= weights[choice]; ++choice; }
+                    if (comboBreath) choice = 2;
+                    attackStreak = choice == lastAttack ? attackStreak + 1 : 1;
+                    lastAttack = choice;
+                    attackVariant = rand() % (bossPhase == 2 || boss.hp <= 700 ? 3 : 2);
+                    attackInProgress = true;
+                    if (choice == 3) {
+                        // 毎回ランダムな角度で左画面外から突進する（約-18～+18度）。
+                        // プレイヤーの予告開始時の位置を通る軌道に固定する。
+                        charge = {};
+                        charge.phase = CHARGE_WARNING;
+                        // 画面の地面に3か所（第二形態は4か所）の着弾位置をランダム決定。
+                        // 互いに近すぎる位置を避けて回避できる隙間を作る。
+                        for (int i = 0; i < (bossPhase == 2 ? kRushLightningCount : kPhase1LightningCount); ++i) {
+                            float candidate = 170.0f;
+                            for (int attempt = 0; attempt < 30; ++attempt) {
+                                candidate = 170.0f + (float)(rand() % (kWidth - 340));
+                                bool separated = true;
+                                for (int j = 0; j < i; ++j) {
+                                    if (fabsf(candidate - lightningX[j]) < 230.0f) separated = false;
+                                }
+                                if (separated) break;
+                            }
+                            lightningX[i] = candidate;
+                            lightningTimer[i] = 0;
+                            lightningHit[i] = false;
                         }
-                        bullets[i].vx = vx;
-                        bullets[i].vy = vy;
-                        if (attackVariant == 2) { bullets[i].vx = 0.0f; bullets[i].vy = kGiantOrbSpeed; }
-                        bullets[i].active = true;
-                        bullets[i].giant = true;
-                        bullets[i].reflectLevel = 0;
-                        bullets[i].homingTimer = kGiantHomingFrames;
-                        bullets[i].appearanceTimer = 0;
-                        ++spawned;
+                        rushLightningReady = true;
+                        const float degrees = attackVariant == 0 ? 0.0f : (float)(rand() % 37 - 18);
+                        charge.angle = degrees * 3.14159265f / 180.0f + (attackVariant == 2 ? 3.14159265f : 0.0f);
+                        charge.vx = cosf(charge.angle) * kChargeSpeed;
+                        charge.vy = sinf(charge.angle) * kChargeSpeed;
+                        charge.targetY = player.y + kPlayerHalfHeight;
+                        charge.x = charge.vx > 0.0f ? -(kChargeWidth + 30.0f) : kWidth + 30.0f;
+                        // プレイヤーのX位置で指定した高さになるよう、開始位置を逆算。
+                        charge.y = charge.targetY - kChargeHeight * 0.5f
+                            - (player.x + kPlayerHalfWidth - charge.x) * (charge.vy / charge.vx);
                     }
-                }
-            }
-
-            // 龍の画面外突進。実フレーム更新で予告時間を安定させる。
-            if (charge.phase == CHARGE_WARNING) {
-                if (++charge.timer >= kChargeWarningFrames) {
-                    charge.phase = CHARGE_LEAVE;
-                    charge.timer = 0;
-                }
-            }
-            else if (charge.phase == CHARGE_LEAVE) {
-                if (++charge.timer >= kChargeLeaveFrames) {
-                    charge.phase = CHARGE_RUSH;
-                    charge.timer = 0;
-                    charge.x = charge.vx > 0.0f ? -(kChargeWidth + 30.0f) : kWidth + 30.0f;
-                    // 開始位置は予告時に決めた斜めの軌道を維持する。
-                }
-            }
-            else if (charge.phase == CHARGE_RUSH) {
-                ++charge.timer;
-                // 突進開始とともに、3本（第二形態は4本）の落雷を12F間隔で落とす。
-                if (rushLightningReady) {
-                    for (int i = 0; i < (bossPhase == 2 ? kRushLightningCount : kPhase1LightningCount); ++i) {
-                        if (charge.timer == 1 + i * kRushLightningInterval) {
-                            lightningTimer[i] = kRushLightningDuration;
-                        }
-                        // 雷は地面付近でのみ当たり判定を持つ。
-                        if (lightningTimer[i] > 0 && !lightningHit[i] && dashTimer <= 0 &&
-                            IsHit(player.x, player.y, kPlayerWidth, kPlayerHeight,
-                                lightningX[i] - 42.0f, kGroundY - 190.0f, 84.0f, 190.0f)) {
-                            lightningHit[i] = true;
-                            charge.hitFlash = 16; // 落雷の被弾演出
-                            DamagePlayer(player, kLightningDamage[bossPhase - 1]);
-                        }
-                    }
-                }
-                const float previousX = charge.x;
-                const float previousY = charge.y;
-                charge.x += charge.vx;
-                charge.y += charge.vy;
-                // 斜め移動でも高速すり抜けを防ぐため4分割で判定する。
-                bool chargeHit = false;
-                for (int step = 1; step <= 4; ++step) {
-                    float t = (float)step / 4.0f;
-                    float hitX = previousX + charge.vx * t;
-                    float hitY = previousY + charge.vy * t;
-                    if (RotatedChargeHit(hitX, hitY, charge.angle, player)) {
-                        chargeHit = true;
-                        break;
-                    }
-                }
-                if (!charge.hitOnce && chargeHit) {
-                    charge.hitOnce = true;
-                    // 突進へのジャストパリィはダッシュ回避より優先する。
-                    // Hを押してからの受付時間内に接触すると成功。
-                    if ((counterArmed && counterWindowTimer > 0)) {
-                        charge.phase = CHARGE_FALL;
-                        charge.timer = 0;
-                        charge.fallVelocityY = -9.0f; // 一度上に弾かれてから墜落
-                        charge.fallSpin = charge.angle;
-                        charge.hitFlash = 18;
-                        counterEffect = { player.x + kPlayerHalfWidth, player.y + kPlayerHalfHeight, 30, true };
-                        StartCounterText(counterText, COUNTER_TEXT_BREAK,
-                            player.x + kPlayerHalfWidth, player.y - 48.0f);
-                        hitStopTimer = kDashCounterHitStopFrames;
-                        slowTimer = kDashCounterSlowFrames;
-                        shakeTotalFrames = kDashCounterShakeFrames;
-                        shakeMaxPower = kDashCounterShakePower;
-                        shakeTimer = shakeTotalFrames;
-                        gameFrameAccumulator = 0.0f;
-                        counterArmed = false;
-                        counterWindowTimer = 0;
-                        counterCooldown = 0;
-                        swordSwingTimer = kSwordSwingFrames;
-                        swordRequest = false;
-                        normalSwordRequest = false;
-                        normalSwordActive = false;
-                        swordComboQueued = false;
-                        swordComboStage = 1;
-                    }
-                    else if (dashTimer > 0) {
-                        dashDodgeEffect = 20;
-                    }
-                    else {
-                        // 突進を回避・カウンターできなかった場合にダメージ。
-                        DamagePlayer(player, kChargeDamage[bossPhase - 1]);
-                        charge.hitFlash = 20;
-                    }
-                }
-                if (charge.phase == CHARGE_RUSH && ((charge.vx > 0.0f && charge.x > kWidth + 30.0f) ||
-                    (charge.vx < 0.0f && charge.x < -kChargeWidth - 30.0f) || charge.y > kHeight + kChargeHeight + 100.0f ||
-                    charge.y < -kChargeHeight - 350.0f)) {
-                    charge.phase = CHARGE_RECOVERY;
-                    charge.timer = 0;
-                }
-            }
-            else if (charge.phase == CHARGE_FALL) {
-                // パリィされた龍は勢いを失u
-                ++charge.timer;
-                charge.fallVelocityY += kChargeFallGravity;
-                charge.y += charge.fallVelocityY;
-                charge.x += charge.vx * 0.12f; // 慣性で少しだけ前進
-                charge.fallSpin += 0.13f;
-                if (charge.x > kWidth - kChargeWidth) charge.x = kWidth - kChargeWidth;
-                if (charge.x < 0.0f) charge.x = 0.0f;
-                if (charge.y >= kGroundY - kChargeHeight) {
-                    charge.y = kGroundY - kChargeHeight;
-                    charge.phase = CHARGE_DOWN;
-                    charge.timer = 0;
-                    charge.fallVelocityY = 0.0f;
-                    charge.fallSpin = 0.0f;
-                    charge.dustTimer = 36;
-                    shakeTotalFrames = 20;
-                    shakeMaxPower = 19.0f;
-                    shakeTimer = 20;
-                }
-            }
-            else if (charge.phase == CHARGE_DOWN) {
-                // ダウン中は他の攻撃を出さず、240実フレーム追撃可能。
-                if (++charge.timer >= kChargeDownFrames) {
-                    charge.phase = CHARGE_GETUP;
-                    charge.timer = 0;
-                }
-            }
-            else if (charge.phase == CHARGE_GETUP) {
-                // 起き上がりの間も新しい攻撃を禁止。
-                if (++charge.timer >= kChargeGetupFrames) {
-                    charge.phase = CHARGE_RECOVERY;
-                    charge.timer = 0;
-                }
-            }
-            else if (charge.phase == CHARGE_RECOVERY) {
-                if (++charge.timer >= kChargeRecoveryFrames) {
-                    charge.phase = CHARGE_IDLE;
-                    charge.timer = 0;
-                }
-            }
-
-            // 最大3本のブレスをそれぞれ更新し、当たり判定も個別に計算する。
-            for (int breathIndex = 0; breathIndex < 3; ++breathIndex) {
-                DragonBreath& currentBreath = (breathIndex == 0) ? breath : (breathIndex == 1 ? breathSecond : breathThird);
-                // 龍ブレスは予告開始時のランダムな位置に向けて照準を固定する。
-                // 発射後にプレイヤーを追尾しないため、ジャンプや空中ダッシュで回避できる。
-                if (currentBreath.waitTimer > 0) { --currentBreath.waitTimer; continue; }
-                if (currentBreath.hitFlash > 0) --currentBreath.hitFlash;
-                if (currentBreath.hitCooldown > 0) --currentBreath.hitCooldown;
-                if (currentBreath.phase == BREATH_WARNING) {
-                    if (++currentBreath.timer >= kBreathWarningFrames) {
-                        currentBreath.phase = BREATH_EXTEND;
-                        currentBreath.timer = 0;
-                    }
-                }
-                else if (currentBreath.phase == BREATH_EXTEND) {
-                    ++currentBreath.timer;
-                    float progress = (float)currentBreath.timer / (float)kBreathExtendFrames;
-                    if (progress > 1.0f) progress = 1.0f;
-                    currentBreath.length = kBreathLength * progress;
-                    if (currentBreath.timer >= kBreathExtendFrames) {
-                        currentBreath.phase = BREATH_HOLD;
-                        currentBreath.timer = 0;
-                        currentBreath.length = kBreathLength;
-                    }
-                }
-                else if (currentBreath.phase == BREATH_HOLD) {
-                    if (++currentBreath.timer >= kBreathHoldFrames) {
-                        currentBreath.phase = BREATH_RECOVERY;
-                        currentBreath.timer = 0;
-                    }
-                }
-                else if (currentBreath.phase == BREATH_RECOVERY) {
-                    if (++currentBreath.timer >= kBreathRecoveryFrames) {
-                        currentBreath.phase = BREATH_IDLE;
-                        currentBreath.timer = 0;
-                    }
-                }
-                // 当たり判定：プレイヤー中心とブレス線分の最短距離で判定。
-                // ブレスの被弾時は共通の無敵時間を適用する。
-                if ((currentBreath.phase == BREATH_EXTEND || currentBreath.phase == BREATH_HOLD) &&
-                    currentBreath.hitCooldown == 0 && currentBreath.length > 0.0f) {
-                    float px = player.x + kPlayerHalfWidth - currentBreath.startX;
-                    float py = player.y + kPlayerHalfHeight - currentBreath.startY;
-                    float along = px * currentBreath.dirX + py * currentBreath.dirY;
-                    if (along < 0.0f) along = 0.0f;
-                    if (along > currentBreath.length) along = currentBreath.length;
-                    float nearX = currentBreath.startX + currentBreath.dirX * along;
-                    float nearY = currentBreath.startY + currentBreath.dirY * along;
-                    float diffX = player.x + kPlayerHalfWidth - nearX;
-                    float diffY = player.y + kPlayerHalfHeight - nearY;
-                    const float hitRadius = kBreathRadius + 22.0f;
-                    if (diffX * diffX + diffY * diffY <= hitRadius * hitRadius && dashTimer > 0) {
-                        dashDodgeEffect = 20; // ブレスをダッシュで回避
-                        currentBreath.hitCooldown = 12;
-                    }
-                    else if (diffX * diffX + diffY * diffY <= hitRadius * hitRadius) {
-                        DamagePlayer(player, kBreathDamage[bossPhase - 1]);
-                        currentBreath.hitFlash = 14;
-                        currentBreath.hitCooldown = 45;
-                    }
-                }
-
-            }
-
-            // しっぽは演出中も実フレームで進める）。
-            // 拘束範囲は予告開始時の地面位置に固定する。
-            if (wire.phase == WIRE_WARNING) {
-                if (++wire.timer >= kWireWarningFrames - 1) {
-                    wire.phase = WIRE_FLYING;
-                    wire.timer = 0;
-                    tailAttackFlip = player.x + kPlayerHalfWidth > wire.groundX;
-                    // 龍のしっぽは予告矩形の中央へ伸びる。
-                    wire.x = wire.groundX;
-                    wire.y = kGroundY - kWireAreaHeight;
-                    wire.targetX = wire.groundX;
-                    wire.targetY = kGroundY - kWireAreaHeight;
-                    float dx = wire.targetX - wire.x;
-                    float dy = wire.targetY - wire.y;
-                    float len = sqrtf(dx * dx + dy * dy);
-                    if (len < 0.001f) len = 1.0f;
-                    wire.vx = dx / len * kWireSpeed;
-                    wire.vy = dy / len * kWireSpeed;
-                }
-            }
-            else if (wire.phase == WIRE_FLYING) {
-                ++wire.timer;
-                // 予告矩形とプレイヤーの矩形が重なっていれば拘束対象にする。
-                // 発動直後の1回だけ判定し、範囲外へ逃げたプレイヤーは追尾しない。
-                bool caught = wire.timer == kTailGrabFrame && IsHit(player.x, player.y, kPlayerWidth, kPlayerHeight,
-                    wire.groundX - kWireAreaWidth * 0.5f, kGroundY - kWireAreaHeight,
-                    kWireAreaWidth, kWireAreaHeight);
-                // 予告中に伸びきった尾で捕獲する。
-                wire.x = wire.groundX;
-                wire.y = wire.targetY;
-                if (caught) {
-                    wire.x = player.x + kPlayerHalfWidth;
-                    wire.y = player.y + kPlayerHalfHeight;
-                }
-                if (caught && ((counterArmed && counterWindowTimer > 0))) {
-                    // パリィではなく鍔迫り合いへ移行する。
-                    wire.phase = WIRE_CLASH;
-                    wire.timer = 0;
-                    wire.clashPower = 0;
-                    player.velocityY = 0.0f;
-                    dashTimer = 0;
-                    dashRequest = jumpRequest = false;
-                    swordRequest = normalSwordRequest = normalSwordActive = false;
-                    swordComboQueued = false;
-                    swordComboStage = 1;
-                    swordSwingTimer = 0;
-                    counterArmed = false;
-                    counterWindowTimer = 0;
-                    playerRunning = false;
-                }
-                else if (caught && dashTimer > 0) {
-                    // ダッシュ中はしっぽを回避、拘束されない。
-                    dashDodgeEffect = 20;
-                    wire.phase = WIRE_RECOVERY;
-                    wire.timer = 0;
-                    wire.flashTimer = 12;
-                }
-                else if (caught && player.invincibleTimer > 0) {
-                    wire.phase = WIRE_RECOVERY;
-                    wire.timer = 0;
-                }
-                else if (caught) {
-                    DamagePlayer(player, kWireDamage[bossPhase - 1]);
-                    wire.phase = WIRE_BOUND;
-                    wire.timer = 0;
-                    wire.x = player.x + kPlayerHalfWidth;
-                    wire.y = player.y + kPlayerHalfHeight;
-                    player.velocityY = 0.0f;
-                    dashTimer = 0;
-                    dashRequest = false;
-                    jumpRequest = false;
-                    swordRequest = normalSwordRequest = normalSwordActive = false;
-                    swordComboQueued = false;
-                    swordComboStage = 1;
-                    swordSwingTimer = 0;
-                    counterArmed = false;
-                    counterWindowTimer = 0;
-                }
-                else if (wire.timer >= kTailGrabFrame + 8 || wire.x < -40 || wire.x > kWidth + 40 ||
-                    wire.y < -40 || wire.y > kHeight + 40) {
-                    wire.phase = WIRE_RECOVERY;
-                    wire.timer = 0;
-                }
-            }
-            else if (wire.phase == WIRE_CLASH) {
-                ++wire.timer;
-                // 押した瞬間だけ加算。押しっぱなしでは増えない。
-                if (keys[DIK_H] && !preKeys[DIK_H]) wire.clashPower += bossPhase == 2 ? 8 : 10;
-                if (wire.timer % 15 == 0 && wire.clashPower > 0) --wire.clashPower;
-                wire.x = player.x + kPlayerHalfWidth + player.direction * 30.0f;
-                wire.y = player.y + 10.0f;
-                if (wire.clashPower >= kClashGoal) {
-                    wire.phase = WIRE_RECOVERY;
-                    wire.timer = 0;
-                    wire.escaped = true;
-                    wireEscapeEffect = 30;
-                    counterCooldown = 0;
-                    counterEffect = { wire.x, wire.y, 30, true };
-                    boss.hp -= 50;
-                    if (boss.hp < 0) boss.hp = 0;
-                    bossFlash = 15;
-                    shakeTimer = shakeTotalFrames = 12;
-                    shakeMaxPower = 14.0f;
-                }
-                else if (wire.timer >= kClashFrames) {
-                    DamagePlayer(player, kWireDamage[bossPhase - 1]);
-                    wire.phase = WIRE_BOUND;
-                    wire.timer = 0;
-                }
-            }
-            else if (wire.phase == WIRE_BOUND) {
-                ++wire.timer;
-                // しっぽが地面へ引きずり込む。画面と地面からはみ出さない。
-                float tx = wire.groundX - kPlayerHalfWidth;
-                float ty = kGroundY - kPlayerHeight;
-                float dx = tx - player.x;
-                float dy = ty - player.y;
-                float len = sqrtf(dx * dx + dy * dy);
-                if (len > 0.001f) {
-                    float speed = len < 4.0f ? len : 4.0f;
-                    player.x += dx / len * speed;
-                    player.y += dy / len * speed;
-                }
-                if (player.x < 0.0f) player.x = 0.0f;
-                if (player.x > kWidth - kPlayerWidth) player.x = kWidth - kPlayerWidth;
-                if (player.y < 0.0f) player.y = 0.0f;
-                if (player.y > kGroundY - kPlayerHeight) player.y = kGroundY - kPlayerHeight;
-                wire.x = player.x + kPlayerHalfWidth;
-                wire.y = player.y + kPlayerHalfHeight;
-                player.velocityY = 0.0f;
-                player.onGround = (player.y >= kGroundY - kPlayerHeight);
-                if (player.onGround) player.jumpCount = 0;
-                if (wire.timer >= kWireMaxBoundFrames) {
-                    wire.phase = WIRE_RECOVERY;
-                    wire.timer = 0;
-                }
-            }
-            else if (wire.phase == WIRE_RECOVERY) {
-                if (++wire.timer >= 35) {
-                    if (tailRemaining > 0 && !wire.escaped) {
-                        --tailRemaining;
+                    else if (choice == 1) {
                         wire = {};
+                        tailRemaining = attackVariant;
                         wire.phase = WIRE_WARNING;
+                        wire.timer = 0;
+                        // 予告開始時のプレイヤーの真下を出現地点として固定する。
                         wire.groundX = player.x + kPlayerHalfWidth;
                         wire.groundY = kGroundY + 16.0f;
                         wire.targetX = player.x + kPlayerHalfWidth;
                         wire.targetY = player.y + kPlayerHalfHeight;
                     }
-                    else { wire.phase = WIRE_IDLE; wire.timer = 0; tailRemaining = 0; }
-                }
-            }
-            justWindow = wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH && counterArmed && counterWindowTimer > 0;
-            // ヒットストップ中は判定時間を減らさない。
-            if (hitStopTimer == 0 && counterWindowTimer > 0) {
-                --counterWindowTimer;
-                if (counterWindowTimer == 0) counterArmed = false;
-            }
-            // 演出タイマーは毎フレーム進めるが、ゲーム本体の更新だけを止めたり間引いたりする。
-            // ヒットストップ中は物理更新0回、スロー中は4フレームに1回、通常時は毎フレーム。
-            float gameSpeed = 1.0f;
-            if (hitStopTimer > 0) {
-                gameSpeed = 0.0f;
-                --hitStopTimer;
-            }
-            else if (slowTimer > 0) {
-                gameSpeed = kCounterSlowScale;
-                --slowTimer;
-            }
-            // Shift押下を更新フレームまで保持し、スロー中の入力抜けを防ぐ。
-            if (keys[DIK_LSHIFT] && !preKeys[DIK_LSHIFT]) dashRequest = true;
-            if (!keys[DIK_LSHIFT]) dashRequest = false;
-            // SPACEを押した瞬間にジャンプ予約（スロー・ヒットストップ中の入力抜け対策）。
-            if (wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH && keys[DIK_SPACE] && !preKeys[DIK_SPACE]) jumpRequest = true;
-            gameFrameAccumulator += gameSpeed;
-            bool updateGame = false;
-            if (gameFrameAccumulator >= 1.0f) {
-                gameFrameAccumulator -= 1.0f;
-                updateGame = true;
-            }
-
-            if (updateGame && wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH) {
-                if (swordSwingTimer > 0) --swordSwingTimer;
-                if (!normalSwordActive) swordComboQueued = false;
-                if (swordSwingTimer == 0) {
-                    if (swordComboQueued && swordComboStage < 3 && normalSwordActive) {
-                        ++swordComboStage;
-                        swordSwingTimer = kSwordSwingFrames;
-                        swordHitBoss = false; // 各段で一度だけ命中
-                        counterArmed = true;
-                        counterWindowTimer = kJustCounterWindow;
-                        counterCooldown = kCounterRetryCooldown;
+                    else if (choice == 2) {
+                        // ブレスを画面上部の左右から2本、第二形態は中央を加えた3本を発射する。
+                        // それぞれ地面のランダムな位置を狙い、予告開始時に着弾位置を固定する。
+                        const float breathStartY = 70.0f;
+                        const float breathStartLeftX = 110.0f;
+                        const float breathStartRightX = (float)kWidth - 110.0f;
+                        const int targetMargin = 160;
+                        const int targetRange = kWidth - targetMargin * 2;
+                        const float firstTargetX = (float)(targetMargin + rand() % targetRange);
+                        float secondTargetX = (float)(targetMargin + rand() % targetRange);
+                        // 2本の着弾地点が近すぎる場合は再抽選する。
+                        for (int retry = 0; retry < 12 && fabsf(secondTargetX - firstTargetX) < 280.0f; ++retry) {
+                            secondTargetX = (float)(targetMargin + rand() % targetRange);
+                        }
+                        float thirdTargetX = 0.0f;
+                        if (bossPhase == 2) {
+                            thirdTargetX = (float)(targetMargin + rand() % targetRange);
+                            // 左右の着弾点から離れた位置を選ぶ。
+                            for (int retry = 0; retry < 30 &&
+                                (fabsf(thirdTargetX - firstTargetX) < 280.0f ||
+                                    fabsf(thirdTargetX - secondTargetX) < 280.0f); ++retry) {
+                                thirdTargetX = (float)(targetMargin + rand() % targetRange);
+                            }
+                        }
+                        for (int i = 0; i < (bossPhase == 2 ? 3 : 2); ++i) {
+                            DragonBreath& currentBreath = (i == 0) ? breath : (i == 1 ? breathSecond : breathThird);
+                            currentBreath = {};
+                            currentBreath.phase = BREATH_WARNING;
+                            currentBreath.waitTimer = (attackVariant != 0) ? i * 55 : 0;
+                            if (comboBreath && bossPhase == 1 && i == 1) { currentBreath.phase = BREATH_IDLE; continue; }
+                            currentBreath.startX = (i == 0) ? breathStartLeftX : (i == 1 ? breathStartRightX : kWidth * 0.5f);
+                            currentBreath.startY = breathStartY;
+                            const float targetX = (i == 0) ? firstTargetX : (i == 1 ? secondTargetX : thirdTargetX);
+                            const float targetY = kGroundY;
+                            const float dx = targetX - currentBreath.startX;
+                            const float dy = targetY - currentBreath.startY;
+                            float dist = sqrtf(dx * dx + dy * dy);
+                            if (dist < 0.001f) dist = 1.0f;
+                            currentBreath.dirX = dx / dist;
+                            currentBreath.dirY = dy / dist;
+                        }
                     }
                     else {
-                        normalSwordActive = false;
-                        swordComboQueued = false;
-                        swordComboStage = 1;
+                        // 通常弾の代わりに、巨大魔力球の溜め攻撃を開始する。
+                        giantChargeTimer = 1;
+                        orbWave = 0;
                     }
-                    swordComboQueued = false;
-                }
-                if (swordRequest) {
-                    swordSwingTimer = kSwordSwingFrames;
-                    normalSwordActive = normalSwordRequest;
-                    swordHitBoss = false;
-                }
-                swordRequest = false;
-                normalSwordRequest = false;
-                // A/Dで左右移動。W/Sは空中ダッシュの方向指定にだけ使用する。
-                float moveX = 0.0f;
-                if (keys[DIK_A]) moveX -= 1.0f;
-                if (keys[DIK_D]) moveX += 1.0f;
-                const bool running = moveX != 0.0f && player.onGround && dashTimer == 0;
-                if (running != playerRunning) playerAnimTimer = 0;
-                else ++playerAnimTimer;
-                playerRunning = running;
-                if (moveX < 0.0f) player.direction = -1;
-                else if (moveX > 0.0f) player.direction = 1;
-
-                // 地上で一段目、空中で二段目のジャンプを行う。
-                if (jumpRequest && dashTimer == 0 && player.jumpCount < kMaxJumpCount) {
-                    player.velocityY = player.jumpCount == 0 ? kJumpPower : kSecondJumpPower;
-                    ++player.jumpCount;
-                    player.onGround = false;
-                    dashRequest = false; // 同時入力時はジャンプを優先する。
-                }
-                jumpRequest = false;
-
-                // Shiftダッシュ：地上では左右、空中ではW/Sで上下にも移動できる。
-                // 空中でW+ Dなどを同時押しすると斜めダッシュ（速度は正規化）。
-                if (dashRequest && dashCooldown == 0 && dashTimer == 0) {
-                    float inputDashX = moveX;
-                    float inputDashY = 0.0f;
-                    if (!player.onGround) {
-                        if (keys[DIK_W]) inputDashY -= 1.0f;
-                        if (keys[DIK_S]) inputDashY += 1.0f;
-                    }
-                    // 方向キーなしなら現在向いている左右へダッシュ。
-                    if (inputDashX == 0.0f && inputDashY == 0.0f) {
-                        inputDashX = (float)player.direction;
-                    }
-                    float dashLength = sqrtf(inputDashX * inputDashX + inputDashY * inputDashY);
-                    dashDirX = inputDashX / dashLength;
-                    dashDirY = inputDashY / dashLength;
-                    dashTimer = kDashDuration;
-                    dashCooldown = kDashCooldown;
-                    dashWave = { player.x + kPlayerHalfWidth, player.y + kPlayerHalfHeight, kDashWaveFrames };
-                    // 空中ダッシュ開始時に落下速度をリセット。
-                    if (!player.onGround) player.velocityY = 0.0f;
-                }
-                dashRequest = false;
-                const bool recordDashImage = dashTimer > 0;
-                if (dashTimer > 0) {
-                    player.x += dashDirX * kDashSpeed;
-                    player.y += dashDirY * kDashSpeed;
-                    --dashTimer;
-                    // ダッシュ中は重力を止めて、指定した方向へまっすぐ進む。
-                    player.velocityY = 0.0f;
-
-                }
-                else {
-                    player.x += moveX * kMoveSpeed;
-                    player.velocityY += kGravity;
-                    player.y += player.velocityY;
                 }
 
-                // 地面への着地処理。
-                if (player.y >= kGroundY - kPlayerHeight) {
-                    player.y = kGroundY - kPlayerHeight;
-                    player.velocityY = 0.0f;
-                    player.onGround = true;
-                    player.jumpCount = 0; // 着地で二段ジャンプを回復する。
-                    // 地面に当たったら下向きダッシュを終了する。
-                    if (dashDirY > 0.0f) dashTimer = 0;
-                }
-                else {
-                    player.onGround = false;
-                }
-                // プレイヤーが画面外に出ないように制限。
-                if (player.x < 0.0f) player.x = 0.0f;
-                if (player.x > kWidth - kPlayerWidth) player.x = kWidth - kPlayerWidth;
-                if (player.y < 0.0f) {
-                    player.y = 0.0f;
-                    if (player.velocityY < 0.0f) player.velocityY = 0.0f;
-                }
-
-                // 三段目の2コマ目に入った瞬間だけ、蹴りの衝撃波を発生させる。
-                if (normalSwordActive && swordComboStage == 3 &&
-                    swordSwingTimer == kSwordSwingFrames - 4) {
-                    kickWaveDirection = player.direction;
-                    kickWave = { player.x + kPlayerHalfWidth + kickWaveDirection * 35.0f,
-                        player.y + kPlayerHalfHeight, kKickWaveFrames };
-                }
-                // 座標補正後の位置と、その瞬間の画像・コマを残像に保存する。
-                if (recordDashImage) {
-                    const int attackTex = swordComboStage == 3
-                        ? (player.direction == 1 ? playerAttack3R : playerAttack3L)
-                        : swordComboStage == 2
-                        ? (player.direction == 1 ? playerAttack2R : playerAttack2L)
-                        : (player.direction == 1 ? playerAttackR : playerAttackL);
-                    const bool attackPose = swordSwingTimer > 0 && attackTex >= 0;
-                    int tex = attackPose ? attackTex : (player.direction == 1 ? playerIdleR : playerIdleL);
-                    int frame = (playerAnimTimer / kPlayerIdleDuration) % kPlayerIdleFrames;
-                    if (attackPose) {
-                        frame = (kSwordSwingFrames - swordSwingTimer) * kPlayerAttackFrames / kSwordSwingFrames;
-                        if (frame < 0) frame = 0;
-                        if (frame >= kPlayerAttackFrames) frame = kPlayerAttackFrames - 1;
-                    }
-                    dashImages[dashImageIndex] = { player.x, player.y, kDashAfterimageFrames,
-                        tex, frame, attackPose ? kPlayerAttackWidth : kPlayerFrameSize,
-                        attackPose ? (swordComboStage == 3 ? (player.direction == 1 ? 100.0f : 156.0f) : swordComboStage == 2 ? (player.direction == 1 ? 106.0f : 150.0f) : (player.direction == 1 ? 140.0f : 116.0f)) : 64.0f };
-                    dashImageIndex = (dashImageIndex + 1) % kDashAfterimageCount;
-                }
-
-                // H通常攻撃：プレイヤーの向いている側に100x100の判定を置く。
-                // 斬撃の中盤だけ有効。カウンター成功後は判定しない。
-                const bool swordHitActive = normalSwordActive &&
-                    swordSwingTimer <= kSwordHitStart && swordSwingTimer >= kSwordHitEnd;
-                if (swordHitActive && !swordHitBoss) {
-                    float hitX = player.direction == 1
-                        ? player.x + kPlayerHalfWidth : player.x + kPlayerHalfWidth - kSwordHitWidth;
-                    float hitY = player.y + kPlayerHalfHeight - kSwordHitHeight * 0.5f;
-                    // ダウン中の龍は、画面右端の通常ボスではなく落下した位置で判定。
-                    const bool hitDownDragon = charge.phase == CHARGE_DOWN &&
-                        IsHit(hitX, hitY, kSwordHitWidth, kSwordHitHeight,
-                            charge.x, charge.y, kChargeWidth, kChargeHeight);
-                    const bool hitStandingDragon = charge.phase != CHARGE_LEAVE &&
-                        charge.phase != CHARGE_RUSH && charge.phase != CHARGE_FALL &&
-                        charge.phase != CHARGE_DOWN && charge.phase != CHARGE_GETUP &&
-                        IsHit(hitX, hitY, kSwordHitWidth, kSwordHitHeight,
-                            boss.x, boss.y, kBossWidth, kBossHeight);
-                    if (hitDownDragon || hitStandingDragon) {
-                        if (hitDownDragon) {
-                            charge.downHitFlash = 12;
-                            counterEffect = { charge.x + kChargeWidth * 0.5f,
-                                charge.y + kChargeHeight * 0.5f, 30, false };
+                // 巨大魔力球：チャージ後に5個同時発射する。
+                // 発射方向を扇状にずらし、最初の30ゲームフレームだけ緩やかに追尾する。
+                if (giantChargeTimer > 0) {
+                    ++giantChargeTimer;
+                    if (giantChargeTimer >= kGiantChargeFrames) {
+                        const bool stagger = attackVariant == 1;
+                        const int waveCount = stagger ? (orbWave == 0 ? 2 : 3) : kGiantOrbCount;
+                        giantChargeTimer = (stagger && orbWave == 0) ? kGiantChargeFrames - 42 : 0;
+                        ++orbWave;
+                        if (giantChargeTimer == 0 && (bossPhase == 2 || boss.hp <= 700) && rand() % 100 < (bossPhase == 2 ? 65 : boss.hp <= 300 ? 45 : 25)) orbComboTimer = 45;
+                        const float sx = boss.x + kDragonMouthOffsetX;
+                        const float sy = boss.y + kDragonMouthY;
+                        const float dx = player.x + kPlayerHalfWidth - sx;
+                        const float dy = player.y + kPlayerHalfHeight - sy;
+                        const float baseAngle = atan2f(dy, dx);
+                        int spawned = 0;
+                        for (int i = 0; i < kMaxBullets && spawned < waveCount; ++i) {
+                            if (bullets[i].active) continue;
+                            // 5発を約±24度の扇形に発射。出現位置も少しずらして重なりを減らす。
+                            const float offset = (float)(spawned - 2);
+                            const float angle = baseAngle + offset * 0.21f;
+                            const float vx = cosf(angle) * kGiantOrbSpeed;
+                            const float vy = sinf(angle) * kGiantOrbSpeed;
+                            bullets[i] = {};
+                            bullets[i].x = sx + cosf(baseAngle + 1.5707963f) * offset * 22.0f;
+                            bullets[i].y = sy + sinf(baseAngle + 1.5707963f) * offset * 22.0f;
+                            if (attackVariant == 2) {
+                                bullets[i].x = 180.0f + spawned * 300.0f;
+                                bullets[i].y = 80.0f;
+                            }
+                            bullets[i].vx = vx;
+                            bullets[i].vy = vy;
+                            if (attackVariant == 2) { bullets[i].vx = 0.0f; bullets[i].vy = kGiantOrbSpeed; }
+                            bullets[i].active = true;
+                            bullets[i].giant = true;
+                            bullets[i].reflectLevel = 0;
+                            bullets[i].homingTimer = kGiantHomingFrames;
+                            bullets[i].appearanceTimer = 0;
+                            ++spawned;
                         }
-                        // ダウン中は通常の3倍のダメージ
-                        const int attackDamage = swordComboStage == 3 ? 20 : swordComboStage == 2 ? 15 : 10;
-                        boss.hp -= hitDownDragon ? attackDamage * 3 : attackDamage;
-                        if (boss.hp < 0) boss.hp = 0;
-                        swordHitBoss = true;
-                        swordHitFlashTimer = 12;
-                        bossFlash = 12; // 試作用：命中するとボスが白く光る
                     }
                 }
 
-                // 通常弾の発射は共通スケジューラで管理する（重複発射しない）。
-                // 弾の移動とプレイヤーへの当たり判定
-                for (int i = 0; i < kMaxBullets; ++i) {
-                    Bullet& b = bullets[i];
-                    if (!b.active) continue;
-                    // 反射弾だけ、移動前の位置を残像として保存する。
-                    // ゲーム更新時だけ記録するのでスロー中に残像が増えすぎない。
-                    if (b.reflected) {
-                        for (int j = kTrailLength - 1; j > 0; --j) {
-                            b.trail[j] = b.trail[j - 1];
-                        }
-                        b.trail[0] = { b.x, b.y };
-                        if (b.trailCount < kTrailLength) ++b.trailCount;
+                // 龍の画面外突進。実フレーム更新で予告時間を安定させる。
+                if (charge.phase == CHARGE_WARNING) {
+                    if (++charge.timer >= kChargeWarningFrames) {
+                        charge.phase = CHARGE_LEAVE;
+                        charge.timer = 0;
                     }
-                    // 未反射の巨大魔力球だけ、短時間ゆるくプレイヤーへ向きを変える。
-                    // 反射した弾は従来どおりボスへ直進する。
-                    if (b.giant && !b.reflected && b.homingTimer > 0) {
-                        --b.homingTimer;
-                        const float dx = player.x + kPlayerHalfWidth - b.x;
-                        const float dy = player.y + kPlayerHalfHeight - b.y;
-                        const float dist = sqrtf(dx * dx + dy * dy);
-                        if (dist > 0.001f) {
-                            // 現在の進行方向と目標方向を混ぜて、急に曲がらないようにする。
-                            const float targetVX = dx / dist * kGiantOrbSpeed;
-                            const float targetVY = dy / dist * kGiantOrbSpeed;
-                            b.vx += (targetVX - b.vx) * kGiantHomingTurn;
-                            b.vy += (targetVY - b.vy) * kGiantHomingTurn;
-                            const float speed = sqrtf(b.vx * b.vx + b.vy * b.vy);
-                            if (speed > 0.001f) {
-                                b.vx = b.vx / speed * kGiantOrbSpeed;
-                                b.vy = b.vy / speed * kGiantOrbSpeed;
+                }
+                else if (charge.phase == CHARGE_LEAVE) {
+                    if (++charge.timer >= kChargeLeaveFrames) {
+                        charge.phase = CHARGE_RUSH;
+                        charge.timer = 0;
+                        charge.x = charge.vx > 0.0f ? -(kChargeWidth + 30.0f) : kWidth + 30.0f;
+                        // 開始位置は予告時に決めた斜めの軌道を維持する。
+                    }
+                }
+                else if (charge.phase == CHARGE_RUSH) {
+                    ++charge.timer;
+                    // 突進開始とともに、3本（第二形態は4本）の落雷を12F間隔で落とす。
+                    if (rushLightningReady) {
+                        for (int i = 0; i < (bossPhase == 2 ? kRushLightningCount : kPhase1LightningCount); ++i) {
+                            if (charge.timer == 1 + i * kRushLightningInterval) {
+                                lightningTimer[i] = kRushLightningDuration;
+                            }
+                            // 雷は地面付近でのみ当たり判定を持つ。
+                            if (lightningTimer[i] > 0 && !lightningHit[i] && dashTimer <= 0 &&
+                                IsHit(player.x, player.y, kPlayerWidth, kPlayerHeight,
+                                    lightningX[i] - 42.0f, kGroundY - 190.0f, 84.0f, 190.0f)) {
+                                lightningHit[i] = true;
+                                charge.hitFlash = 16; // 落雷の被弾演出
+                                DamagePlayer(player, kLightningDamage[bossPhase - 1]);
                             }
                         }
                     }
-                    b.x += b.vx;
-                    b.y += b.vy;
-                    // ジャスト判定中はプレイヤー中心から90px以内に入った弾を反射。
-                    // 成功した瞬間に、既存の強いシェイク・停止・スローを開始する。
-                    if (!b.reflected && justWindow) {
-                        float dx = b.x - (player.x + kPlayerHalfWidth);
-                        float dy = b.y - (player.y + kPlayerHalfHeight);
-                        if (dx * player.direction >= 0.0f && dx * dx + dy * dy <= (b.giant ? 120.0f * 120.0f : 90.0f * 90.0f)) {
-                            // Shiftキーではなく「実際にダッシュしているか」で判定する。
-                            const bool dashJustCounter = recordDashImage;
-                            counterEffect = { b.x, b.y, 30, dashJustCounter };
-                            StartCounterText(counterText,
-                                dashJustCounter ? COUNTER_TEXT_PERFECT : COUNTER_TEXT_PARRY,
+                    const float previousX = charge.x;
+                    const float previousY = charge.y;
+                    charge.x += charge.vx;
+                    charge.y += charge.vy;
+                    // 斜め移動でも高速すり抜けを防ぐため4分割で判定する。
+                    bool chargeHit = false;
+                    for (int step = 1; step <= 4; ++step) {
+                        float t = (float)step / 4.0f;
+                        float hitX = previousX + charge.vx * t;
+                        float hitY = previousY + charge.vy * t;
+                        if (RotatedChargeHit(hitX, hitY, charge.angle, player)) {
+                            chargeHit = true;
+                            break;
+                        }
+                    }
+                    if (!charge.hitOnce && chargeHit) {
+                        charge.hitOnce = true;
+                        // 突進へのジャストパリィはダッシュ回避より優先する。
+                        // Hを押してからの受付時間内に接触すると成功。
+                        if ((counterArmed && counterWindowTimer > 0)) {
+                            charge.phase = CHARGE_FALL;
+                            charge.timer = 0;
+                            charge.fallVelocityY = -9.0f; // 一度上に弾かれてから墜落
+                            charge.fallSpin = charge.angle;
+                            charge.hitFlash = 18;
+                            counterEffect = { player.x + kPlayerHalfWidth, player.y + kPlayerHalfHeight, 30, true };
+                            StartCounterText(counterText, COUNTER_TEXT_BREAK,
                                 player.x + kPlayerHalfWidth, player.y - 48.0f);
-                            shakeTotalFrames = dashJustCounter ? kDashCounterShakeFrames : kCounterShakeFrames;
-                            shakeMaxPower = dashJustCounter ? kDashCounterShakePower : kCounterShakePower;
+                            hitStopTimer = kDashCounterHitStopFrames;
+                            slowTimer = kDashCounterSlowFrames;
+                            shakeTotalFrames = kDashCounterShakeFrames;
+                            shakeMaxPower = kDashCounterShakePower;
                             shakeTimer = shakeTotalFrames;
-                            hitStopTimer = dashJustCounter ? kDashCounterHitStopFrames : kCounterHitStopFrames;
-                            slowTimer = dashJustCounter ? kDashCounterSlowFrames : kCounterSlowFrames;
-                            if (dashJustCounter) specialFlashTimer = kDashCounterFlashFrames;
                             gameFrameAccumulator = 0.0f;
-                            counterCooldown = 0;
-                            justWindow = false;
-                            float toBossX = boss.x + kBossWidth * 0.5f - b.x;
-                            float toBossY = boss.y + kBossWireOffsetY - b.y;
-                            float length = sqrtf(toBossX * toBossX + toBossY * toBossY);
-                            if (length < 0.001f) length = 1.0f;
-                            const float reflectedSpeed = dashJustCounter ? kDashCounterBulletSpeed : kCounterBulletSpeed;
-                            b.vx = toBossX / length * reflectedSpeed;
-                            b.vy = toBossY / length * reflectedSpeed;
-                            b.reflected = true;
-                            b.dashReflected = dashJustCounter;
-                            b.reflectLevel = dashJustCounter ? 3 : 2;
-                            // 反射前の黄色い弾の軌跡は引き継がない
-                            b.trailCount = 0;
-                            // 1回の攻撃で複数の弾を反射しない
-                            counterWindowTimer = 0;
-                            swordSwingTimer = kSwordSwingFrames; // 成功時も剣を振る動きを強調
-                            normalSwordActive = false; // カウンター成功後は通常攻撃扱いにしない
-                            swordComboQueued = false;
-                            swordComboStage = 1;
                             counterArmed = false;
-                        }
-                    }
-                    // 通常パリィ：ジャスト受付終了後でも、剣を振っている間に
-                    // 巨大魔力球が近くに来れば低速で押し返せる（強化演出なし）。
-                    // 先にジャスト判定を行うため、ジャスト成功時はこちらには入らない。
-                    if (b.active && b.giant && !b.reflected && !justWindow &&
-                        swordSwingTimer > 0 && normalSwordActive &&
-                        counterWindowTimer == 0) {
-                        float px = player.x + kPlayerHalfWidth;
-                        float py = player.y + kPlayerHalfHeight;
-                        float dx = b.x - px, dy = b.y - py;
-                        float range = kGiantRadius + 48.0f;
-                        if (dx * player.direction >= 0.0f && dx * dx + dy * dy <= range * range) {
-                            float bx = boss.x + kBossWidth * 0.5f - b.x;
-                            float by = boss.y + kBossWireOffsetY - b.y;
-                            float len = sqrtf(bx * bx + by * by);
-                            if (len < 0.001f) len = 1.0f;
-                            b.vx = bx / len * 6.0f;
-                            b.vy = by / len * 6.0f;
-                            b.reflected = true;
-                            b.reflectLevel = 1;
-                            normalSwordActive = false; // 1回の斬撃につき反射は1回
+                            counterWindowTimer = 0;
+                            counterCooldown = 0;
+                            swordSwingTimer = kSwordSwingFrames;
+                            swordRequest = false;
+                            normalSwordRequest = false;
+                            normalSwordActive = false;
                             swordComboQueued = false;
                             swordComboStage = 1;
-                            counterCooldown = 0;
-                            b.trailCount = 0;
-                            counterEffect = { b.x, b.y, 30, false };
                         }
-                    }
-                    // 出現時の画像の拡大率と当たり判定を一致させる。
-                    const float appear = fminf(1.0f, (float)b.appearanceTimer / kGiantAppearFrames);
-                    const float radius = b.giant ? kGiantRadius * (0.15f + 0.85f * appear * appear * (3.0f - 2.0f * appear)) : 8.0f;
-                    const float margin = b.giant ? kGiantRadius : 20.0f;
-                    if (b.x < -margin || b.x > kWidth + margin ||
-                        b.y < -margin || b.y > kHeight + margin) {
-                        b.active = false;
-                        continue;
-                    }
-                    if (b.reflected && ((charge.phase == CHARGE_DOWN &&
-                        CircleRect(b.x, b.y, radius, charge.x, charge.y, kChargeWidth, kChargeHeight)) ||
-                        (charge.phase != CHARGE_LEAVE && charge.phase != CHARGE_RUSH &&
-                            charge.phase != CHARGE_FALL && charge.phase != CHARGE_DOWN && charge.phase != CHARGE_GETUP &&
-                            CircleRect(b.x, b.y, radius, boss.x, boss.y, kBossWidth, kBossHeight)))) {
-                        b.active = false;
-                        // 反射の強さに応じてHPを減らす
-                        boss.hp -= b.reflectLevel == 3 ? 100 : b.reflectLevel == 2 ? 50 : 20;
-                        if (boss.hp < 0) boss.hp = 0;
-                        bossFlash = b.giant ? (b.reflectLevel == 3 ? 32 : b.reflectLevel == 2 ? 22 : 10) : 12; // 反射の強さに応じて演出
-                        if (b.dashReflected) {
-                            specialImpactX = b.x;
-                            specialImpactY = b.y;
-                            specialImpactTimer = kDashCounterImpactFrames;
-                        }
-                        continue;
-                    }
-                    if (!b.reflected && CircleRect(b.x, b.y, radius, player.x, player.y, kPlayerWidth, kPlayerHeight)) {
-                        if (recordDashImage) {
+                        else if (dashTimer > 0) {
                             dashDodgeEffect = 20;
+                        }
+                        else {
+                            // 突進を回避・カウンターできなかった場合にダメージ。
+                            DamagePlayer(player, kChargeDamage[bossPhase - 1]);
+                            charge.hitFlash = 20;
+                        }
+                    }
+                    if (charge.phase == CHARGE_RUSH && ((charge.vx > 0.0f && charge.x > kWidth + 30.0f) ||
+                        (charge.vx < 0.0f && charge.x < -kChargeWidth - 30.0f) || charge.y > kHeight + kChargeHeight + 100.0f ||
+                        charge.y < -kChargeHeight - 350.0f)) {
+                        charge.phase = CHARGE_RECOVERY;
+                        charge.timer = 0;
+                    }
+                }
+                else if (charge.phase == CHARGE_FALL) {
+                    // パリィされた龍は勢いを失u
+                    ++charge.timer;
+                    charge.fallVelocityY += kChargeFallGravity;
+                    charge.y += charge.fallVelocityY;
+                    charge.x += charge.vx * 0.12f; // 慣性で少しだけ前進
+                    charge.fallSpin += 0.13f;
+                    if (charge.x > kWidth - kChargeWidth) charge.x = kWidth - kChargeWidth;
+                    if (charge.x < 0.0f) charge.x = 0.0f;
+                    if (charge.y >= kGroundY - kChargeHeight) {
+                        charge.y = kGroundY - kChargeHeight;
+                        charge.phase = CHARGE_DOWN;
+                        charge.timer = 0;
+                        charge.fallVelocityY = 0.0f;
+                        charge.fallSpin = 0.0f;
+                        charge.dustTimer = 36;
+                        shakeTotalFrames = 20;
+                        shakeMaxPower = 19.0f;
+                        shakeTimer = 20;
+                    }
+                }
+                else if (charge.phase == CHARGE_DOWN) {
+                    // ダウン中は他の攻撃を出さず、240実フレーム追撃可能。
+                    if (++charge.timer >= kChargeDownFrames) {
+                        charge.phase = CHARGE_GETUP;
+                        charge.timer = 0;
+                    }
+                }
+                else if (charge.phase == CHARGE_GETUP) {
+                    // 起き上がりの間も新しい攻撃を禁止。
+                    if (++charge.timer >= kChargeGetupFrames) {
+                        charge.phase = CHARGE_RECOVERY;
+                        charge.timer = 0;
+                    }
+                }
+                else if (charge.phase == CHARGE_RECOVERY) {
+                    if (++charge.timer >= kChargeRecoveryFrames) {
+                        charge.phase = CHARGE_IDLE;
+                        charge.timer = 0;
+                    }
+                }
+
+                // 最大3本のブレスをそれぞれ更新し、当たり判定も個別に計算する。
+                for (int breathIndex = 0; breathIndex < 3; ++breathIndex) {
+                    DragonBreath& currentBreath = (breathIndex == 0) ? breath : (breathIndex == 1 ? breathSecond : breathThird);
+                    // 龍ブレスは予告開始時のランダムな位置に向けて照準を固定する。
+                    // 発射後にプレイヤーを追尾しないため、ジャンプや空中ダッシュで回避できる。
+                    if (currentBreath.waitTimer > 0) { --currentBreath.waitTimer; continue; }
+                    if (currentBreath.hitFlash > 0) --currentBreath.hitFlash;
+                    if (currentBreath.hitCooldown > 0) --currentBreath.hitCooldown;
+                    if (currentBreath.phase == BREATH_WARNING) {
+                        if (++currentBreath.timer >= kBreathWarningFrames) {
+                            currentBreath.phase = BREATH_EXTEND;
+                            currentBreath.timer = 0;
+                        }
+                    }
+                    else if (currentBreath.phase == BREATH_EXTEND) {
+                        ++currentBreath.timer;
+                        float progress = (float)currentBreath.timer / (float)kBreathExtendFrames;
+                        if (progress > 1.0f) progress = 1.0f;
+                        currentBreath.length = kBreathLength * progress;
+                        if (currentBreath.timer >= kBreathExtendFrames) {
+                            currentBreath.phase = BREATH_HOLD;
+                            currentBreath.timer = 0;
+                            currentBreath.length = kBreathLength;
+                        }
+                    }
+                    else if (currentBreath.phase == BREATH_HOLD) {
+                        if (++currentBreath.timer >= kBreathHoldFrames) {
+                            currentBreath.phase = BREATH_RECOVERY;
+                            currentBreath.timer = 0;
+                        }
+                    }
+                    else if (currentBreath.phase == BREATH_RECOVERY) {
+                        if (++currentBreath.timer >= kBreathRecoveryFrames) {
+                            currentBreath.phase = BREATH_IDLE;
+                            currentBreath.timer = 0;
+                        }
+                    }
+                    // 当たり判定：プレイヤー中心とブレス線分の最短距離で判定。
+                    // ブレスの被弾時は共通の無敵時間を適用する。
+                    if ((currentBreath.phase == BREATH_EXTEND || currentBreath.phase == BREATH_HOLD) &&
+                        currentBreath.hitCooldown == 0 && currentBreath.length > 0.0f) {
+                        float px = player.x + kPlayerHalfWidth - currentBreath.startX;
+                        float py = player.y + kPlayerHalfHeight - currentBreath.startY;
+                        float along = px * currentBreath.dirX + py * currentBreath.dirY;
+                        if (along < 0.0f) along = 0.0f;
+                        if (along > currentBreath.length) along = currentBreath.length;
+                        float nearX = currentBreath.startX + currentBreath.dirX * along;
+                        float nearY = currentBreath.startY + currentBreath.dirY * along;
+                        float diffX = player.x + kPlayerHalfWidth - nearX;
+                        float diffY = player.y + kPlayerHalfHeight - nearY;
+                        const float hitRadius = kBreathRadius + 22.0f;
+                        if (diffX * diffX + diffY * diffY <= hitRadius * hitRadius && dashTimer > 0) {
+                            dashDodgeEffect = 20; // ブレスをダッシュで回避
+                            currentBreath.hitCooldown = 12;
+                        }
+                        else if (diffX * diffX + diffY * diffY <= hitRadius * hitRadius) {
+                            DamagePlayer(player, kBreathDamage[bossPhase - 1]);
+                            currentBreath.hitFlash = 14;
+                            currentBreath.hitCooldown = 45;
+                        }
+                    }
+
+                }
+
+                // しっぽは演出中も実フレームで進める）。
+                // 拘束範囲は予告開始時の地面位置に固定する。
+                if (wire.phase == WIRE_WARNING) {
+                    if (++wire.timer >= kWireWarningFrames - 1) {
+                        wire.phase = WIRE_FLYING;
+                        wire.timer = 0;
+                        tailAttackFlip = player.x + kPlayerHalfWidth > wire.groundX;
+                        // 龍のしっぽは予告矩形の中央へ伸びる。
+                        wire.x = wire.groundX;
+                        wire.y = kGroundY - kWireAreaHeight;
+                        wire.targetX = wire.groundX;
+                        wire.targetY = kGroundY - kWireAreaHeight;
+                        float dx = wire.targetX - wire.x;
+                        float dy = wire.targetY - wire.y;
+                        float len = sqrtf(dx * dx + dy * dy);
+                        if (len < 0.001f) len = 1.0f;
+                        wire.vx = dx / len * kWireSpeed;
+                        wire.vy = dy / len * kWireSpeed;
+                    }
+                }
+                else if (wire.phase == WIRE_FLYING) {
+                    ++wire.timer;
+                    // 予告矩形とプレイヤーの矩形が重なっていれば拘束対象にする。
+                    // 発動直後の1回だけ判定し、範囲外へ逃げたプレイヤーは追尾しない。
+                    bool caught = wire.timer == kTailGrabFrame && IsHit(player.x, player.y, kPlayerWidth, kPlayerHeight,
+                        wire.groundX - kWireAreaWidth * 0.5f, kGroundY - kWireAreaHeight,
+                        kWireAreaWidth, kWireAreaHeight);
+                    // 予告中に伸びきった尾で捕獲する。
+                    wire.x = wire.groundX;
+                    wire.y = wire.targetY;
+                    if (caught) {
+                        wire.x = player.x + kPlayerHalfWidth;
+                        wire.y = player.y + kPlayerHalfHeight;
+                    }
+                    if (caught && ((counterArmed && counterWindowTimer > 0))) {
+                        // パリィではなく鍔迫り合いへ移行する。
+                        wire.phase = WIRE_CLASH;
+                        wire.timer = 0;
+                        wire.clashPower = 0;
+                        player.velocityY = 0.0f;
+                        dashTimer = 0;
+                        dashRequest = jumpRequest = false;
+                        swordRequest = normalSwordRequest = normalSwordActive = false;
+                        swordComboQueued = false;
+                        swordComboStage = 1;
+                        swordSwingTimer = 0;
+                        counterArmed = false;
+                        counterWindowTimer = 0;
+                        playerRunning = false;
+                    }
+                    else if (caught && dashTimer > 0) {
+                        // ダッシュ中はしっぽを回避、拘束されない。
+                        dashDodgeEffect = 20;
+                        wire.phase = WIRE_RECOVERY;
+                        wire.timer = 0;
+                        wire.flashTimer = 12;
+                    }
+                    else if (caught && player.invincibleTimer > 0) {
+                        wire.phase = WIRE_RECOVERY;
+                        wire.timer = 0;
+                    }
+                    else if (caught) {
+                        DamagePlayer(player, kWireDamage[bossPhase - 1]);
+                        wire.phase = WIRE_BOUND;
+                        wire.timer = 0;
+                        wire.x = player.x + kPlayerHalfWidth;
+                        wire.y = player.y + kPlayerHalfHeight;
+                        player.velocityY = 0.0f;
+                        dashTimer = 0;
+                        dashRequest = false;
+                        jumpRequest = false;
+                        swordRequest = normalSwordRequest = normalSwordActive = false;
+                        swordComboQueued = false;
+                        swordComboStage = 1;
+                        swordSwingTimer = 0;
+                        counterArmed = false;
+                        counterWindowTimer = 0;
+                    }
+                    else if (wire.timer >= kTailGrabFrame + 8 || wire.x < -40 || wire.x > kWidth + 40 ||
+                        wire.y < -40 || wire.y > kHeight + 40) {
+                        wire.phase = WIRE_RECOVERY;
+                        wire.timer = 0;
+                    }
+                }
+                else if (wire.phase == WIRE_CLASH) {
+                    ++wire.timer;
+                    // 押した瞬間だけ加算。押しっぱなしでは増えない。
+                    if (keys[DIK_H] && !preKeys[DIK_H]) wire.clashPower += bossPhase == 2 ? 8 : 10;
+                    if (wire.timer % 15 == 0 && wire.clashPower > 0) --wire.clashPower;
+                    wire.x = player.x + kPlayerHalfWidth + player.direction * 30.0f;
+                    wire.y = player.y + 10.0f;
+                    if (wire.clashPower >= kClashGoal) {
+                        wire.phase = WIRE_RECOVERY;
+                        wire.timer = 0;
+                        wire.escaped = true;
+                        wireEscapeEffect = 30;
+                        counterCooldown = 0;
+                        counterEffect = { wire.x, wire.y, 30, true };
+                        boss.hp -= 50;
+                        if (boss.hp < 0) boss.hp = 0;
+                        bossFlash = 15;
+                        shakeTimer = shakeTotalFrames = 12;
+                        shakeMaxPower = 14.0f;
+                    }
+                    else if (wire.timer >= kClashFrames) {
+                        DamagePlayer(player, kWireDamage[bossPhase - 1]);
+                        wire.phase = WIRE_BOUND;
+                        wire.timer = 0;
+                    }
+                }
+                else if (wire.phase == WIRE_BOUND) {
+                    ++wire.timer;
+                    // しっぽが地面へ引きずり込む。画面と地面からはみ出さない。
+                    float tx = wire.groundX - kPlayerHalfWidth;
+                    float ty = kGroundY - kPlayerHeight;
+                    float dx = tx - player.x;
+                    float dy = ty - player.y;
+                    float len = sqrtf(dx * dx + dy * dy);
+                    if (len > 0.001f) {
+                        float speed = len < 4.0f ? len : 4.0f;
+                        player.x += dx / len * speed;
+                        player.y += dy / len * speed;
+                    }
+                    if (player.x < 0.0f) player.x = 0.0f;
+                    if (player.x > kWidth - kPlayerWidth) player.x = kWidth - kPlayerWidth;
+                    if (player.y < 0.0f) player.y = 0.0f;
+                    if (player.y > kGroundY - kPlayerHeight) player.y = kGroundY - kPlayerHeight;
+                    wire.x = player.x + kPlayerHalfWidth;
+                    wire.y = player.y + kPlayerHalfHeight;
+                    player.velocityY = 0.0f;
+                    player.onGround = (player.y >= kGroundY - kPlayerHeight);
+                    if (player.onGround) player.jumpCount = 0;
+                    if (wire.timer >= kWireMaxBoundFrames) {
+                        wire.phase = WIRE_RECOVERY;
+                        wire.timer = 0;
+                    }
+                }
+                else if (wire.phase == WIRE_RECOVERY) {
+                    if (++wire.timer >= 35) {
+                        if (tailRemaining > 0 && !wire.escaped) {
+                            --tailRemaining;
+                            wire = {};
+                            wire.phase = WIRE_WARNING;
+                            wire.groundX = player.x + kPlayerHalfWidth;
+                            wire.groundY = kGroundY + 16.0f;
+                            wire.targetX = player.x + kPlayerHalfWidth;
+                            wire.targetY = player.y + kPlayerHalfHeight;
+                        }
+                        else { wire.phase = WIRE_IDLE; wire.timer = 0; tailRemaining = 0; }
+                    }
+                }
+                justWindow = wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH && counterArmed && counterWindowTimer > 0;
+                // ヒットストップ中は判定時間を減らさない。
+                if (hitStopTimer == 0 && counterWindowTimer > 0) {
+                    --counterWindowTimer;
+                    if (counterWindowTimer == 0) counterArmed = false;
+                }
+                // 演出タイマーは毎フレーム進めるが、ゲーム本体の更新だけを止めたり間引いたりする。
+                // ヒットストップ中は物理更新0回、スロー中は4フレームに1回、通常時は毎フレーム。
+                float gameSpeed = 1.0f;
+                if (hitStopTimer > 0) {
+                    gameSpeed = 0.0f;
+                    --hitStopTimer;
+                }
+                else if (slowTimer > 0) {
+                    gameSpeed = kCounterSlowScale;
+                    --slowTimer;
+                }
+                // Shift押下を更新フレームまで保持し、スロー中の入力抜けを防ぐ。
+                if (keys[DIK_LSHIFT] && !preKeys[DIK_LSHIFT]) dashRequest = true;
+                if (!keys[DIK_LSHIFT]) dashRequest = false;
+                // SPACEを押した瞬間にジャンプ予約（スロー・ヒットストップ中の入力抜け対策）。
+                if (wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH && keys[DIK_SPACE] && !preKeys[DIK_SPACE]) jumpRequest = true;
+                gameFrameAccumulator += gameSpeed;
+                bool updateGame = false;
+                if (gameFrameAccumulator >= 1.0f) {
+                    gameFrameAccumulator -= 1.0f;
+                    updateGame = true;
+                }
+
+                if (updateGame && wire.phase != WIRE_BOUND && wire.phase != WIRE_CLASH) {
+                    if (swordSwingTimer > 0) --swordSwingTimer;
+                    if (!normalSwordActive) swordComboQueued = false;
+                    if (swordSwingTimer == 0) {
+                        if (swordComboQueued && swordComboStage < 3 && normalSwordActive) {
+                            ++swordComboStage;
+                            swordSwingTimer = kSwordSwingFrames;
+                            swordHitBoss = false; // 各段で一度だけ命中
+                            counterArmed = true;
+                            counterWindowTimer = kJustCounterWindow;
+                            counterCooldown = kCounterRetryCooldown;
+                        }
+                        else {
+                            normalSwordActive = false;
+                            swordComboQueued = false;
+                            swordComboStage = 1;
+                        }
+                        swordComboQueued = false;
+                    }
+                    if (swordRequest) {
+                        swordSwingTimer = kSwordSwingFrames;
+                        normalSwordActive = normalSwordRequest;
+                        swordHitBoss = false;
+                    }
+                    swordRequest = false;
+                    normalSwordRequest = false;
+                    // A/Dで左右移動。W/Sは空中ダッシュの方向指定にだけ使用する。
+                    float moveX = 0.0f;
+                    if (keys[DIK_A]) moveX -= 1.0f;
+                    if (keys[DIK_D]) moveX += 1.0f;
+                    const bool running = moveX != 0.0f && player.onGround && dashTimer == 0;
+                    if (running != playerRunning) playerAnimTimer = 0;
+                    else ++playerAnimTimer;
+                    playerRunning = running;
+                    if (moveX < 0.0f) player.direction = -1;
+                    else if (moveX > 0.0f) player.direction = 1;
+
+                    // 地上で一段目、空中で二段目のジャンプを行う。
+                    if (jumpRequest && dashTimer == 0 && player.jumpCount < kMaxJumpCount) {
+                        player.velocityY = player.jumpCount == 0 ? kJumpPower : kSecondJumpPower;
+                        ++player.jumpCount;
+                        player.onGround = false;
+                        dashRequest = false; // 同時入力時はジャンプを優先する。
+                    }
+                    jumpRequest = false;
+
+                    // Shiftダッシュ：地上では左右、空中ではW/Sで上下にも移動できる。
+                    // 空中でW+ Dなどを同時押しすると斜めダッシュ（速度は正規化）。
+                    if (dashRequest && dashCooldown == 0 && dashTimer == 0) {
+                        float inputDashX = moveX;
+                        float inputDashY = 0.0f;
+                        if (!player.onGround) {
+                            if (keys[DIK_W]) inputDashY -= 1.0f;
+                            if (keys[DIK_S]) inputDashY += 1.0f;
+                        }
+                        // 方向キーなしなら現在向いている左右へダッシュ。
+                        if (inputDashX == 0.0f && inputDashY == 0.0f) {
+                            inputDashX = (float)player.direction;
+                        }
+                        float dashLength = sqrtf(inputDashX * inputDashX + inputDashY * inputDashY);
+                        dashDirX = inputDashX / dashLength;
+                        dashDirY = inputDashY / dashLength;
+                        dashTimer = kDashDuration;
+                        dashCooldown = kDashCooldown;
+                        dashWave = { player.x + kPlayerHalfWidth, player.y + kPlayerHalfHeight, kDashWaveFrames };
+                        // 空中ダッシュ開始時に落下速度をリセット。
+                        if (!player.onGround) player.velocityY = 0.0f;
+                    }
+                    dashRequest = false;
+                    const bool recordDashImage = dashTimer > 0;
+                    if (dashTimer > 0) {
+                        player.x += dashDirX * kDashSpeed;
+                        player.y += dashDirY * kDashSpeed;
+                        --dashTimer;
+                        // ダッシュ中は重力を止めて、指定した方向へまっすぐ進む。
+                        player.velocityY = 0.0f;
+
+                    }
+                    else {
+                        player.x += moveX * kMoveSpeed;
+                        player.velocityY += kGravity;
+                        player.y += player.velocityY;
+                    }
+
+                    // 地面への着地処理。
+                    if (player.y >= kGroundY - kPlayerHeight) {
+                        player.y = kGroundY - kPlayerHeight;
+                        player.velocityY = 0.0f;
+                        player.onGround = true;
+                        player.jumpCount = 0; // 着地で二段ジャンプを回復する。
+                        // 地面に当たったら下向きダッシュを終了する。
+                        if (dashDirY > 0.0f) dashTimer = 0;
+                    }
+                    else {
+                        player.onGround = false;
+                    }
+                    // プレイヤーが画面外に出ないように制限。
+                    if (player.x < 0.0f) player.x = 0.0f;
+                    if (player.x > kWidth - kPlayerWidth) player.x = kWidth - kPlayerWidth;
+                    if (player.y < 0.0f) {
+                        player.y = 0.0f;
+                        if (player.velocityY < 0.0f) player.velocityY = 0.0f;
+                    }
+
+                    // 三段目の2コマ目に入った瞬間だけ、蹴りの衝撃波を発生させる。
+                    if (normalSwordActive && swordComboStage == 3 &&
+                        swordSwingTimer == kSwordSwingFrames - 4) {
+                        kickWaveDirection = player.direction;
+                        kickWave = { player.x + kPlayerHalfWidth + kickWaveDirection * 35.0f,
+                            player.y + kPlayerHalfHeight, kKickWaveFrames };
+                    }
+                    // 座標補正後の位置と、その瞬間の画像・コマを残像に保存する。
+                    if (recordDashImage) {
+                        const int attackTex = swordComboStage == 3
+                            ? (player.direction == 1 ? playerAttack3R : playerAttack3L)
+                            : swordComboStage == 2
+                            ? (player.direction == 1 ? playerAttack2R : playerAttack2L)
+                            : (player.direction == 1 ? playerAttackR : playerAttackL);
+                        const bool attackPose = swordSwingTimer > 0 && attackTex >= 0;
+                        int tex = attackPose ? attackTex : (player.direction == 1 ? playerIdleR : playerIdleL);
+                        int frame = (playerAnimTimer / kPlayerIdleDuration) % kPlayerIdleFrames;
+                        if (attackPose) {
+                            frame = (kSwordSwingFrames - swordSwingTimer) * kPlayerAttackFrames / kSwordSwingFrames;
+                            if (frame < 0) frame = 0;
+                            if (frame >= kPlayerAttackFrames) frame = kPlayerAttackFrames - 1;
+                        }
+                        dashImages[dashImageIndex] = { player.x, player.y, kDashAfterimageFrames,
+                            tex, frame, attackPose ? kPlayerAttackWidth : kPlayerFrameSize,
+                            attackPose ? (swordComboStage == 3 ? (player.direction == 1 ? 100.0f : 156.0f) : swordComboStage == 2 ? (player.direction == 1 ? 106.0f : 150.0f) : (player.direction == 1 ? 140.0f : 116.0f)) : 64.0f };
+                        dashImageIndex = (dashImageIndex + 1) % kDashAfterimageCount;
+                    }
+
+                    // H通常攻撃：プレイヤーの向いている側に100x100の判定を置く。
+                    // 斬撃の中盤だけ有効。カウンター成功後は判定しない。
+                    const bool swordHitActive = normalSwordActive &&
+                        swordSwingTimer <= kSwordHitStart && swordSwingTimer >= kSwordHitEnd;
+                    if (swordHitActive && !swordHitBoss) {
+                        float hitX = player.direction == 1
+                            ? player.x + kPlayerHalfWidth : player.x + kPlayerHalfWidth - kSwordHitWidth;
+                        float hitY = player.y + kPlayerHalfHeight - kSwordHitHeight * 0.5f;
+                        // ダウン中の龍は、画面右端の通常ボスではなく落下した位置で判定。
+                        const bool hitDownDragon = charge.phase == CHARGE_DOWN &&
+                            IsHit(hitX, hitY, kSwordHitWidth, kSwordHitHeight,
+                                charge.x, charge.y, kChargeWidth, kChargeHeight);
+                        const bool hitStandingDragon = charge.phase != CHARGE_LEAVE &&
+                            charge.phase != CHARGE_RUSH && charge.phase != CHARGE_FALL &&
+                            charge.phase != CHARGE_DOWN && charge.phase != CHARGE_GETUP &&
+                            IsHit(hitX, hitY, kSwordHitWidth, kSwordHitHeight,
+                                boss.x, boss.y, kBossWidth, kBossHeight);
+                        if (hitDownDragon || hitStandingDragon) {
+                            if (hitDownDragon) {
+                                charge.downHitFlash = 12;
+                                counterEffect = { charge.x + kChargeWidth * 0.5f,
+                                    charge.y + kChargeHeight * 0.5f, 30, false };
+                            }
+                            // ダウン中は通常の3倍のダメージ
+                            const int attackDamage = swordComboStage == 3 ? 20 : swordComboStage == 2 ? 15 : 10;
+                            boss.hp -= hitDownDragon ? attackDamage * 3 : attackDamage;
+                            if (boss.hp < 0) boss.hp = 0;
+                            swordHitBoss = true;
+                            swordHitFlashTimer = 12;
+                            bossFlash = 12; // 試作用：命中するとボスが白く光る
+                        }
+                    }
+
+                    // 通常弾の発射は共通スケジューラで管理する（重複発射しない）。
+                    // 弾の移動とプレイヤーへの当たり判定
+                    for (int i = 0; i < kMaxBullets; ++i) {
+                        Bullet& b = bullets[i];
+                        if (!b.active) continue;
+                        // 反射弾だけ、移動前の位置を残像として保存する。
+                        // ゲーム更新時だけ記録するのでスロー中に残像が増えすぎない。
+                        if (b.reflected) {
+                            for (int j = kTrailLength - 1; j > 0; --j) {
+                                b.trail[j] = b.trail[j - 1];
+                            }
+                            b.trail[0] = { b.x, b.y };
+                            if (b.trailCount < kTrailLength) ++b.trailCount;
+                        }
+                        // 未反射の巨大魔力球だけ、短時間ゆるくプレイヤーへ向きを変える。
+                        // 反射した弾は従来どおりボスへ直進する。
+                        if (b.giant && !b.reflected && b.homingTimer > 0) {
+                            --b.homingTimer;
+                            const float dx = player.x + kPlayerHalfWidth - b.x;
+                            const float dy = player.y + kPlayerHalfHeight - b.y;
+                            const float dist = sqrtf(dx * dx + dy * dy);
+                            if (dist > 0.001f) {
+                                // 現在の進行方向と目標方向を混ぜて、急に曲がらないようにする。
+                                const float targetVX = dx / dist * kGiantOrbSpeed;
+                                const float targetVY = dy / dist * kGiantOrbSpeed;
+                                b.vx += (targetVX - b.vx) * kGiantHomingTurn;
+                                b.vy += (targetVY - b.vy) * kGiantHomingTurn;
+                                const float speed = sqrtf(b.vx * b.vx + b.vy * b.vy);
+                                if (speed > 0.001f) {
+                                    b.vx = b.vx / speed * kGiantOrbSpeed;
+                                    b.vy = b.vy / speed * kGiantOrbSpeed;
+                                }
+                            }
+                        }
+                        b.x += b.vx;
+                        b.y += b.vy;
+                        // ジャスト判定中はプレイヤー中心から90px以内に入った弾を反射。
+                        // 成功した瞬間に、既存の強いシェイク・停止・スローを開始する。
+                        if (!b.reflected && justWindow) {
+                            float dx = b.x - (player.x + kPlayerHalfWidth);
+                            float dy = b.y - (player.y + kPlayerHalfHeight);
+                            if (dx * player.direction >= 0.0f && dx * dx + dy * dy <= (b.giant ? 120.0f * 120.0f : 90.0f * 90.0f)) {
+                                // Shiftキーではなく「実際にダッシュしているか」で判定する。
+                                const bool dashJustCounter = recordDashImage;
+                                counterEffect = { b.x, b.y, 30, dashJustCounter };
+                                StartCounterText(counterText,
+                                    dashJustCounter ? COUNTER_TEXT_PERFECT : COUNTER_TEXT_PARRY,
+                                    player.x + kPlayerHalfWidth, player.y - 48.0f);
+                                shakeTotalFrames = dashJustCounter ? kDashCounterShakeFrames : kCounterShakeFrames;
+                                shakeMaxPower = dashJustCounter ? kDashCounterShakePower : kCounterShakePower;
+                                shakeTimer = shakeTotalFrames;
+                                hitStopTimer = dashJustCounter ? kDashCounterHitStopFrames : kCounterHitStopFrames;
+                                slowTimer = dashJustCounter ? kDashCounterSlowFrames : kCounterSlowFrames;
+                                if (dashJustCounter) specialFlashTimer = kDashCounterFlashFrames;
+                                gameFrameAccumulator = 0.0f;
+                                counterCooldown = 0;
+                                justWindow = false;
+                                float toBossX = boss.x + kBossWidth * 0.5f - b.x;
+                                float toBossY = boss.y + kBossWireOffsetY - b.y;
+                                float length = sqrtf(toBossX * toBossX + toBossY * toBossY);
+                                if (length < 0.001f) length = 1.0f;
+                                const float reflectedSpeed = dashJustCounter ? kDashCounterBulletSpeed : kCounterBulletSpeed;
+                                b.vx = toBossX / length * reflectedSpeed;
+                                b.vy = toBossY / length * reflectedSpeed;
+                                b.reflected = true;
+                                b.dashReflected = dashJustCounter;
+                                b.reflectLevel = dashJustCounter ? 3 : 2;
+                                // 反射前の黄色い弾の軌跡は引き継がない
+                                b.trailCount = 0;
+                                // 1回の攻撃で複数の弾を反射しない
+                                counterWindowTimer = 0;
+                                swordSwingTimer = kSwordSwingFrames; // 成功時も剣を振る動きを強調
+                                normalSwordActive = false; // カウンター成功後は通常攻撃扱いにしない
+                                swordComboQueued = false;
+                                swordComboStage = 1;
+                                counterArmed = false;
+                            }
+                        }
+                        // 通常パリィ：ジャスト受付終了後でも、剣を振っている間に
+                        // 巨大魔力球が近くに来れば低速で押し返せる（強化演出なし）。
+                        // 先にジャスト判定を行うため、ジャスト成功時はこちらには入らない。
+                        if (b.active && b.giant && !b.reflected && !justWindow &&
+                            swordSwingTimer > 0 && normalSwordActive &&
+                            counterWindowTimer == 0) {
+                            float px = player.x + kPlayerHalfWidth;
+                            float py = player.y + kPlayerHalfHeight;
+                            float dx = b.x - px, dy = b.y - py;
+                            float range = kGiantRadius + 48.0f;
+                            if (dx * player.direction >= 0.0f && dx * dx + dy * dy <= range * range) {
+                                float bx = boss.x + kBossWidth * 0.5f - b.x;
+                                float by = boss.y + kBossWireOffsetY - b.y;
+                                float len = sqrtf(bx * bx + by * by);
+                                if (len < 0.001f) len = 1.0f;
+                                b.vx = bx / len * 6.0f;
+                                b.vy = by / len * 6.0f;
+                                b.reflected = true;
+                                b.reflectLevel = 1;
+                                normalSwordActive = false; // 1回の斬撃につき反射は1回
+                                swordComboQueued = false;
+                                swordComboStage = 1;
+                                counterCooldown = 0;
+                                b.trailCount = 0;
+                                counterEffect = { b.x, b.y, 30, false };
+                            }
+                        }
+                        // 出現時の画像の拡大率と当たり判定を一致させる。
+                        const float appear = fminf(1.0f, (float)b.appearanceTimer / kGiantAppearFrames);
+                        const float radius = b.giant ? kGiantRadius * (0.15f + 0.85f * appear * appear * (3.0f - 2.0f * appear)) : 8.0f;
+                        const float margin = b.giant ? kGiantRadius : 20.0f;
+                        if (b.x < -margin || b.x > kWidth + margin ||
+                            b.y < -margin || b.y > kHeight + margin) {
                             b.active = false;
                             continue;
                         }
-                        b.active = false;
-                        // 反射・回避できなかった弾でダメージを受ける。
-                        DamagePlayer(player, kOrbDamage[bossPhase - 1]);
-                        continue;
+                        if (b.reflected && ((charge.phase == CHARGE_DOWN &&
+                            CircleRect(b.x, b.y, radius, charge.x, charge.y, kChargeWidth, kChargeHeight)) ||
+                            (charge.phase != CHARGE_LEAVE && charge.phase != CHARGE_RUSH &&
+                                charge.phase != CHARGE_FALL && charge.phase != CHARGE_DOWN && charge.phase != CHARGE_GETUP &&
+                                CircleRect(b.x, b.y, radius, boss.x, boss.y, kBossWidth, kBossHeight)))) {
+                            b.active = false;
+                            // 反射の強さに応じてHPを減らす
+                            boss.hp -= b.reflectLevel == 3 ? 100 : b.reflectLevel == 2 ? 50 : 20;
+                            if (boss.hp < 0) boss.hp = 0;
+                            bossFlash = b.giant ? (b.reflectLevel == 3 ? 32 : b.reflectLevel == 2 ? 22 : 10) : 12; // 反射の強さに応じて演出
+                            if (b.dashReflected) {
+                                specialImpactX = b.x;
+                                specialImpactY = b.y;
+                                specialImpactTimer = kDashCounterImpactFrames;
+                            }
+                            continue;
+                        }
+                        if (!b.reflected && CircleRect(b.x, b.y, radius, player.x, player.y, kPlayerWidth, kPlayerHeight)) {
+                            if (recordDashImage) {
+                                dashDodgeEffect = 20;
+                                b.active = false;
+                                continue;
+                            }
+                            b.active = false;
+                            // 反射・回避できなかった弾でダメージを受ける。
+                            DamagePlayer(player, kOrbDamage[bossPhase - 1]);
+                            continue;
+                        }
                     }
                 }
-            }
+            } // デバッグ撃破時は通常の戦闘更新をスキップ
             // 龍のHPが0になったらクリア画面へ
             if (player.hp <= 0) {
                 currentScene = SCENE_GAMEOVER;
@@ -2049,7 +2085,35 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                     // 安全な初期位置から第二形態を開始する。
                     player = { 210.0f, kGroundY - kPlayerHeight, 1, 0.0f, true, player.hp, 0, 0 };
                 }
-                else currentScene = SCENE_CLEAR;
+                else {
+                    // 第二形態撃破：現在の突進・ダウン姿勢を保存してから攻撃を解除。
+                    defeatTimer = 0;
+                    boss.hp = 0;
+                    defeatCharge = charge;
+                    defeatRushImage = charge.phase == CHARGE_RUSH || charge.phase == CHARGE_FALL ||
+                        charge.phase == CHARGE_DOWN || charge.phase == CHARGE_GETUP;
+                    for (int i = 0; i < kMaxBullets; ++i) bullets[i] = {};
+                    wire = {}; breath = {}; breathSecond = {}; breathThird = {}; charge = {};
+                    for (int i = 0; i < kRushLightningCount; ++i) {
+                        lightningTimer[i] = 0; lightningHit[i] = false;
+                    }
+                    rushLightningReady = false;
+                    giantChargeTimer = orbComboTimer = orbWave = tailRemaining = 0;
+                    attackInProgress = false;
+                    hitStopTimer = slowTimer = shakeTimer = 0;
+                    gameFrameAccumulator = 0.0f;
+                    specialFlashTimer = specialImpactTimer = bossFlash = 0;
+                    counterEffect = {}; counterText = {}; counterCooldown = 0;
+                    swordSwingTimer = counterWindowTimer = swordHitFlashTimer = 0;
+                    swordRequest = normalSwordRequest = normalSwordActive = swordComboQueued = false;
+                    swordHitBoss = counterArmed = jumpRequest = dashRequest = false;
+                    dashTimer = dashCooldown = dashDodgeEffect = wireEscapeEffect = 0;
+                    dashWave = {};
+                    kickWave = {};
+                    for (int i = 0; i < kDashAfterimageCount; ++i) dashImages[i] = {};
+                    playerRunning = false;
+                    player.invincibleTimer = 0;
+                }
             }
         }
         else if (enter) {
@@ -2062,7 +2126,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
         }
         // 登場演出終了後に一度だけ再生。第二形態でも再生を継続する。
         const bool playBossBgm = currentScene == SCENE_BOSS &&
-            bossIntroTimer >= kBossIntroFrames;
+            bossIntroTimer >= kBossIntroFrames && defeatTimer < 0;
         if (playBossBgm && bossBgm >= 0 && bossBgmVoice < 0) {
             bossBgmVoice = Novice::PlayAudio(bossBgm, true, kBossBgmVolume);
         }
@@ -2167,7 +2231,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             Novice::ScreenPrintf(810, 640, "W / S : SELECT    ENTER : OK");
             break;
         case SCENE_BOSS: {
-            Novice::ScreenPrintf(870, 60, "BOSS BATTLE");
+            if (defeatTimer < 0) Novice::ScreenPrintf(870, 60, "BOSS BATTLE");
             // ジャンプ用の地面を描画する。
             // 画像の地面部分（896～1080px）を当たり判定の高さ930pxに合わせる。
             // 下端まで150pxに縮め、画面シェイクにも追従させる。
@@ -2232,7 +2296,55 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             ////bossの描画↓
             // 奥側のレイヤー：ボス本体を先に描画する。
             // 突進の移動・落下・ダウン・起き上がり中以外は待機アニメーションを表示。
-            if (charge.phase != CHARGE_LEAVE && charge.phase != CHARGE_RUSH &&
+            if (defeatTimer >= 0) {
+                // 60～180Fで龍の透明度を滑らかに下げる。
+                float t = fmaxf(0.0f, fminf(1.0f, (defeatTimer - 60) / 120.0f));
+                float fade = 1.0f - t * t * (3.0f - 2.0f * t);
+                int alpha = (int)(255.0f * fade);
+                float cx = defeatRushImage ? defeatCharge.x + kChargeWidth * 0.5f : 1710.0f;
+                float cy = defeatRushImage ? defeatCharge.y + kChargeHeight * 0.5f : 390.0f;
+                if (alpha > 0) {
+                    if (defeatCharge.phase == CHARGE_DOWN && dragonDownTexture >= 0) {
+                        const int frame = (defeatCharge.timer / kDragonDownFrameDuration) % kDragonDownFrames;
+                        const int x = (kWidth - kDragonDownWidth) / 2;
+                        const int y = (int)kGroundY - kDragonDownHeight - kDragonDownGroundOffset;
+                        Novice::DrawQuad(x, y, x + kDragonDownWidth, y,
+                            x, y + kDragonDownHeight, x + kDragonDownWidth, y + kDragonDownHeight,
+                            frame * kDragonDownWidth, 0, kDragonDownWidth, kDragonDownHeight,
+                            dragonDownTexture, WithAlpha(0xFFFFFFFFu, alpha));
+                    }
+                    else if (defeatRushImage) {
+                        DrawChargeImage(chargeTexture1, cx, cy, defeatCharge.angle,
+                            WithAlpha(0xFF9090FFu, alpha));
+                    }
+                    else if (bossIdleTexture >= 0) {
+                        Novice::DrawSpriteRect(1490, 0, bossIdleFrame * kBossIdleFrameWidth, 0,
+                            kBossIdleFrameWidth, kBossIdleFrameHeight, bossIdleTexture,
+                            0.25f, 1.0f, 0.0f, WithAlpha(0xFF9090FFu, alpha));
+                    }
+                }
+                // 金色の光の粒を最大96個、時間差で放出する。描画専用乱数で位置を固定。
+                Novice::SetBlendMode(kBlendModeAdd);
+                for (int i = 0; i < 96; ++i) {
+                    unsigned int seed = FireHash((unsigned int)i * 971u + 31u);
+                    int age = defeatTimer - 18 - i * 142 / 96;
+                    if (age < 0 || age >= 90) continue;
+                    float u = age / 90.0f;
+                    float ox = ((int)(seed % 401u) - 200) * (defeatRushImage ? 0.5f : 1.0f);
+                    float oy = ((int)((seed >> 10) % 701u) - 350) * (defeatRushImage ? 0.13f : 1.0f);
+                    if (defeatCharge.phase == CHARGE_DOWN && dragonDownTexture >= 0) {
+                        ox = (float)(seed % (unsigned int)kWidth) - cx;
+                        oy = kGroundY - kDragonDownGroundOffset - 40.0f - (float)((seed >> 10) % 160u) - cy;
+                    }
+                    float x = cx + ox + sinf(i * 2.4f) * age * 0.7f;
+                    float y = cy + oy - age * (1.5f + (i % 5) * 0.4f);
+                    int a = (int)(220.0f * fminf(1.0f, age / 8.0f) * (1.0f - u));
+                    DrawBreathCircleSprite(maruTexture, x, y, (3.0f + i % 7) * (1.0f - u * 0.6f),
+                        WithAlpha(0xFFE29AFFu, a));
+                }
+                Novice::SetBlendMode(kBlendModeNormal);
+            }
+            else if (charge.phase != CHARGE_LEAVE && charge.phase != CHARGE_RUSH &&
                 charge.phase != CHARGE_FALL && charge.phase != CHARGE_DOWN &&
                 charge.phase != CHARGE_GETUP) {
                 // 7680x1080の横長画像から1920x1080を切り出す。
@@ -2841,28 +2953,30 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f,
                     WithAlpha(0xE8FFFFFFu, alpha), kFillModeSolid);
             }
-            Novice::ScreenPrintf(30, 30, "A/D : MOVE  SPACE : JUMP  SHIFT : DASH  H : ATTACK / COUNTER");
-            Novice::ScreenPrintf(30, 55, "H PRESS : 8F COUNTER WINDOW");
-            if (justWindow) Novice::ScreenPrintf(30, 105, "JUST COUNTER WINDOW");
-            Novice::ScreenPrintf(30, 155, "AIR DASH: HOLD W (UP) / S (DOWN) + SHIFT");
-            Novice::ScreenPrintf(30, 180, "WIRE: PRESS H WHEN THE RING TURNS BLUE!");
-            Novice::ScreenPrintf(30, 205, "DASH: INVINCIBLE VS BREATH / WIRE / BULLETS");
-            if (dashCooldown > 0) Novice::ScreenPrintf(30, 130, "DASH COOLDOWN: %d", dashCooldown);
-            else Novice::ScreenPrintf(30, 130, "DASH READY");
-            if (counterEffect.timer > 0 && counterEffect.enhanced)
-                Novice::ScreenPrintf(475, 100, "DASH JUST COUNTER!");
-            // カウンター文字は画面演出・プレイヤーより前面に描画する。
-            DrawCounterText(counterText, parryTexture, perfectTexture, breakTexture);
-            // プレイヤーHPゲージ（画面左下に固定）
-            Novice::DrawBox(30, 990, 406, 30, 0.0f, 0xB9D8E8FFu, kFillModeSolid);
-            Novice::DrawBox(33, 993, 400, 24, 0.0f, 0x292331FFu, kFillModeSolid);
-            if (player.hp > 0) {
-                Novice::DrawBox(33, 993, 400 * player.hp / kPlayerMaxHP, 24,
-                    0.0f, player.hp <= 25 ? 0xEF5050FFu : 0x45BCEAFFu, kFillModeSolid);
-            }
-            Novice::ScreenPrintf(33, 965, "PLAYER HP %d / %d", player.hp, kPlayerMaxHP);
+            if (defeatTimer < 0) {
+                Novice::ScreenPrintf(30, 30, "A/D : MOVE  SPACE : JUMP  SHIFT : DASH  H : ATTACK / COUNTER");
+                Novice::ScreenPrintf(30, 55, "H PRESS : 8F COUNTER WINDOW");
+                if (justWindow) Novice::ScreenPrintf(30, 105, "JUST COUNTER WINDOW");
+                Novice::ScreenPrintf(30, 155, "AIR DASH: HOLD W (UP) / S (DOWN) + SHIFT");
+                Novice::ScreenPrintf(30, 180, "WIRE: PRESS H WHEN THE RING TURNS BLUE!");
+                Novice::ScreenPrintf(30, 205, "DASH: INVINCIBLE VS BREATH / WIRE / BULLETS");
+                if (dashCooldown > 0) Novice::ScreenPrintf(30, 130, "DASH COOLDOWN: %d", dashCooldown);
+                else Novice::ScreenPrintf(30, 130, "DASH READY");
+                if (counterEffect.timer > 0 && counterEffect.enhanced)
+                    Novice::ScreenPrintf(475, 100, "DASH JUST COUNTER!");
+                // カウンター文字は画面演出・プレイヤーより前面に描画する。
+                DrawCounterText(counterText, parryTexture, perfectTexture, breakTexture);
+                // プレイヤーHPゲージ（画面左下に固定）
+                Novice::DrawBox(30, 990, 406, 30, 0.0f, 0xB9D8E8FFu, kFillModeSolid);
+                Novice::DrawBox(33, 993, 400, 24, 0.0f, 0x292331FFu, kFillModeSolid);
+                if (player.hp > 0) {
+                    Novice::DrawBox(33, 993, 400 * player.hp / kPlayerMaxHP, 24,
+                        0.0f, player.hp <= 25 ? 0xEF5050FFu : 0x45BCEAFFu, kFillModeSolid);
+                }
+                Novice::ScreenPrintf(33, 965, "PLAYER HP %d / %d", player.hp, kPlayerMaxHP);
+            } // 撃破中は戦闘UIを非表示
             // ボスHPゲージ：画面上部に固定し、画面シェイクの影響を受けない。
-            if (bossIntroTimer >= kBossIntroMoveEnd) {
+            if (bossIntroTimer >= kBossIntroMoveEnd && defeatTimer < 0) {
                 const int hpBarX = 560;
                 const int hpBarY = 22;
                 const int hpBarWidth = 800;
@@ -2885,6 +2999,20 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 Novice::ScreenPrintf(hpBarX, hpBarY + 32, "PHASE %d / 2", bossPhase);
             } // 登場後にHPゲージを表示
 
+            if (defeatTimer >= 0) {
+                // 最後の閃光は一度だけ。終盤は暗転してクリア画面につなぐ。
+                if (defeatTimer < 18) {
+                    Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f,
+                        WithAlpha(0xFFF4D8FFu, 150 * (18 - defeatTimer) / 18), kFillModeSolid);
+                }
+                if (defeatTimer >= 240) {
+                    int a = (defeatTimer - 240) * 255 / 60;
+                    Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f,
+                        WithAlpha(0x151826FFu, a), kFillModeSolid);
+                    // ScreenPrintfは透明度を指定できないため文字は固定表示。
+                    Novice::ScreenPrintf(920, 510, "CLEAR");
+                }
+            }
             if (awakeningTimer > 0) {
                 // 覚醒の暗転と赤い閃光。最後に視界を戻す。
                 int elapsed = kAwakeningFrames - awakeningTimer;
@@ -2920,13 +3048,15 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
         // ===== コントローラー入力デバッグ（全シーン共通） =====
         // 全シーンの描画後に表示し、背景に隠れないようにする。
-        Novice::ScreenPrintf(20, 20, "DEBUG TEST");
-        Novice::ScreenPrintf(20, 50, "Controller: %d", Controller::IsConnected() ? 1 : 0);
-        Novice::ScreenPrintf(20, 80, "A Down: %d", Controller::IsDown(kPadButton10) ? 1 : 0);
-        Novice::ScreenPrintf(20, 110, "A Pressed: %d", Controller::IsPressed(kPadButton10) ? 1 : 0);
-        Novice::ScreenPrintf(20, 140, "Scene: %d", (int)currentScene);
-        Novice::ScreenPrintf(20, 170, "Enter Key: %d", keys[DIK_RETURN] != 0);
+        if (!(currentScene == SCENE_BOSS && defeatTimer >= 0)) {
+            Novice::ScreenPrintf(20, 20, "DEBUG TEST");
+            Novice::ScreenPrintf(20, 50, "Controller: %d", Controller::IsConnected() ? 1 : 0);
+            Novice::ScreenPrintf(20, 80, "A Down: %d", Controller::IsDown(kPadButton10) ? 1 : 0);
+            Novice::ScreenPrintf(20, 110, "A Pressed: %d", Controller::IsPressed(kPadButton10) ? 1 : 0);
+            Novice::ScreenPrintf(20, 140, "Scene: %d", (int)currentScene);
+            Novice::ScreenPrintf(20, 170, "Enter Key: %d", keys[DIK_RETURN] != 0);
 
+        }
         /// ↑描画処理ここまで
         ///
 
