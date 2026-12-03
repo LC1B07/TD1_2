@@ -1,4 +1,4 @@
-
+﻿
 #include <Novice.h>
 #include <Windows.h>
 #include <cstring>
@@ -257,7 +257,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_TITLE:
 
-			UpdateTitleScene(state, currentScene, titleSelection, keys, preKeys);
+			UpdateTitleScene(currentScene, titleSelection, keys, preKeys);
 
 			DrawTitleScene(titleSelection);
 
