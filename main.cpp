@@ -90,8 +90,8 @@ const int kDashAfterimageFrames = 18; // 残像が消えるまでの実フレー
 // 剣の試作：Hで前方を大きく振る（通常攻撃だけ広い当たり判定）
 const int kSwordSwingFrames = 16;
 const float kSwordLength = 58.0f;
-const float kSwordHitWidth = 100.0f;
-const float kSwordHitHeight = 100.0f;
+const float kSwordHitWidth = 60.0f;
+const float kSwordHitHeight = 60.0f;
 // 16Fの斬撃のうち中盤12Fのみ攻撃判定を出す
 const int kSwordHitStart = 14;
 const int kSwordHitEnd = 3;
@@ -168,7 +168,7 @@ const int kTailGrabFrame = 1; // 予告終了直後に捕獲判定を1回だけ�
 const int kWireWarningFrames = 90; // 予告を1.5秒に延長（以前は0.5秒）
 const int kWireMaxBoundFrames = 125;
 const float kWireSpeed = 16.0f; // しっぽが地面から伸びる速度
-const float kWireAreaWidth = 180.0f; // 拘束範囲の横幅
+const float kWireAreaWidth = 480.0f; // 拘束範囲の横幅
 const float kWireAreaHeight = 240.0f; // 地面からの拘束範囲の高さ
 const int kClashFrames = 180; // 鍔迫り合いの制限時間
 const int kClashGoal = 100;
@@ -766,6 +766,27 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     const int bossBgm = Novice::LoadAudio("./Resources/Devine-Fencer.mp3");
     const float kBossBgmVolume = 0.5f;
     int bossBgmVoice = -1;
+    // 龍が横切った直後に再生する咆哮音（ループなし）
+    const int dragonRoar = Novice::LoadAudio("./Resources/UMA_scream.mp3");
+    const float kDragonRoarVolume = 0.8f;
+    // ブレス発射音：複数のブレスで共通の再生ハンドルを使用する。
+    const int dragonBreathSE = Novice::LoadAudio("./Resources/dragon_breath1.mp3");
+    const float kDragonBreathVolume = 0.7f;
+    int dragonBreathVoice = -1;
+    bool wasBreathFiring = false;
+    // 落雷の瞬間に再生する効果音（ループなし）
+    const int lightningSE = Novice::LoadAudio("./Resources/small_explosion2.mp3");
+    const float kLightningSEVolume = 0.5f;
+    // 突進開始時に一度だけ再生する効果音。
+    const int dragonRushSE = Novice::LoadAudio("./Resources/ryu_tosin.mp3");
+    const float kDragonRushVolume = 0.6f;
+    int dragonRushVoice = -1;
+    bool wasDragonRushing = false;
+    // しっぽの薙ぎ払い開始時に再生する拘束攻撃音。
+    const int dragonBindSE = Novice::LoadAudio("./Resources/ryu_kousoku.mp3");
+    const float kDragonBindVolume = 0.8f;
+    int dragonBindVoice = -1;
+    bool wasDragonBinding = false;
 
     // 動く背景の4枚の画像（ボス戦専用）
     const int bgTexture = Novice::LoadTexture("./Resources/haikei.png");
@@ -789,6 +810,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     const int kBossIdleFrameDuration = 10;
     const int kBossIdleFrameWidth = 450;
     const int kBossIdleFrameHeight = 1080;
+    // 通常描画の倍率は変更せず、被攻撃判定だけ画像に合わせる。
+    const float kBossIdleScaleX = 0.25f;
+    const float kBossIdleDrawX = 1490.0f;
     const int bossIdleTexture = Novice::LoadTexture("./Resources/ryu.png");
     // 突進前：龍が青い炎へ変化する6コマ（450×1080）。
     const int chargePrepTexture = Novice::LoadTexture("./Resources/tosinmae.png");
@@ -814,6 +838,11 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     const int playerRunL = Novice::LoadTexture("./Resources/Player_runL.png");
     // 鍔迫り合い専用画像（256x128、1コマ）。
     const int playerClashTexture = Novice::LoadTexture("./Resources/player_tubazeri.png");
+    // 拘束専用：256×256の横4コマ。
+    const int playerBoundTexture = Novice::LoadTexture("./Resources/ryu_kousoku.png");
+    const int kBoundSpriteSize = 256;
+    const int kBoundSpriteFrames = 4;
+    const int kBoundSpriteDuration = 8;
     const int playerAttackL = Novice::LoadTexture("./Resources/player_attckL.png");
     const int playerAttackR = Novice::LoadTexture("./Resources/player_attckR.png");
     const int playerAttack2R = Novice::LoadTexture("./Resources/player_attck2R.png");
@@ -859,6 +888,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     const int kDragonDownWidth = 1920;
     const int kDragonDownHeight = 500;
     const int kDragonDownGroundOffset = 32; // 地面への埋まりを防ぐため上にずらす量
+    // ダウン画像と当たり判定で共通の左上座標を使う。
+    const int dragonDownX = (kWidth - kDragonDownWidth) / 2;
+    const int dragonDownY = (int)(kGroundY - kDragonDownHeight - kDragonDownGroundOffset);
     const int kDragonDownFrames = 4;
     const int kDragonDownFrameDuration = 8;
 
@@ -1120,6 +1152,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
         else if (currentScene == SCENE_BOSS && bossIntroTimer < kBossIntroFrames) {
             // 登場中は戦闘更新を行わない。背景と待機アニメーションは描画側で進む。
             ++bossIntroTimer;
+            // 横切り演出が終了した瞬間に一度だけ咆哮を再生する。
+            if (bossIntroTimer == kDragonFlyFrames && dragonRoar >= 0) {
+                Novice::PlayAudio(dragonRoar, false, kDragonRoarVolume);
+            }
         }
         else if (currentScene == SCENE_BOSS && defeatTimer >= 0) {
             // 攻撃・入力・被弾を停止し、空中のプレイヤーだけ自然に着地させる。
@@ -1382,6 +1418,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                         for (int i = 0; i < (bossPhase == 2 ? kRushLightningCount : kPhase1LightningCount); ++i) {
                             if (charge.timer == 1 + i * kRushLightningInterval) {
                                 lightningTimer[i] = kRushLightningDuration;
+                                // 雷が1本落ちるごとに一度だけ効果音を鳴らす。
+                                if (lightningSE >= 0) {
+                                    Novice::PlayAudio(lightningSE, false, kLightningSEVolume);
+                                }
                             }
                             // 雷は地面付近でのみ当たり判定を持つ。
                             if (lightningTimer[i] > 0 && !lightningHit[i] && dashTimer <= 0 &&
@@ -1871,7 +1911,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                         dashImageIndex = (dashImageIndex + 1) % kDashAfterimageCount;
                     }
 
-                    // H通常攻撃：プレイヤーの向いている側に100x100の判定を置く。
+                    // H通常攻撃：プレイヤーの向いている側に60x60の判定を置く。
                     // 斬撃の中盤だけ有効。カウンター成功後は判定しない。
                     const bool swordHitActive = normalSwordActive &&
                         swordSwingTimer <= kSwordHitStart && swordSwingTimer >= kSwordHitEnd;
@@ -1879,20 +1919,20 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                         float hitX = player.direction == 1
                             ? player.x + kPlayerHalfWidth : player.x + kPlayerHalfWidth - kSwordHitWidth;
                         float hitY = player.y + kPlayerHalfHeight - kSwordHitHeight * 0.5f;
-                        // ダウン中の龍は、画面右端の通常ボスではなく落下した位置で判定。
+                        // ダウン中の龍は、ダウン画像と同じ1920×500の矩形で判定。
                         const bool hitDownDragon = charge.phase == CHARGE_DOWN &&
                             IsHit(hitX, hitY, kSwordHitWidth, kSwordHitHeight,
-                                charge.x, charge.y, kChargeWidth, kChargeHeight);
+                                dragonDownX, dragonDownY, kDragonDownWidth, kDragonDownHeight);
                         const bool hitStandingDragon = charge.phase != CHARGE_LEAVE &&
                             charge.phase != CHARGE_RUSH && charge.phase != CHARGE_FALL &&
                             charge.phase != CHARGE_DOWN && charge.phase != CHARGE_GETUP &&
                             IsHit(hitX, hitY, kSwordHitWidth, kSwordHitHeight,
-                                boss.x, boss.y, kBossWidth, kBossHeight);
+                                kBossIdleDrawX, 0.0f, (charge.phase == CHARGE_WARNING && chargePrepTexture >= 0) ? 450.0f : kBossIdleFrameWidth * kBossIdleScaleX, (float)kBossIdleFrameHeight);
                         if (hitDownDragon || hitStandingDragon) {
                             if (hitDownDragon) {
                                 charge.downHitFlash = 12;
-                                counterEffect = { charge.x + kChargeWidth * 0.5f,
-                                    charge.y + kChargeHeight * 0.5f, 30, false };
+                                counterEffect = { fmaxf((float)dragonDownX, fminf(hitX + kSwordHitWidth * 0.5f, (float)(dragonDownX + kDragonDownWidth))),
+                                    fmaxf((float)dragonDownY, fminf(hitY + kSwordHitHeight * 0.5f, (float)(dragonDownY + kDragonDownHeight))), 30, false };
                             }
                             // ダウン中は通常の3倍のダメージ
                             const int attackDamage = swordComboStage == 3 ? 20 : swordComboStage == 2 ? 15 : 10;
@@ -2019,10 +2059,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                             continue;
                         }
                         if (b.reflected && ((charge.phase == CHARGE_DOWN &&
-                            CircleRect(b.x, b.y, radius, charge.x, charge.y, kChargeWidth, kChargeHeight)) ||
+                            CircleRect(b.x, b.y, radius, dragonDownX, dragonDownY, kDragonDownWidth, kDragonDownHeight)) ||
                             (charge.phase != CHARGE_LEAVE && charge.phase != CHARGE_RUSH &&
                                 charge.phase != CHARGE_FALL && charge.phase != CHARGE_DOWN && charge.phase != CHARGE_GETUP &&
-                                CircleRect(b.x, b.y, radius, boss.x, boss.y, kBossWidth, kBossHeight)))) {
+                                CircleRect(b.x, b.y, radius, kBossIdleDrawX, 0.0f, (charge.phase == CHARGE_WARNING && chargePrepTexture >= 0) ? 450.0f : kBossIdleFrameWidth * kBossIdleScaleX, (float)kBossIdleFrameHeight)))) {
                             b.active = false;
                             // 反射の強さに応じてHPを減らす
                             boss.hp -= b.reflectLevel == 3 ? 100 : b.reflectLevel == 2 ? 50 : 20;
@@ -2134,6 +2174,49 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             Novice::StopAudio(bossBgmVoice);
             bossBgmVoice = -1;
         }
+
+        // ブレスが発射中かをまとめて確認し、同時発射でも効果音は1回だけ再生する。
+        const bool breathFiring = currentScene == SCENE_BOSS &&
+            bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 && awakeningTimer <= 0 &&
+            ((breath.waitTimer <= 0 && (breath.phase == BREATH_EXTEND || breath.phase == BREATH_HOLD)) ||
+                (breathSecond.waitTimer <= 0 && (breathSecond.phase == BREATH_EXTEND || breathSecond.phase == BREATH_HOLD)) ||
+                (breathThird.waitTimer <= 0 && (breathThird.phase == BREATH_EXTEND || breathThird.phase == BREATH_HOLD)));
+        if (breathFiring && !wasBreathFiring && dragonBreathSE >= 0) {
+            dragonBreathVoice = Novice::PlayAudio(dragonBreathSE, false, kDragonBreathVolume);
+        }
+        // ブレス終了・撃破・ゲームオーバー時は効果音を停止する。
+        if (!breathFiring && dragonBreathVoice >= 0) {
+            Novice::StopAudio(dragonBreathVoice);
+            dragonBreathVoice = -1;
+        }
+        wasBreathFiring = breathFiring;
+
+        // 突進中だけ効果音を再生し、パリィ成功や戦闘終了時には停止する。
+        const bool dragonRushing = currentScene == SCENE_BOSS &&
+            bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 &&
+            awakeningTimer <= 0 && charge.phase == CHARGE_RUSH;
+        if (dragonRushing && !wasDragonRushing && dragonRushSE >= 0) {
+            dragonRushVoice = Novice::PlayAudio(dragonRushSE, false, kDragonRushVolume);
+        }
+        if (!dragonRushing && dragonRushVoice >= 0) {
+            Novice::StopAudio(dragonRushVoice);
+            dragonRushVoice = -1;
+        }
+        wasDragonRushing = dragonRushing;
+
+        // 薙ぎ払いから拘束・つばぜり合いまで同じ音を一度だけ再生する。
+        const bool dragonBinding = currentScene == SCENE_BOSS &&
+            bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 && awakeningTimer <= 0 &&
+            (wire.phase == WIRE_FLYING || wire.phase == WIRE_CLASH || wire.phase == WIRE_BOUND);
+        if (dragonBinding && !wasDragonBinding && dragonBindSE >= 0) {
+            dragonBindVoice = Novice::PlayAudio(dragonBindSE, false, kDragonBindVolume);
+        }
+        // 回避・脱出・攻撃終了・戦闘終了時に停止する。
+        if (!dragonBinding && dragonBindVoice >= 0) {
+            Novice::StopAudio(dragonBindVoice);
+            dragonBindVoice = -1;
+        }
+        wasDragonBinding = dragonBinding;
 
         /// ↑更新処理ここまで
         ///
@@ -2318,9 +2401,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                             WithAlpha(0xFF9090FFu, alpha));
                     }
                     else if (bossIdleTexture >= 0) {
-                        Novice::DrawSpriteRect(1490, 0, bossIdleFrame * kBossIdleFrameWidth, 0,
+                        Novice::DrawSpriteRect((int)kBossIdleDrawX, 0, bossIdleFrame * kBossIdleFrameWidth, 0,
                             kBossIdleFrameWidth, kBossIdleFrameHeight, bossIdleTexture,
-                            0.25f, 1.0f, 0.0f, WithAlpha(0xFF9090FFu, alpha));
+                            kBossIdleScaleX, 1.0f, 0.0f, WithAlpha(0xFF9090FFu, alpha));
                     }
                 }
                 // 金色の光の粒を最大96個、時間差で放出する。描画専用乱数で位置を固定。
@@ -2360,12 +2443,12 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                     float remaining = 1.0f - introT;
                     int introX = (int)(450.0f * remaining * remaining * remaining);
                     Novice::DrawSpriteRect(
-                        1490 + introX + (bossIntroTimer < kBossIntroFrames ? shakeX : 0),
+                        (int)kBossIdleDrawX + introX + (bossIntroTimer < kBossIntroFrames ? shakeX : 0),
                         bossIntroTimer < kBossIntroFrames ? shakeY : 0,
                         bossIdleFrame * kBossIdleFrameWidth, 0,
                         kBossIdleFrameWidth, kBossIdleFrameHeight,
                         bossIdleTexture,
-                        0.25f, 1.0f, 0.0f, bossPhase == 2 ? 0xFF9090FFu : 0xFFFFFFFFu); // 切り出した1920x1080を等倍描画
+                        kBossIdleScaleX, 1.0f, 0.0f, bossPhase == 2 ? 0xFF9090FFu : 0xFFFFFFFFu); // 切り出した1920x1080を等倍描画
                 }
 
             }
@@ -2511,13 +2594,40 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 }
                 unsigned int dragonColor = (charge.downHitFlash > 0 || charge.hitFlash > 0)
                     ? 0xFFFFFFFFu : 0xAD3D4EFFu;
-                if ((charge.phase == CHARGE_DOWN || charge.phase == CHARGE_GETUP) && dragonDownTexture >= 0) {
+                if (charge.phase == CHARGE_FALL && maruTexture >= 0) {
+                    // 墜落中の赤い矩形を青白い発光画像に置き換える。
+                    const float lightX = cx + kChargeWidth * 0.5f;
+                    const float lightY = cy + kChargeHeight * 0.5f;
+                    const float kFallGlowSize = 220.0f;
+                    const float pulse = 1.0f + 0.08f * sinf(charge.timer * 0.5f);
+                    Novice::SetBlendMode(kBlendModeAdd);
+                    // maru.png は32x32。中心を揃えて3層の光を描画する。
+                    const float sizes[3] = { kFallGlowSize, kFallGlowSize * 0.65f, kFallGlowSize * 0.32f };
+                    const unsigned int colors[3] = { 0x187BFF80u, 0x54CFFFF0u, 0xE8FAFFFFu };
+                    for (int i = 0; i < 3; ++i) {
+                        const float size = sizes[i] * pulse;
+                        Novice::DrawSprite((int)(lightX - size * 0.5f), (int)(lightY - size * 0.5f),
+                            maruTexture, size / 32.0f, size / 32.0f, 0.0f, colors[i]);
+                    }
+                    // 既存の回転角度を使い、中心の周囲に青い光の粒を旋回させる。
+                    for (int i = 0; i < 12; ++i) {
+                        const float angle = charge.fallSpin * 2.0f + i * 6.2831853f / 12.0f;
+                        const float radius = 48.0f + (i % 3) * 15.0f;
+                        const float size = 18.0f + (i % 4) * 5.0f;
+                        const float x = lightX + cosf(angle) * radius;
+                        const float y = lightY + sinf(angle) * radius;
+                        Novice::DrawSprite((int)(x - size * 0.5f), (int)(y - size * 0.5f),
+                            maruTexture, size / 32.0f, size / 32.0f, 0.0f, 0x65CFFFBBu);
+                    }
+                    Novice::SetBlendMode(kBlendModeNormal);
+                }
+                else if ((charge.phase == CHARGE_DOWN || charge.phase == CHARGE_GETUP) && dragonDownTexture >= 0) {
                     // 全画面幅のダウン画像をプレイヤーと同じ地面に固定する。
                     const int frame = (charge.timer / kDragonDownFrameDuration) % kDragonDownFrames;
-                    const int drawX = (kWidth - kDragonDownWidth) / 2 + shakeX;
+                    const int drawX = dragonDownX + shakeX;
                     const float recoveryT = charge.phase == CHARGE_GETUP ? (float)charge.timer / kChargeGetupFrames : 0.0f;
                     const int downAlpha = (int)(255.0f * fmaxf(0.0f, 1.0f - recoveryT * 2.0f));
-                    const int drawY = (int)(kGroundY - kDragonDownHeight - kDragonDownGroundOffset) + shakeY;
+                    const int drawY = dragonDownY + shakeY;
                     Novice::DrawQuad(drawX, drawY, drawX + kDragonDownWidth, drawY,
                         drawX, drawY + kDragonDownHeight, drawX + kDragonDownWidth, drawY + kDragonDownHeight,
                         frame * kDragonDownWidth, 0, kDragonDownWidth, kDragonDownHeight,
@@ -2569,7 +2679,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                     0.0f, 0xFFCBD8FFu, kFillModeWireFrame);
                 Novice::ScreenPrintf(540, 125, "TAIL WARNING!");
             }
-            if (wire.phase == WIRE_WARNING || wire.phase == WIRE_FLYING || wire.phase == WIRE_BOUND || wire.phase == WIRE_CLASH) {
+            if (wire.phase == WIRE_WARNING || wire.phase == WIRE_FLYING ||
+                (wire.phase == WIRE_BOUND && playerBoundTexture < 0) || wire.phase == WIRE_CLASH) {
                 int ax = (int)wire.groundX + shakeX;
                 int ay = (int)wire.groundY + shakeY;
                 int wx = (int)wire.x + shakeX;
@@ -2640,7 +2751,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 int cy = (int)(player.y + kPlayerHalfHeight) + shakeY;
                 int r = 38;
                 // 胴体に巻き付く尾を描画する。
-                Novice::DrawEllipse(cx, cy, r, 15, 0.0f,
+                if (playerBoundTexture < 0) Novice::DrawEllipse(cx, cy, r, 15, 0.0f,
                     0xD9A64AFFu, kFillModeWireFrame);
                 Novice::ScreenPrintf(470, 135, "BOUND! ATTACK BEFORE CONTACT NEXT TIME");
                 Novice::ScreenPrintf(500, 160, "TAIL TIMER: %d", wire.timer);
@@ -2853,7 +2964,18 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 : attacking ? (swordComboStage == 3 ? (player.direction == 1 ? 100.0f : 156.0f) : swordComboStage == 2 ? (player.direction == 1 ? 106.0f : 150.0f) : (player.direction == 1 ? 140.0f : 116.0f)) : 64.0f;
             const int px = (int)(player.x + kPlayerHalfWidth - anchorX * kPlayerDrawScale) + shakeX;
             const int py = (int)(player.y + kPlayerHeight - size) + shakeY;
-            if (texture >= 0) {
+            const bool boundSprite = wire.phase == WIRE_BOUND && playerBoundTexture >= 0;
+            if (boundSprite) {
+                // 拘束画像は等倍で描画し、下端をプレイヤーの足元に合わせる。
+                const int boundFrame = (wire.timer / kBoundSpriteDuration) % kBoundSpriteFrames;
+                const int bx = (int)(player.x + kPlayerHalfWidth - 128.0f) + shakeX;
+                const int by = (int)(player.y + kPlayerHeight - kBoundSpriteSize) + shakeY;
+                Novice::DrawQuad(bx, by, bx + kBoundSpriteSize, by,
+                    bx, by + kBoundSpriteSize, bx + kBoundSpriteSize, by + kBoundSpriteSize,
+                    boundFrame * kBoundSpriteSize, 0, kBoundSpriteSize, kBoundSpriteSize,
+                    playerBoundTexture, 0xFFFFFFFFu);
+            }
+            else if (texture >= 0) {
                 // 専用画像は右向き。左向きでは描画頂点を反転する。
                 const bool flipClash = clashSprite && player.direction == -1;
                 const int left = flipClash ? px + drawWidth : px;
@@ -2892,7 +3014,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 Novice::SetBlendMode(kBlendModeNormal);
             }
             // 拘束中はプレイヤーの手前にも尾を描き、巻き付きを表現する。
-            if (wire.phase == WIRE_BOUND) {
+            if (wire.phase == WIRE_BOUND && !boundSprite) {
                 for (int i = 0; i <= 16; ++i) {
                     float a = 3.14159265f * i / 16.0f;
                     int x = (int)(player.x + kPlayerHalfWidth + cosf(a) * 30.0f) + shakeX;
@@ -2903,7 +3025,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             }
             // プレイヤーの前側に剣を描画（左右反転・ダッシュ追従・画面シェイク対応）
             // 画像に刀が含まれるため、試作の剣は攻撃中だけ表示する。
-            if (!clashing && ((!attacking && swordSwingTimer > 0) || texture < 0)) DrawSword(player, swordSwingTimer, shakeX, shakeY);
+            if (!boundSprite && !clashing && ((!attacking && swordSwingTimer > 0) || texture < 0)) DrawSword(player, swordSwingTimer, shakeX, shakeY);
             // 鍔迫り合い中は刀としっぽの接点に火花を描画する。
             if (wire.phase == WIRE_CLASH) {
                 // 攻撃画像がない場合だけ試作の剣を表示する。
@@ -2935,6 +3057,20 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                         (int)kWireAreaWidth, (int)kWireAreaHeight, 0.0f, 0xFFAA55FFu, kFillModeWireFrame);
                 if (charge.phase == CHARGE_RUSH)
                     Novice::DrawBox((int)charge.x + shakeX, (int)charge.y + shakeY, (int)kChargeWidth, (int)kChargeHeight, charge.angle, 0xFF5555FFu, kFillModeWireFrame);
+                // 通常時の龍の被攻撃判定も可視化する。
+                if (defeatTimer < 0 && bossIntroTimer >= kBossIntroFrames &&
+                    charge.phase != CHARGE_LEAVE && charge.phase != CHARGE_RUSH &&
+                    charge.phase != CHARGE_FALL && charge.phase != CHARGE_DOWN &&
+                    charge.phase != CHARGE_GETUP) {
+                    const bool warningImage = charge.phase == CHARGE_WARNING && chargePrepTexture >= 0;
+                    Novice::DrawBox((int)kBossIdleDrawX + (warningImage ? shakeX : 0),
+                        0 + (warningImage ? shakeY : 0),
+                        warningImage ? 450 : (int)(kBossIdleFrameWidth * kBossIdleScaleX), kBossIdleFrameHeight, 0.0f, 0xFF5555FFu, kFillModeWireFrame);
+                }
+                // ダウン中は画像と同じ範囲を表示する。
+                if (charge.phase == CHARGE_DOWN)
+                    Novice::DrawBox(dragonDownX + shakeX, dragonDownY + shakeY,
+                        kDragonDownWidth, kDragonDownHeight, 0.0f, 0xFF5555FFu, kFillModeWireFrame);
                 Novice::ScreenPrintf(30, 230, "F1 HITBOX ON");
             }
             // 通常攻撃の判定をデバッグ表示（当たり判定と見た目の調整用）
@@ -3073,6 +3209,15 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     // ゲーム終了時にもBGMを停止する。
     if (bossBgmVoice >= 0) {
         Novice::StopAudio(bossBgmVoice);
+    }
+    if (dragonBreathVoice >= 0) {
+        Novice::StopAudio(dragonBreathVoice);
+    }
+    if (dragonRushVoice >= 0) {
+        Novice::StopAudio(dragonRushVoice);
+    }
+    if (dragonBindVoice >= 0) {
+        Novice::StopAudio(dragonBindVoice);
     }
     Novice::Finalize();
     return 0;
