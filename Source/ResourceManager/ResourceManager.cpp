@@ -1,4 +1,4 @@
-#include "ResourceManager.h"
+﻿#include "ResourceManager.h"
 #include <Novice.h>
 #include <cstdio>
 #include <fstream>
@@ -37,39 +37,50 @@ namespace ResourceManager {
 	int LoadTexture(const char* path) { return Load(textures, path, false); }
 	int LoadAudio(const char* path) { return Load(audio, path, true); }
 	void Preload() {
-		LoadTexture("./Resources/haikei.png");
-		LoadTexture("./Resources/jimen.png");
-		LoadTexture("./Resources/tuki.png");
-		LoadTexture("./Resources/PARRY.png");
-		LoadTexture("./Resources/PERFECT.png");
-		LoadTexture("./Resources/BREAK.png");
-		LoadTexture("./Resources/ryu.png");
-		LoadTexture("./Resources/tosinmae.png");
-		LoadTexture("./Resources/sipo.png");
-		LoadTexture("./Resources/sipo2.png");
-		LoadTexture("./Resources/ryu_kousoku.png");
-		LoadTexture("./Resources/player_idel.png");
-		LoadTexture("./Resources/player_idel_L.png");
-		LoadTexture("./Resources/Player_runR.png");
-		LoadTexture("./Resources/Player_runL.png");
-		LoadTexture("./Resources/player_tubazeri.png");
-		LoadTexture("./Resources/player_attckL.png");
-		LoadTexture("./Resources/player_attckR.png");
-		LoadTexture("./Resources/player_attck2R.png");
-		LoadTexture("./Resources/player_attck2L.png");
-		LoadTexture("./Resources/ryu_toujou.png");
-		LoadTexture("./Resources/maru.png");
-		LoadTexture("./Resources/kougeki1.png");
-		LoadTexture("./Resources/maru2.png");
-		LoadTexture("./Resources/tosin1.png");
-		LoadTexture("./Resources/tosin2.png");
-		LoadTexture("./Resources/kaminari1.png");
-		LoadTexture("./Resources/kaminari2.png");
-		LoadTexture("./Resources/ryu_down.png");
-		LoadTexture("./Resources/player_keriR.png");
-		LoadTexture("./Resources/player_keriL.png");
-		// 効果音は龍戦初期化時に読み込む。BGMは追加しない。
+		// Boss B の画像素材
+		const char* dragonImages[] = {
+			"./Resources/images/Boss_B_Dragon/haikei.png",
+			"./Resources/images/Boss_B_Dragon/jimen.png",
+			"./Resources/images/Boss_B_Dragon/tuki.png",
+			"./Resources/images/Boss_B_Dragon/PARRY.png",
+			"./Resources/images/Boss_B_Dragon/PERFECT.png",
+			"./Resources/images/Boss_B_Dragon/BREAK.png",
+			"./Resources/images/Boss_B_Dragon/ryu.png",
+			"./Resources/images/Boss_B_Dragon/tosinmae.png",
+			"./Resources/images/Boss_B_Dragon/sipo.png",
+			"./Resources/images/Boss_B_Dragon/sipo2.png",
+			"./Resources/images/Boss_B_Dragon/ryu_kousoku.png",
+			"./Resources/images/Boss_B_Dragon/ryu_toujou.png",
+			"./Resources/images/Boss_B_Dragon/maru.png",
+			"./Resources/images/Boss_B_Dragon/kougeki1.png",
+			"./Resources/images/Boss_B_Dragon/maru2.png",
+			"./Resources/images/Boss_B_Dragon/tosin1.png",
+			"./Resources/images/Boss_B_Dragon/tosin2.png",
+			"./Resources/images/Boss_B_Dragon/kaminari1.png",
+			"./Resources/images/Boss_B_Dragon/kaminari2.png",
+			"./Resources/images/Boss_B_Dragon/ryu_down.png",
+		};
+		for (const char* path : dragonImages) LoadTexture(path);
+
+		// プレイヤー画像
+		const char* playerImages[] = {
+			"./Resources/images/Player/player_attck2L.png",
+			"./Resources/images/Player/player_attck2R.png",
+			"./Resources/images/Player/player_attckL.png",
+			"./Resources/images/Player/player_attckR.png",
+			"./Resources/images/Player/player_idel.png",
+			"./Resources/images/Player/player_idel_L.png",
+			"./Resources/images/Player/player_keriL.png",
+			"./Resources/images/Player/player_keriR.png",
+			"./Resources/images/Player/Player_runL.png",
+			"./Resources/images/Player/Player_runR.png",
+			"./Resources/images/Player/player_tubazeri.png"
+		};
+		for (const char* path : playerImages) LoadTexture(path);
+
+		// BGM / SE は各再生時に必要なパスを ResourceManager 経由で読み込む。
 	}
+
 	void Clear() {
 		// Noviceのリソース自体はFinalizeで解放される。ここではキャッシュを破棄する。
 		textures.clear();

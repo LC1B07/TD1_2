@@ -1,4 +1,4 @@
-#include "BossB.h"
+﻿#include "BossB.h"
 #include "../../Effect/effect.h"
 #include "../../Controller/Controller.h"
 #include "../../Player/player.h"
@@ -11,7 +11,8 @@
 
 // 友達のmain.cppから龍戦専用の定数・型・関数を移植。
 // PlayerStateは共通、Boss/Bulletは龍専用。
-namespace BossB::DragonDetail {
+namespace BossB {
+namespace DragonDetail {
 	// ボスは画面右端に固定し、画面の高さ全体を覆う大型の矩形にする。
 	const float kBossWidth = 450.0f;
 	const float kBossHeight = 1080.0f;
@@ -589,28 +590,28 @@ namespace BossB::DragonDetail {
 	}
 
 	struct Battle : PlayerState {
-		const int dragonRoar = ResourceManager::LoadAudio("./Resources/images/UMA_scream.mp3");
+		const int dragonRoar = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/UMA_scream.mp3");
 		const float kDragonRoarVolume = 0.8f;
 		// ブレス発射音：複数のブレスで共通の再生ハンドルを使用する。
-		const int dragonBreathSE = ResourceManager::LoadAudio("./Resources/images/dragon_breath1.mp3");
+		const int dragonBreathSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/dragon_breath1.mp3");
 		const float kDragonBreathVolume = 0.7f;
 		int dragonBreathVoice = -1;
 		bool wasBreathFiring = false;
 		// 落雷の瞬間に再生する効果音（ループなし）
-		const int lightningSE = ResourceManager::LoadAudio("./Resources/images/small_explosion2.mp3");
+		const int lightningSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/small_explosion2.mp3");
 		const float kLightningSEVolume = 0.5f;
 		// 突進開始時に一度だけ再生する効果音。
-		const int dragonRushSE = ResourceManager::LoadAudio("./Resources/images/ryu_tosin.mp3");
+		const int dragonRushSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu_tosin.mp3");
 		const float kDragonRushVolume = 0.6f;
 		int dragonRushVoice = -1;
 		bool wasDragonRushing = false;
 		// しっぽの薙ぎ払い開始時に再生する拘束攻撃音。
-		const int dragonBindSE = ResourceManager::LoadAudio("./Resources/images/ryu_kousoku.mp3");
+		const int dragonBindSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu_kousoku.mp3");
 		const float kDragonBindVolume = 0.8f;
 		int dragonBindVoice = -1;
 		bool wasDragonBinding = false;
 
-		const int dragonDownTexture = ResourceManager::LoadTexture("./Resources/images/ryu_down.png");
+		const int dragonDownTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/ryu_down.png");
 		const int kDragonDownWidth = 1920;
 		const int kDragonDownHeight = 500;
 		const int kDragonDownGroundOffset = 32; // 地面への埋まりを防ぐため上にずらす量
@@ -624,50 +625,50 @@ namespace BossB::DragonDetail {
 		int defeatTimer = -1;
 		DragonCharge defeatCharge = {};
 		bool defeatRushImage = false;
-		Result result = Result::Fighting;
+		BossB::Result result = BossB::Result::Fighting;
 		static constexpr int kDefeatFrames = 300;
 		static constexpr float kBossIdleDrawX = 1490.0f, kBossIdleScaleX = 0.25f;
 
-		int bgTexture = ResourceManager::LoadTexture("./Resources/images/haikei.png");
+		int bgTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/haikei.png");
 		// 地面画像（1920x1080、使用する切り出し位置は896px）
-		int groundTexture = ResourceManager::LoadTexture("./Resources/images/jimen.png");
-		int moonTexture = ResourceManager::LoadTexture("./Resources/images/tuki.png");
+		int groundTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/jimen.png");
+		int moonTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/tuki.png");
 
 		float cloudScroll = 0.0f;
 		float mistScroll = 0.0f;
 		float backgroundTime = 0.0f;
 
 		// カウンター表示画像（実行ファイルの作業フォルダからの相対パス）
-		int parryTexture = ResourceManager::LoadTexture("./Resources/images/PARRY.png");
-		int perfectTexture = ResourceManager::LoadTexture("./Resources/images/PERFECT.png");
-		int breakTexture = ResourceManager::LoadTexture("./Resources/images/BREAK.png");
+		int parryTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/PARRY.png");
+		int perfectTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/PERFECT.png");
+		int breakTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/BREAK.png");
 		// ボス待機アニメーション：1800x1080の横4コマ画像を1枚のまま使用。
 		// 各フレームは450x1080。Resources/ryu.png に配置する。
 		static constexpr int kBossIdleFrameCount = 4;
 		static constexpr int kBossIdleFrameDuration = 10;
 		static constexpr int kBossIdleFrameWidth = 450;
 		static constexpr int kBossIdleFrameHeight = 1080;
-		int bossIdleTexture = ResourceManager::LoadTexture("./Resources/images/ryu.png");
+		int bossIdleTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/ryu.png");
 		// 突進前：龍が青い炎へ変化する6コマ（450×1080）。
-		int chargePrepTexture = ResourceManager::LoadTexture("./Resources/images/tosinmae.png");
+		int chargePrepTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/tosinmae.png");
 		static constexpr int kChargePrepFrames = 6;
 		static constexpr int kChargeGatherCount = 36;
 
 		// プレイヤーの横並びスプライト（1コマ128x128）
 		// しっぽの出現画像：256x256の横4コマ。
-		int tailTexture = ResourceManager::LoadTexture("./Resources/images/sipo.png");
+		int tailTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/sipo.png");
 		static constexpr int kTailSpriteSize = 256;
 		static constexpr int kTailSpriteFrames = 4;
 		static constexpr int kTailSpriteFrameDuration = 4;
 		// しっぽの攻撃画像：横512px、縦256pxの3コマ。
-		int tailAttackTexture = ResourceManager::LoadTexture("./Resources/images/sipo2.png");
+		int tailAttackTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/sipo2.png");
 		static constexpr int kTailAttackWidth = 512;
 		static constexpr int kTailAttackHeight = 256;
 		static constexpr int kTailAttackFrames = 3;
 		static constexpr int kTailAttackFrameDuration = 3;
 		bool tailAttackFlip = false;
 		bool playerResourcesReady = PlayerResourcesReady(); // プレイヤー画像のチェックは共通側へ委譲
-		int dragonFlyTexture = ResourceManager::LoadTexture("./Resources/images/ryu_toujou.png");
+		int dragonFlyTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/ryu_toujou.png");
 		int bossIntroTimer = 0;
 		int bossPhase = 1;
 		int awakeningTimer = 0;
@@ -675,19 +676,19 @@ namespace BossB::DragonDetail {
 		int giantGlowFrame = 0; // 魔力球の光を滑らかに脈動させる描画用タイマー
 		int bossIdleFrame = 0;  // 0～3の4コマを順番に再生
 		// ブレンディングで利用するまるpng
-		int maruTexture = ResourceManager::LoadTexture("./Resources/images/maru.png");
+		int maruTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/maru.png");
 		// 巨大魔力球の魔法陣（256x256）
-		int giantOrbTexture = ResourceManager::LoadTexture("./Resources/images/kougeki1.png");
+		int giantOrbTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/kougeki1.png");
 		// ブレス本体の円形描画を置き換える64x64画像
-		int breathCircleTexture = ResourceManager::LoadTexture("./Resources/images/maru2.png");
+		int breathCircleTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/maru2.png");
 
 		// 突進本体と加算発光の画像（500x120）
-		int chargeTexture1 = ResourceManager::LoadTexture("./Resources/images/tosin1.png");
-		int chargeTexture2 = ResourceManager::LoadTexture("./Resources/images/tosin2.png");
+		int chargeTexture1 = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/tosin1.png");
+		int chargeTexture2 = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/tosin2.png");
 
 		// 雷の描画用画像（Resourcesフォルダに配置）
-		int lightningTexture1 = ResourceManager::LoadTexture("./Resources/images/kaminari1.png");
-		int lightningTexture2 = ResourceManager::LoadTexture("./Resources/images/kaminari2.png");
+		int lightningTexture1 = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/kaminari1.png");
+		int lightningTexture2 = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/kaminari2.png");
 		// 突進と連動する3本（第二形態は4本）の落雷。位置は突進予告時に決定する。
 		static constexpr int kRushLightningCount = 4; // 最大本数（第二形態）
 		static constexpr int kPhase1LightningCount = 3;
@@ -744,7 +745,7 @@ namespace BossB::DragonDetail {
 		bool justWindow = false;
 		Battle() { ResetBossBattle(player, boss, bullets); }
 		void Update(const char rawKeys[], const char rawPreKeys[], bool leftMousePressed, bool rightMousePressed) {
-			if (result != Result::Fighting) return;
+			if (result != BossB::Result::Fighting) return;
 			++giantGlowFrame;
 			// 登場アニメーションは実フレームで更新。ヒットストップ中も止めない。
 			for (int i = 0; i < kMaxBullets; ++i) {
@@ -771,7 +772,7 @@ namespace BossB::DragonDetail {
 			else if (defeatTimer >= 0) {
 				++defeatTimer;
 				UpdatePlayerAfterVictory(player);
-				if (defeatTimer >= kDefeatFrames) result = Result::Cleared;
+				if (defeatTimer >= kDefeatFrames) result = BossB::Result::Cleared;
 			}
 			else if (awakeningTimer > 0) {
 				// 覚醒中は戦闘を停止し、HPを徐々に回復する。
@@ -1541,7 +1542,7 @@ namespace BossB::DragonDetail {
 				}
 				// 龍のHPが0になったらクリア画面へ
 				if (player.hp <= 0) {
-					result = Result::GameOver;
+					result = BossB::Result::GameOver;
 				}
 				else if (boss.hp <= 0) {
 					if (bossPhase == 1) {
@@ -1600,7 +1601,7 @@ namespace BossB::DragonDetail {
 				}
 			}
 			// ブレスが発射中かをまとめて確認し、同時発射でも効果音は1回だけ再生する。
-			const bool breathFiring = result == Result::Fighting &&
+			const bool breathFiring = result == BossB::Result::Fighting &&
 				bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 && awakeningTimer <= 0 &&
 				((breath.waitTimer <= 0 && (breath.phase == BREATH_EXTEND || breath.phase == BREATH_HOLD)) ||
 					(breathSecond.waitTimer <= 0 && (breathSecond.phase == BREATH_EXTEND || breathSecond.phase == BREATH_HOLD)) ||
@@ -1616,7 +1617,7 @@ namespace BossB::DragonDetail {
 			wasBreathFiring = breathFiring;
 
 			// 突進中だけ効果音を再生し、パリィ成功や戦闘終了時には停止する。
-			const bool dragonRushing = result == Result::Fighting &&
+			const bool dragonRushing = result == BossB::Result::Fighting &&
 				bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 &&
 				awakeningTimer <= 0 && charge.phase == CHARGE_RUSH;
 			if (dragonRushing && !wasDragonRushing && dragonRushSE >= 0) {
@@ -1629,7 +1630,7 @@ namespace BossB::DragonDetail {
 			wasDragonRushing = dragonRushing;
 
 			// 薙ぎ払いから拘束・つばぜり合いまで同じ音を一度だけ再生する。
-			const bool dragonBinding = result == Result::Fighting &&
+			const bool dragonBinding = result == BossB::Result::Fighting &&
 				bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 && awakeningTimer <= 0 &&
 				(wire.phase == WIRE_FLYING || wire.phase == WIRE_CLASH || wire.phase == WIRE_BOUND);
 			if (dragonBinding && !wasDragonBinding && dragonBindSE >= 0) {
@@ -2312,7 +2313,8 @@ namespace BossB::DragonDetail {
 				Novice::ScreenPrintf(30, 80, "SLOW MOTION 25%%");
 		}
 	};
-} // namespace BossB::DragonDetail
+} // namespace DragonDetail
+} // namespace BossB
 
 namespace BossB {
 	State::State() = default;
@@ -2324,7 +2326,7 @@ namespace BossB {
 			Reset(boss);
 		boss.battle->Update(keys, preKeys, leftMousePressed, rightMousePressed);
 	}
-	Result GetResult(const State& boss) { return boss.battle ? boss.battle->result : Result::Fighting; }
+	Result GetResult(const State& boss) { return boss.battle ? boss.battle->result : BossB::Result::Fighting; }
 	void Draw(const State& boss) {
 		if (boss.battle)
 			boss.battle->Draw();

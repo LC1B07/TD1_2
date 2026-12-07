@@ -1,4 +1,4 @@
-#include "BGM.h"
+﻿#include "BGM.h"
 
 #include <Novice.h>
 #include <algorithm>
@@ -25,9 +25,9 @@ const char* GetBGMPath(Type type) {
     case Type::TUTORIAL:
         return "./Resources/Sounds/BGM/SCENE_TUTORIAL/tutorial_garden.mp3";
     case Type::BOSS_A:
-        return "./Resources/Sounds/BGM/SCENE_BOSS_A/oni_theme.mp3";
+        return "./Resources/Sounds/BGM/SCENE_BOSS_A_Oni/oni_theme.mp3";
     case Type::BOSS_B:
-        return "./Resources/Sounds/BGM/SCENE_BOSS_B/Devine-Fencer.mp3";
+        return "./Resources/Sounds/BGM/SCENE_BOSS_B_Dragon/Devine-Fencer.mp3";
     case Type::CLEAR:
         return "./Resources/Sounds/BGM/SCENE_CLEAR/maizakura.mp3";
     case Type::GAMEOVER:
@@ -42,12 +42,12 @@ const char* GetSEPath(SE type) {
     switch (type) {
     case SE::COIN: return "./Resources/Sounds/SE/Click/Osaisen1.mp3";
     case SE::CLICK: return "./Resources/Sounds/SE/Click/Osaisen1.mp3";
-    case SE::DRAGON_BREATH: return "./Resources/Sounds/SE/BossB_Dragon/dragon_breath1.mp3";
-    case SE::DRAGON_ROAR: return "./Resources/Sounds/SE/BossB_Dragon/ryu1.mp3";
-    case SE::DRAGON_CHARGE: return "./Resources/Sounds/SE/BossB_Dragon/ryu_kousoku.mp3";
-    case SE::DRAGON_DASH: return "./Resources/Sounds/SE/BossB_Dragon/ryu_tosin.mp3";
-    case SE::EXPLOSION: return "./Resources/Sounds/SE/BossB_Dragon/small_explosion2.mp3";
-    case SE::DRAGON_DEFEAT: return "./Resources/Sounds/SE/BossB_Dragon/UMA_scream.mp3";
+    case SE::DRAGON_BREATH: return "./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/dragon_breath1.mp3";
+    case SE::DRAGON_ROAR: return "./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu1.mp3";
+    case SE::DRAGON_CHARGE: return "./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu_kousoku.mp3";
+    case SE::DRAGON_DASH: return "./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu_tosin.mp3";
+    case SE::EXPLOSION: return "./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/small_explosion2.mp3";
+    case SE::DRAGON_DEFEAT: return "./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/UMA_scream.mp3";
     default: return nullptr;
     }
 }
