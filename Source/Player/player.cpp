@@ -688,7 +688,7 @@ void ResetPlayerAfterVictory(PlayerState& state) {
 }
 // 拘束専用画像：横4コマ、1コマ256×256、足元基準。
 bool DrawBoundPlayer(const Player& player, int timer, int shakeX, int shakeY) {
-	const int texture = ResourceManager::LoadTexture("./Resources/ryu_kousoku.png");
+	const int texture = ResourceManager::LoadTexture("./Resources/images/ryu_kousoku.png");
 	if (texture < 0) return false;
 	const int size = 256;
 	const int frame = (timer / 8) % 4;
