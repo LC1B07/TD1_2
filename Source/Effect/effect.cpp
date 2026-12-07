@@ -117,7 +117,28 @@ void DrawCounterEffect(const CounterEffect& e, int shakeX, int shakeY) {
 		float dy = sinf(angle);
 
 		Novice::DrawLine(
-		    (int)(e.x + dx * dist) + shakeX, (int)(e.y + dy * dist) + shakeY, (int)(e.x + dx * (dist + length)) + shakeX, (int)(e.y + dy * (dist + length)) + shakeY,
-		    WithAlpha(0x70CFFFFFu, (int)(235.0f * t)));
+			(int)(e.x + dx * dist) + shakeX, (int)(e.y + dy * dist) + shakeY, (int)(e.x + dx * (dist + length)) + shakeX, (int)(e.y + dy * (dist + length)) + shakeY,
+			WithAlpha(0x70CFFFFFu, (int)(235.0f * t)));
 	}
 }
+
+namespace {
+	unsigned int FocusHash(unsigned int x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; return x ^ (x >> 16); }
+}
+void DrawAttackFocus(float cx, float cy, float radius, bool parryable, int frame) {
+	const unsigned int color = parryable ? 0xFFDA3200u : 0xFF353500u;
+	for (int i = 0; i < 24; ++i) {
+		const unsigned int seed = FocusHash((unsigned int)i * 971u + 17u);
+		const float a = i * 6.2831853f / 24.0f;
+		const float dx = cosf(a), dy = sinf(a);
+		const float inner = radius + 12.0f + (seed % 25u) + 8.0f * sinf(frame * 0.18f + i);
+		const float outer = inner + 35.0f + (seed % 45u);
+		const int alpha = 175 + (int)(55.0f * sinf(frame * 0.18f + i));
+		for (int j = -1; j <= 1; ++j) {
+			Novice::DrawLine((int)(cx + dx * inner), (int)(cy + dy * inner),
+				(int)(cx + dx * outer - dy * j * 2.0f),
+				(int)(cy + dy * outer + dx * j * 2.0f), WithAlpha(color, alpha));
+		}
+	}
+}
+
