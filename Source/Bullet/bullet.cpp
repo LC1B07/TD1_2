@@ -19,7 +19,7 @@ void UpdateBullets(GameState& state) {
 				b.trail[j] = b.trail[j - 1];
 			}
 
-			b.trail[0] = {b.x, b.y};
+			b.trail[0] = { b.x, b.y };
 
 			if (b.trailCount < kTrailLength) {
 				++b.trailCount;
@@ -40,7 +40,7 @@ void UpdateBullets(GameState& state) {
 
 				const bool dashJustCounter = state.dashTimer > 0;
 
-				state.counterEffect = {b.x, b.y, 30, dashJustCounter};
+				state.counterEffect = { b.x, b.y, 30, dashJustCounter };
 
 				state.shakeTotalFrames = dashJustCounter ? kDashCounterShakeFrames : kCounterShakeFrames;
 

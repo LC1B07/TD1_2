@@ -12,3 +12,6 @@ void DrawCounterEffect(
     int shakeX,
     int shakeY
 );
+
+// 攻撃予告の集中線（黄色: パリィ可能、赤: 回避）。
+void DrawAttackFocus(float cx, float cy, float radius, bool parryable, int frame);
