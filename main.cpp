@@ -133,7 +133,6 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	bool previousLeftDown = false;
 	bool previousRightDown = false;
 	BossA::Reset(oniState);
-	BossB::Reset(dragonState);
 
 	ResetBossBattle(state.player, state.boss, state.bullets);
 
@@ -181,8 +180,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		ImGui::SetWindowFontScale(1.5f);
 
 		ImGui::Combo(
-		    "currentScene", reinterpret_cast<int*>(&currentScene),
-		    "SCENE_TITLE\0SCENE_BGM\0SCENE_CREDITS\0SCENE_TUTORIAL\0SCENE_BOSS_SELECT\0SCENE_BOSS_A\0SCENE_BOSS_B\0SCENE_CLEAR\0SCENE_GAMEOVER\0");
+			"currentScene", reinterpret_cast<int*>(&currentScene),
+			"SCENE_TITLE\0SCENE_BGM\0SCENE_CREDITS\0SCENE_TUTORIAL\0SCENE_BOSS_SELECT\0SCENE_BOSS_A\0SCENE_BOSS_B\0SCENE_CLEAR\0SCENE_GAMEOVER\0");
 
 		// 文字を大きくする
 		ImGui::SetWindowFontScale(2.0f);
@@ -254,6 +253,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			default:
 				break;
 			}
+			// 龍戦から退出したら状態を破棄し、継続中の効果音を停止する。
+			if (lastScene == SCENE_BOSS_B) {
+				BossB::Release(dragonState);
+			}
 			lastScene = currentScene;
 		}
 
@@ -312,9 +315,18 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			break;
 
 		case SCENE_BOSS_B:
-			BossB::Update(dragonState, currentScene, keys, preKeys, leftPressed, rightPressed);
-			if (currentScene == SCENE_BOSS_B) {
+			BossB::Update(dragonState, keys, preKeys, leftPressed, rightPressed);
+			// 龍戦の結果を受け取り、シーン切り替えはメイン側で行う。
+			switch (BossB::GetResult(dragonState)) {
+			case BossB::Result::Fighting:
 				BossB::Draw(dragonState);
+				break;
+			case BossB::Result::Cleared:
+				currentScene = SCENE_CLEAR;
+				break;
+			case BossB::Result::GameOver:
+				currentScene = SCENE_GAMEOVER;
+				break;
 			}
 			break;
 
@@ -365,6 +377,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	}
 
 	// 終了処理
+	BossB::Release(dragonState);
 	ResourceManager::Clear();
 	Novice::Finalize();
 
