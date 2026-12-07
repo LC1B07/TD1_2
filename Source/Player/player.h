@@ -40,3 +40,11 @@ void DrawSword(const Player& player, int swingTimer, int shakeX, int shakeY, flo
 bool DrawPlayerSprite(const PlayerState& state, int shakeX, int shakeY, bool clashing = false, unsigned int color = 0xFFFFFFFFu, bool allowRun = true, int clashTimer = 0);
 
 void DrawPlayerDashEffects(const PlayerState& state, int shakeX, int shakeY);
+
+// ボス戦の特殊状態でもプレイヤー自身の処理は共通側で行う。
+void TickPlayerInvincibility(Player& player);
+void FreezePlayer(PlayerState& state);
+void UpdateBoundPlayer(Player& player, float groundX);
+void UpdatePlayerAfterVictory(Player& player);
+void ResetPlayerAfterVictory(PlayerState& state);
+bool DrawBoundPlayer(const Player& player, int timer, int shakeX, int shakeY);
