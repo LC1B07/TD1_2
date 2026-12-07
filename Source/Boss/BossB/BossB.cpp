@@ -589,28 +589,28 @@ namespace BossB::DragonDetail {
 	}
 
 	struct Battle : PlayerState {
-		const int dragonRoar = ResourceManager::LoadAudio("./Resources/UMA_scream.mp3");
+		const int dragonRoar = ResourceManager::LoadAudio("./Resources/images/UMA_scream.mp3");
 		const float kDragonRoarVolume = 0.8f;
 		// ブレス発射音：複数のブレスで共通の再生ハンドルを使用する。
-		const int dragonBreathSE = ResourceManager::LoadAudio("./Resources/dragon_breath1.mp3");
+		const int dragonBreathSE = ResourceManager::LoadAudio("./Resources/images/dragon_breath1.mp3");
 		const float kDragonBreathVolume = 0.7f;
 		int dragonBreathVoice = -1;
 		bool wasBreathFiring = false;
 		// 落雷の瞬間に再生する効果音（ループなし）
-		const int lightningSE = ResourceManager::LoadAudio("./Resources/small_explosion2.mp3");
+		const int lightningSE = ResourceManager::LoadAudio("./Resources/images/small_explosion2.mp3");
 		const float kLightningSEVolume = 0.5f;
 		// 突進開始時に一度だけ再生する効果音。
-		const int dragonRushSE = ResourceManager::LoadAudio("./Resources/ryu_tosin.mp3");
+		const int dragonRushSE = ResourceManager::LoadAudio("./Resources/images/ryu_tosin.mp3");
 		const float kDragonRushVolume = 0.6f;
 		int dragonRushVoice = -1;
 		bool wasDragonRushing = false;
 		// しっぽの薙ぎ払い開始時に再生する拘束攻撃音。
-		const int dragonBindSE = ResourceManager::LoadAudio("./Resources/ryu_kousoku.mp3");
+		const int dragonBindSE = ResourceManager::LoadAudio("./Resources/images/ryu_kousoku.mp3");
 		const float kDragonBindVolume = 0.8f;
 		int dragonBindVoice = -1;
 		bool wasDragonBinding = false;
 
-		const int dragonDownTexture = ResourceManager::LoadTexture("./Resources/ryu_down.png");
+		const int dragonDownTexture = ResourceManager::LoadTexture("./Resources/images/ryu_down.png");
 		const int kDragonDownWidth = 1920;
 		const int kDragonDownHeight = 500;
 		const int kDragonDownGroundOffset = 32; // 地面への埋まりを防ぐため上にずらす量
@@ -628,10 +628,10 @@ namespace BossB::DragonDetail {
 		static constexpr int kDefeatFrames = 300;
 		static constexpr float kBossIdleDrawX = 1490.0f, kBossIdleScaleX = 0.25f;
 
-		int bgTexture = ResourceManager::LoadTexture("./Resources/haikei.png");
+		int bgTexture = ResourceManager::LoadTexture("./Resources/images/haikei.png");
 		// 地面画像（1920x1080、使用する切り出し位置は896px）
-		int groundTexture = ResourceManager::LoadTexture("./Resources/jimen.png");
-		int moonTexture = ResourceManager::LoadTexture("./Resources/tuki.png");
+		int groundTexture = ResourceManager::LoadTexture("./Resources/images/jimen.png");
+		int moonTexture = ResourceManager::LoadTexture("./Resources/images/tuki.png");
 
 		float cloudScroll = 0.0f;
 		float mistScroll = 0.0f;
