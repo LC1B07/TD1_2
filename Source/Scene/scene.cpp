@@ -1,7 +1,8 @@
-﻿
+
 #include "../Scene/scene.h"
 
 #include "../Controller/Controller.h"
+#include "../BGM/BGM.h"
 
 // メニューボタン描画
 void DrawMenuButton(int x, int y, const char* label, bool selected) {
@@ -86,6 +87,7 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 	}
 
 	if (enter) {
+        BGM::PlaySE(BGM::SE::CLICK);
 
 		switch (titleSelection) {
 

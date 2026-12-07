@@ -1,0 +1,137 @@
+#include "BGM.h"
+
+#include <Novice.h>
+#include <algorithm>
+
+// Windows.h の min/max マクロとの衝突を避ける
+
+#include "../ResourceManager/ResourceManager.h"
+
+namespace BGM {
+namespace {
+
+int currentAudioHandle = -1;
+int currentVoiceHandle = -1;
+Type currentType = Type::NONE;
+float bgmVolume = 0.5f;
+float seVolume = 0.7f;
+
+// BGM素材を追加したら、ここに実際のファイルパスを設定する。
+// nullptrの種類は再生対象が未登録として扱う。
+const char* GetBGMPath(Type type) {
+    switch (type) {
+    case Type::TITLE:
+        return "./Resources/Sounds/BGM/SCENE_TITLE/PerituneMaterial_Shizima4.mp3";
+    case Type::TUTORIAL:
+        return "./Resources/Sounds/BGM/SCENE_TUTORIAL/tutorial_garden.mp3";
+    case Type::BOSS_A:
+        return "./Resources/Sounds/BGM/SCENE_BOSS_A/oni_theme.mp3";
+    case Type::BOSS_B:
+        return "./Resources/Sounds/BGM/SCENE_BOSS_B/Devine-Fencer.mp3";
+    case Type::CLEAR:
+        return "./Resources/Sounds/BGM/SCENE_CLEAR/maizakura.mp3";
+    case Type::GAMEOVER:
+        return "./Resources/Sounds/BGM/SCENE_GAMEOVER/n103.mp3";
+    case Type::NONE:
+    default:
+        return nullptr;
+    }
+}
+
+const char* GetSEPath(SE type) {
+    switch (type) {
+    case SE::COIN: return "./Resources/Sounds/SE/Click/Osaisen1.mp3";
+    case SE::CLICK: return "./Resources/Sounds/SE/Click/Osaisen1.mp3";
+    case SE::DRAGON_BREATH: return "./Resources/Sounds/SE/BossB_Dragon/dragon_breath1.mp3";
+    case SE::DRAGON_ROAR: return "./Resources/Sounds/SE/BossB_Dragon/ryu1.mp3";
+    case SE::DRAGON_CHARGE: return "./Resources/Sounds/SE/BossB_Dragon/ryu_kousoku.mp3";
+    case SE::DRAGON_DASH: return "./Resources/Sounds/SE/BossB_Dragon/ryu_tosin.mp3";
+    case SE::EXPLOSION: return "./Resources/Sounds/SE/BossB_Dragon/small_explosion2.mp3";
+    case SE::DRAGON_DEFEAT: return "./Resources/Sounds/SE/BossB_Dragon/UMA_scream.mp3";
+    default: return nullptr;
+    }
+}
+
+float ClampVolume(float volume) {
+    return (std::max)(0.0f, (std::min)(1.0f, volume));
+}
+
+} // namespace
+
+void Initialize() {
+    currentAudioHandle = -1;
+    currentVoiceHandle = -1;
+    currentType = Type::NONE;
+}
+
+void Play(Type type) {
+    if (type == Type::NONE) {
+        Stop();
+        return;
+    }
+
+    // 同じBGMが既に選択されている場合は再生し直さない。
+    if (type == currentType && currentVoiceHandle >= 0) {
+        return;
+    }
+
+    const char* path = GetBGMPath(type);
+    if (!path) {
+        Stop();
+        currentType = type;
+        return;
+    }
+
+    const int audioHandle = ResourceManager::LoadAudio(path);
+    if (audioHandle < 0) {
+        Stop();
+        currentType = Type::NONE;
+        return;
+    }
+
+    Stop();
+    currentAudioHandle = audioHandle;
+    currentVoiceHandle = Novice::PlayAudio(currentAudioHandle, true, bgmVolume);
+    currentType = type;
+}
+
+void Stop() {
+    if (currentVoiceHandle >= 0) {
+        Novice::StopAudio(currentVoiceHandle);
+    }
+    currentAudioHandle = -1;
+    currentVoiceHandle = -1;
+    currentType = Type::NONE;
+}
+
+void PlaySE(SE type) {
+    const char* path = GetSEPath(type);
+    if (!path) {
+        return;
+    }
+
+    const int audioHandle = ResourceManager::LoadAudio(path);
+    if (audioHandle < 0) {
+        return;
+    }
+
+    // SEはBGMと別のボイスとして再生するため、BGMを止めない。
+    Novice::PlayAudio(audioHandle, false, seVolume);
+}
+
+void SetBGMVolume(float volume) {
+    bgmVolume = ClampVolume(volume);
+    if (currentVoiceHandle >= 0) {
+        Novice::SetAudioVolume(currentVoiceHandle, bgmVolume);
+    }
+}
+
+void SetSEVolume(float volume) {
+    seVolume = ClampVolume(volume);
+}
+
+void Finalize() {
+    Stop();
+}
+
+} // namespace BGM
