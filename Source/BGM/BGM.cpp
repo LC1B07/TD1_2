@@ -3,6 +3,8 @@
 #include <Novice.h>
 #include <algorithm>
 
+// Windows.h の min/max マクロとの衝突を避ける
+
 #include "../ResourceManager/ResourceManager.h"
 
 namespace BGM {
@@ -19,17 +21,17 @@ float seVolume = 0.7f;
 const char* GetBGMPath(Type type) {
     switch (type) {
     case Type::TITLE:
-        return nullptr; // 例: "./Resources/Sounds/title.mp3"
+        return "./Resources/Sounds/BGM/SCENE_TITLE/PerituneMaterial_Shizima4.mp3";
     case Type::TUTORIAL:
-        return nullptr; // 例: "./Resources/Sounds/tutorial.mp3"
+        return "./Resources/Sounds/BGM/SCENE_TUTORIAL/tutorial_garden.mp3";
     case Type::BOSS_A:
-        return nullptr; // 例: "./Resources/Sounds/boss_a.mp3"
+        return "./Resources/Sounds/BGM/SCENE_BOSS_A/oni_theme.mp3";
     case Type::BOSS_B:
-        return nullptr; // 例: "./Resources/Sounds/boss_b.mp3"
+        return "./Resources/Sounds/BGM/SCENE_BOSS_B/Devine-Fencer.mp3";
     case Type::CLEAR:
-        return nullptr; // 例: "./Resources/Sounds/clear.mp3"
+        return "./Resources/Sounds/BGM/SCENE_CLEAR/maizakura.mp3";
     case Type::GAMEOVER:
-        return nullptr; // 例: "./Resources/Sounds/gameover.mp3"
+        return "./Resources/Sounds/BGM/SCENE_GAMEOVER/n103.mp3";
     case Type::NONE:
     default:
         return nullptr;
@@ -38,15 +40,19 @@ const char* GetBGMPath(Type type) {
 
 const char* GetSEPath(SE type) {
     switch (type) {
-    case SE::COIN:
-        return "./Resources/Sounds/coin_se.mp3";
-    default:
-        return nullptr;
+    case SE::CLICK: return "./Resources/Sounds/SE/Click/Osaisen1.mp3";
+    case SE::DRAGON_BREATH: return "./Resources/Sounds/SE/BossB_Dragon/dragon_breath1.mp3";
+    case SE::DRAGON_ROAR: return "./Resources/Sounds/SE/BossB_Dragon/ryu1.mp3";
+    case SE::DRAGON_CHARGE: return "./Resources/Sounds/SE/BossB_Dragon/ryu_kousoku.mp3";
+    case SE::DRAGON_DASH: return "./Resources/Sounds/SE/BossB_Dragon/ryu_tosin.mp3";
+    case SE::EXPLOSION: return "./Resources/Sounds/SE/BossB_Dragon/small_explosion2.mp3";
+    case SE::DRAGON_DEFEAT: return "./Resources/Sounds/SE/BossB_Dragon/UMA_scream.mp3";
+    default: return nullptr;
     }
 }
 
 float ClampVolume(float volume) {
-    return std::max(0.0f, std::min(1.0f, volume));
+    return (std::max)(0.0f, (std::min)(1.0f, volume));
 }
 
 } // namespace
