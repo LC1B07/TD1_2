@@ -5,7 +5,6 @@
 namespace BGM {
 
 // シーンごとのBGM種類
-// 実際のBGM素材を追加したら、BGM.cppのGetBGMPathにパスを登録する。
 enum class Type {
     NONE,
     TITLE,
@@ -17,8 +16,16 @@ enum class Type {
 };
 
 // 効果音の種類
+// 新しいSEを追加するときは、BGM.cppのGetSEPathにも対応するパスを追加する。
 enum class SE {
-    COIN
+    COIN,           // 既存コードとの互換用
+    CLICK,          // メニュー決定
+    DRAGON_BREATH,  // 竜のブレス
+    DRAGON_ROAR,    // 竜の咆哮
+    DRAGON_CHARGE,  // 竜のチャージ
+    DRAGON_DASH,    // 竜の突進
+    EXPLOSION,      // 爆発
+    DRAGON_DEFEAT   // 竜の撃破
 };
 
 // Novice::Initialize() と ResourceManager::Preload() の後に呼ぶ。

@@ -40,6 +40,7 @@ const char* GetBGMPath(Type type) {
 
 const char* GetSEPath(SE type) {
     switch (type) {
+    case SE::COIN: return "./Resources/Sounds/SE/Click/Osaisen1.mp3";
     case SE::CLICK: return "./Resources/Sounds/SE/Click/Osaisen1.mp3";
     case SE::DRAGON_BREATH: return "./Resources/Sounds/SE/BossB_Dragon/dragon_breath1.mp3";
     case SE::DRAGON_ROAR: return "./Resources/Sounds/SE/BossB_Dragon/ryu1.mp3";
