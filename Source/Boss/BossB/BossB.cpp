@@ -2193,15 +2193,8 @@ namespace DragonDetail {
 			if (wire.phase != WIRE_BOUND)
 				DrawPlayerKickWave(*this, shakeX, shakeY);
 			// 拘束中は専用画像に円や楕円を重ねない。
-			// プレイヤーの前側に剣を描画（左右反転・ダッシュ追従・画面シェイク対応）
-			// 画像に刀が含まれるため、試作の剣は攻撃中だけ表示する。
-			if (wire.phase != WIRE_BOUND && !clashing && !spriteDrawn)
-				DrawSword(player, swordSwingTimer, shakeX, shakeY, 58.0f, 12.0f);
 			// 鍔迫り合い中は操作に必要なゲージを表示する。
 			if (wire.phase == WIRE_CLASH) {
-				// 攻撃画像がない場合だけ試作の剣を表示する。
-				if (!spriteDrawn)
-					DrawSword(player, 0, shakeX, shakeY, 58.0f, 12.0f);
 				Novice::DrawBox(760, 400, 400, 24, 0.0f, 0x252535FFu, kFillModeSolid);
 				Novice::DrawBox(760, 400, 400 * wire.clashPower / kClashGoal, 24, 0.0f, 0x55CFFFFFu, kFillModeSolid);
 				Novice::ScreenPrintf(760, 365, "CLASH! CLICK / H / R2 REPEATEDLY");

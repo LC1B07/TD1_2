@@ -11,7 +11,7 @@ namespace {
 
 // プレイヤーの横方向中心座標
 float GetPlayerCenterX(const Player& player) {
-	return player.x + 18.0f;
+	return player.x + kPlayerHalfWidth;
 }
 
 // 敵の横方向中心座標
@@ -53,8 +53,8 @@ void CreateWindSlash(State& tutorial, const Enemy& enemy) {
 	}
 }
 
-// 敵の行動更新
-void UpdateEnemy(State& tutorial, Enemy& enemy, const Player& player, bool hasDetectionRange) {
+// 敵の行動更新。sandbag2は固定位置から攻撃し、チュートリアルボスのみ認識距離を持つ。
+void UpdateEnemy(State& tutorial, Enemy& enemy, const Player& player, bool hasDetectionRange, bool fixedPosition) {
 	if (!enemy.alive) {
 		return;
 	}
@@ -66,25 +66,19 @@ void UpdateEnemy(State& tutorial, Enemy& enemy, const Player& player, bool hasDe
 	const float playerCenterX = GetPlayerCenterX(player);
 	const float enemyCenterX = GetEnemyCenterX(enemy);
 	const float distance = GetDistanceX(player, enemy);
-
-	// プレイヤーがいる方向を向く
 	enemy.direction = playerCenterX < enemyCenterX ? -1 : 1;
 
-	// チュートリアルボスのみ認識距離を持つ
 	if (hasDetectionRange && distance > kTutorialBossDetectionRange) {
 		enemy.action = EnemyAction::Idle;
 		enemy.actionTimer = 0;
 		return;
 	}
 
-	// 攻撃・硬直中は行動タイマーを進める
-	if (enemy.action == EnemyAction::Punch ||
-		enemy.action == EnemyAction::WindSlash ||
-		enemy.action == EnemyAction::Recovery) {
+	// 攻撃中・硬直中はタイマーだけを進める。
+	if (enemy.action == EnemyAction::Punch || enemy.action == EnemyAction::WindSlash || enemy.action == EnemyAction::Recovery) {
 		if (enemy.actionTimer > 0) {
 			--enemy.actionTimer;
 		}
-
 		if (enemy.actionTimer <= 0) {
 			if (enemy.action == EnemyAction::WindSlash) {
 				enemy.action = EnemyAction::Recovery;
@@ -96,8 +90,8 @@ void UpdateEnemy(State& tutorial, Enemy& enemy, const Player& player, bool hasDe
 		return;
 	}
 
-	// 風切り後は連続攻撃せず、一定距離までプレイヤーに接近する
-	if (enemy.approachAfterWindSlash) {
+	// チュートリアルボスは風切り後、連続で遠距離攻撃せずに接近する。
+	if (!fixedPosition && enemy.approachAfterWindSlash) {
 		if (distance >= kTutorialWindSlashRange) {
 			enemy.action = EnemyAction::Move;
 			enemy.x += enemy.direction * kTutorialEnemyMoveSpeed;
@@ -106,7 +100,7 @@ void UpdateEnemy(State& tutorial, Enemy& enemy, const Player& player, bool hasDe
 		enemy.approachAfterWindSlash = false;
 	}
 
-	// 近距離：殴り攻撃
+	// 近距離：殴り攻撃。固定型は位置を変えない。
 	if (distance <= kTutorialPunchRange) {
 		if (enemy.attackCooldown == 0) {
 			enemy.action = EnemyAction::Punch;
@@ -116,18 +110,63 @@ void UpdateEnemy(State& tutorial, Enemy& enemy, const Player& player, bool hasDe
 		return;
 	}
 
-	// 中距離：プレイヤーに接近
+	// 中距離：サンドバッグ2は待機。移動型のボスのみ接近する。
 	if (distance < kTutorialWindSlashRange) {
-		enemy.action = EnemyAction::Move;
-		enemy.x += enemy.direction * kTutorialEnemyMoveSpeed;
+		if (!fixedPosition) {
+			enemy.action = EnemyAction::Move;
+			enemy.x += enemy.direction * kTutorialEnemyMoveSpeed;
+		} else {
+			enemy.action = EnemyAction::Idle;
+		}
 		return;
 	}
 
-	// 遠距離：風切り攻撃
-	enemy.action = EnemyAction::WindSlash;
-	enemy.actionTimer = kTutorialWindSlashDuration;
-	enemy.approachAfterWindSlash = true;
-	CreateWindSlash(tutorial, enemy);
+	// 遠距離：クールダウン終了後に風切り攻撃。
+	if (enemy.attackCooldown == 0) {
+		enemy.action = EnemyAction::WindSlash;
+		enemy.actionTimer = kTutorialWindSlashDuration;
+		enemy.attackCooldown = kTutorialWindSlashCooldown;
+		if (!fixedPosition) {
+			enemy.approachAfterWindSlash = true;
+		}
+		CreateWindSlash(tutorial, enemy);
+	} else {
+		enemy.action = EnemyAction::Idle;
+	}
+}
+
+// プレイヤーが敵の攻撃範囲に入ったかを判定する。
+bool IsPlayerHit(float x, float y, float width, float height, const Player& player) {
+	return IsHit(x, y, width, height, player.x, player.y, kPlayerWidth, kPlayerHeight);
+}
+
+// サンドバッグ・ボスの攻撃をプレイヤーへ反映する。無敵時間中の多重ヒットはDamagePlayer側で防ぐ。
+void CheckEnemyAttackHit(State& tutorial, Enemy& enemy, GameState& gameState) {
+	if (!enemy.alive) {
+		return;
+	}
+
+	if (enemy.action == EnemyAction::Punch &&
+		enemy.actionTimer <= kTutorialPunchHitStart && enemy.actionTimer >= kTutorialPunchHitEnd) {
+		const float hitX = enemy.direction == 1
+			? enemy.x + enemy.width
+			: enemy.x - kTutorialPunchHitWidth;
+		const float hitY = enemy.y + enemy.height - kTutorialPunchHitHeight;
+		if (IsPlayerHit(hitX, hitY, kTutorialPunchHitWidth, kTutorialPunchHitHeight, gameState.player)) {
+			DamagePlayer(gameState.player, kTutorialEnemyDamage, kTutorialPlayerInvincibleFrames);
+		}
+	}
+
+	for (int i = 0; i < kTutorialWindSlashMax; ++i) {
+		WindSlash& slash = tutorial.windSlashes[i];
+		if (!slash.active) {
+			continue;
+		}
+		if (IsPlayerHit(slash.x, slash.y, kTutorialWindSlashHitWidth, kTutorialWindSlashHitHeight, gameState.player)) {
+			DamagePlayer(gameState.player, kTutorialEnemyDamage, kTutorialPlayerInvincibleFrames);
+			slash.active = false;
+		}
+	}
 }
 
 // プレイヤーの剣攻撃による敵へのダメージ
@@ -173,17 +212,29 @@ void ChangeArea(State& tutorial, GameState& gameState) {
 		return;
 	}
 
-	if (gameState.player.x >= kTutorialAreaRightLimit) {
-		++tutorial.currentArea;
-		gameState.player.x = kTutorialPlayerStartX;
-		gameState.player.direction = 1;
-		gameState.player.velocityY = 0.0f;
-		gameState.player.y = kGroundY - 48.0f;
-		gameState.player.onGround = true;
-		gameState.dashTimer = 0;
-		gameState.dashRequest = false;
-		tutorial.areaChangeFlashTimer = 12;
+	Enemy& clearedEnemy = tutorial.enemies[tutorial.currentArea];
+	// 敵を倒すまでは右端に到達しても進行させない。
+	if (clearedEnemy.alive) {
+		return;
 	}
+
+	// UpdatePlayer() が player.x を kWidth - kPlayerWidth に制限するため、
+	// プレイヤー左上座標がこの値に到達した時点で次のエリアへ進める。
+	if (gameState.player.x < kTutorialAreaRightLimit - 0.5f) {
+		return;
+	}
+
+	++tutorial.currentArea;
+	const int savedHp = gameState.player.hp;
+	ResetPlayer(gameState.player, kTutorialPlayerStartX, savedHp);
+	gameState.dashTimer = 0;
+	gameState.dashCooldown = 0;
+	gameState.dashRequest = false;
+	gameState.swordSwingTimer = 0;
+	gameState.swordRequest = false;
+	gameState.normalSwordRequest = false;
+	gameState.normalSwordActive = false;
+	tutorial.areaChangeFlashTimer = 12;
 }
 
 } // namespace
@@ -192,7 +243,7 @@ void Reset(State& tutorial, GameState& gameState) {
 	tutorial = {};
 	gameState = {};
 
-	gameState.player = {kTutorialPlayerStartX, kGroundY - 48.0f, 1, 0.0f, true};
+	ResetPlayer(gameState.player, kTutorialPlayerStartX);
 	gameState.shakeTotalFrames = kCounterShakeFrames;
 	gameState.shakeMaxPower = kCounterShakePower;
 
@@ -207,6 +258,7 @@ void Update(State& tutorial, GameState& gameState, Scene& currentScene, const ch
 	}
 
 	UpdateEffectTimers(gameState);
+	TickPlayerInvincibility(gameState.player);
 
 	// 既存のプレイヤー入力システムを利用する。
 	// チュートリアルでは通常攻撃と独立カウンターを使用する。
@@ -234,9 +286,11 @@ void Update(State& tutorial, GameState& gameState, Scene& currentScene, const ch
 		CheckSwordHit(gameState, currentEnemy);
 
 		if (tutorial.currentArea == 1) {
-			UpdateEnemy(tutorial, currentEnemy, gameState.player, false);
+			UpdateEnemy(tutorial, currentEnemy, gameState.player, false, true);
+			CheckEnemyAttackHit(tutorial, currentEnemy, gameState);
 		} else if (tutorial.currentArea == 2) {
-			UpdateEnemy(tutorial, currentEnemy, gameState.player, true);
+			UpdateEnemy(tutorial, currentEnemy, gameState.player, true, false);
+			CheckEnemyAttackHit(tutorial, currentEnemy, gameState);
 			if (!currentEnemy.alive) {
 				currentScene = SCENE_BOSS_SELECT;
 			}
@@ -244,6 +298,10 @@ void Update(State& tutorial, GameState& gameState, Scene& currentScene, const ch
 
 		UpdateWindSlashes(tutorial);
 		ChangeArea(tutorial, gameState);
+	}
+
+	if (gameState.player.hp <= 0) {
+		currentScene = SCENE_GAMEOVER;
 	}
 
 	if (tutorial.areaChangeFlashTimer > 0) {
@@ -264,42 +322,32 @@ void Draw(const State& tutorial, const GameState& gameState) {
 
 	Novice::ScreenPrintf(30, 30, "TUTORIAL AREA : %d / %d", area + 1, kTutorialAreaCount);
 	Novice::ScreenPrintf(30, 58, "A/D: MOVE  SPACE: JUMP  SHIFT: DASH  H: SWORD  J: COUNTER");
-	Novice::ScreenPrintf(30, 86, "Reach the right edge to enter the next area.");
-
-	// ダッシュ残像
-	for (int i = 0; i < kDashAfterimageCount; ++i) {
-		const DashAfterimage& image = gameState.dashImages[i];
-		if (image.timer > 0) {
-			Novice::DrawBox((int)image.x + shakeX, (int)image.y + shakeY, 36, 48, 0.0f,
-				WithAlpha(0x4BBFFF00u, image.timer * 9), kFillModeSolid);
+	if (area < 2) {
+		if (enemy.alive) {
+			Novice::ScreenPrintf(30, 86, "Defeat the training target first.");
+		} else {
+			Novice::ScreenPrintf(30, 86, "TARGET CLEARED! Move to the RIGHT EDGE.");
 		}
+	} else {
+		Novice::ScreenPrintf(30, 86, "Defeat the tutorial boss.");
 	}
+	Novice::ScreenPrintf(30, 114, "PLAYER HP : %d", gameState.player.hp);
 
-	// プレイヤー
-	Novice::DrawBox((int)gameState.player.x + shakeX, (int)gameState.player.y + shakeY, 36, 48, 0.0f, 0x66BFFFFFu, kFillModeSolid);
-	DrawSword(gameState.player, gameState.swordSwingTimer, shakeX, shakeY);
+	// プレイヤーのダッシュ残像・衝撃波・蹴り波を共通描画する。
+	DrawPlayerDashEffects(gameState, shakeX, shakeY);
+	DrawPlayerKickWave(gameState, shakeX, shakeY);
 
-	// プレイヤー側のコマ別攻撃判定を共通描画する。
-	DrawPlayerAttackHitboxes(gameState, shakeX, shakeY);
-
+	// 全シーン共通のスプライト描画を使用する。
+	if (gameState.player.invincibleTimer == 0 || (gameState.player.invincibleTimer / 5) % 2 == 0) {
+		DrawPlayerSprite(gameState, shakeX, shakeY);
+	}
 	// 現在のエリアの敵
 	if (enemy.alive) {
 		const unsigned int enemyColor = area == 2 ? 0xB94D5FFF : 0xB88A55FF;
 		Novice::DrawBox((int)enemy.x + shakeX, (int)enemy.y + shakeY, (int)enemy.width, (int)enemy.height,
 			0.0f, enemyColor, kFillModeSolid);
-		Novice::DrawBox((int)enemy.x + shakeX, (int)enemy.y + shakeY, (int)enemy.width, (int)enemy.height,
-			0.0f, 0xFFFFFFFF, kFillModeWireFrame);
 		Novice::ScreenPrintf((int)enemy.x + shakeX, (int)enemy.y - 35 + shakeY, "HP: %d / %d", enemy.hp, kTutorialEnemyMaxHP);
 
-		// 殴り攻撃判定
-		if (enemy.action == EnemyAction::Punch &&
-			enemy.actionTimer <= kTutorialPunchHitStart && enemy.actionTimer >= kTutorialPunchHitEnd) {
-			const float hitX = enemy.direction == 1
-				? enemy.x + enemy.width
-				: enemy.x - kTutorialPunchHitWidth;
-			Novice::DrawBox((int)hitX + shakeX, (int)(enemy.y + enemy.height - kTutorialPunchHitHeight) + shakeY,
-				(int)kTutorialPunchHitWidth, (int)kTutorialPunchHitHeight, 0.0f, 0xFF777766u, kFillModeWireFrame);
-		}
 	}
 
 	// 風切り
@@ -323,7 +371,7 @@ void Draw(const State& tutorial, const GameState& gameState) {
 		case EnemyAction::Recovery: actionName = "RECOVERY"; break;
 		default: break;
 		}
-		Novice::ScreenPrintf(30, 125, "ENEMY ACTION : %s", actionName);
+		Novice::ScreenPrintf(30, 145, "ENEMY ACTION : %s", actionName);
 	}
 
 	if (tutorial.areaChangeFlashTimer > 0) {

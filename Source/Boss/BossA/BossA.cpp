@@ -1,4 +1,4 @@
-#include "BossA.h"
+﻿#include "BossA.h"
 #include "../../Effect/effect.h"
 #include "../../Player/player.h"
 #include <cmath>
@@ -970,8 +970,6 @@ void Draw(const GameState& state) {
 	if (state.player.invincibleTimer == 0 || (state.player.invincibleTimer / 5) % 2 == 0) {
 		if (!DrawPlayerSprite(state, sx, sy, state.boss.state == OniState::Clash)) {
 			Novice::DrawBox((int)state.player.x + sx, (int)state.player.y + sy, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x66BFFFFFu, kFillModeSolid);
-			if (state.boss.state != OniState::Clash)
-				DrawSword(state.player, state.swordSwingTimer, sx, sy);
 		}
 	}
 

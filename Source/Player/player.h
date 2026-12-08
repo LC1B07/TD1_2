@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "../Game/game.h"
 
 // ボス固有のカウンター仕様だけを切り替える。
@@ -34,8 +34,6 @@ bool IsSwordHitTarget(const PlayerState& state, float targetX, float targetY, fl
 void DrawPlayerAttackHitboxes(const PlayerState& state, int shakeX, int shakeY);
 
 void DrawPlayerKickWave(const PlayerState& state, int shakeX, int shakeY);
-
-void DrawSword(const Player& player, int swingTimer, int shakeX, int shakeY, float length = kSwordLength, float handOffset = kSwordHandOffset);
 
 bool DrawPlayerSprite(const PlayerState& state, int shakeX, int shakeY, bool clashing = false, unsigned int color = 0xFFFFFFFFu, bool allowRun = true, int clashTimer = 0);
 

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "../../Game/game.h"
 
@@ -8,7 +8,7 @@ namespace BossTutorial {
 // エリア設定
 const int kTutorialAreaCount = 3;
 const float kTutorialPlayerStartX = 100.0f;
-const float kTutorialAreaRightLimit = (float)kWidth - 36.0f;
+const float kTutorialAreaRightLimit = (float)kWidth - kPlayerWidth; // プレイヤーの右端が画面端に届く位置
 
 // 敵の初期配置・サイズ
 const float kTutorialSandbagX = 500.0f;
@@ -28,6 +28,9 @@ const float kTutorialWindSlashRange = 150.0f;
 const float kTutorialEnemyMoveSpeed = 2.0f;
 const int kTutorialPunchDuration = 24;
 const int kTutorialPunchCooldown = 45;
+const int kTutorialWindSlashCooldown = 90;
+const int kTutorialPlayerInvincibleFrames = 45;
+const int kTutorialEnemyDamage = 10;
 const int kTutorialWindSlashDuration = 18;
 const int kTutorialWindSlashRecovery = 24;
 const float kTutorialWindSlashSpeed = 12.0f;
