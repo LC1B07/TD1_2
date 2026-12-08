@@ -135,8 +135,8 @@ namespace BossB::DragonDetail {
 		int downHitFlash;    // ダウン中に剣が命中した演出
 	};
 
-	const int kBossMaxHP = 1000;
-	const int kBossPhase2MaxHP = 1500;
+	const int kBossMaxHP = 10000;
+	const int kBossPhase2MaxHP = 15000;
 	const int kAwakeningFrames = 180; // 第二形態への覚醒時間（3秒）
 	// 龍の登場演出（60FPS想定）
 	// 上空を横切る演出を先に再生する（60FPS想定）。
@@ -861,7 +861,7 @@ namespace BossB::DragonDetail {
 					}
 					if (!player.onGround)
 						weights[3] += 15;
-					if (boss.hp <= 300) {
+					if (boss.hp <= 3000) {
 						weights[2] += 10;
 						weights[3] += 10;
 					}
@@ -880,7 +880,7 @@ namespace BossB::DragonDetail {
 						choice = 2;
 					attackStreak = choice == lastAttack ? attackStreak + 1 : 1;
 					lastAttack = choice;
-					attackVariant = rand() % (bossPhase == 2 || boss.hp <= 700 ? 3 : 2);
+					attackVariant = rand() % (bossPhase == 2 || boss.hp <= 7000 ? 3 : 2);
 					attackInProgress = true;
 					if (choice == 3) {
 						// 毎回ランダムな角度で左画面外から突進する（約-18～+18度）。
@@ -986,7 +986,7 @@ namespace BossB::DragonDetail {
 						const int waveCount = stagger ? (orbWave == 0 ? 2 : 3) : kGiantOrbCount;
 						giantChargeTimer = (stagger && orbWave == 0) ? kGiantChargeFrames - 42 : 0;
 						++orbWave;
-						if (giantChargeTimer == 0 && (bossPhase == 2 || boss.hp <= 700) && rand() % 100 < (bossPhase == 2 ? 65 : boss.hp <= 300 ? 45 : 25))
+						if (giantChargeTimer == 0 && (bossPhase == 2 || boss.hp <= 7000) && rand() % 100 < (bossPhase == 2 ? 65 : boss.hp <= 3000 ? 45 : 25))
 							orbComboTimer = 45;
 						const float sx = boss.x + kDragonMouthOffsetX;
 						const float sy = boss.y + kDragonMouthY;
@@ -1311,8 +1311,8 @@ namespace BossB::DragonDetail {
 						wireEscapeEffect = 30;
 						counterCooldown = 0;
 						counterEffect = { wire.x, wire.y, 30, true };
-						HitEffect::Add(hitEffect, wire.x, wire.y, 50, hitStopTimer, shakeTimer, shakeTotalFrames, shakeMaxPower);
-						boss.hp -= 50;
+						HitEffect::Add(hitEffect, wire.x, wire.y, 500, hitStopTimer, shakeTimer, shakeTotalFrames, shakeMaxPower);
+						boss.hp -= 500;
 						if (boss.hp < 0)
 							boss.hp = 0;
 						bossFlash = 15;
@@ -1391,7 +1391,7 @@ namespace BossB::DragonDetail {
 								counterEffect = { charge.x + kChargeWidth * 0.5f, charge.y + kChargeHeight * 0.5f, 30, false };
 							}
 							// ダウン中は通常の3倍のダメージ
-							const int attackDamage = swordComboStage == 3 ? 20 : swordComboStage == 2 ? 15 : 10;
+							const int attackDamage = swordComboStage == 3 ? 200 : swordComboStage == 2 ? 150 : 100;
 							HitEffect::Add(hitEffect, hitX, hitY, hitDownDragon ? attackDamage * 3 : attackDamage, hitStopTimer, shakeTimer, shakeTotalFrames, shakeMaxPower);
 							boss.hp -= hitDownDragon ? attackDamage * 3 : attackDamage;
 							if (boss.hp < 0)
@@ -1521,8 +1521,8 @@ namespace BossB::DragonDetail {
 								CircleRect(b.x, b.y, radius, kBossIdleDrawX, 0, charge.phase == CHARGE_WARNING && chargePrepTexture >= 0 ? 450.0f : kBossIdleFrameWidth * kBossIdleScaleX, kBossIdleFrameHeight)))) {
 							b.active = false;
 							// 反射の強さに応じてHPを減らす
-							HitEffect::Add(hitEffect, b.x, b.y, b.reflectLevel == 3 ? 100 : b.reflectLevel == 2 ? 50 : 20, hitStopTimer, shakeTimer, shakeTotalFrames, shakeMaxPower);
-							boss.hp -= b.reflectLevel == 3 ? 100 : b.reflectLevel == 2 ? 50 : 20;
+							HitEffect::Add(hitEffect, b.x, b.y, b.reflectLevel == 3 ? 1000 : b.reflectLevel == 2 ? 500 : 200, hitStopTimer, shakeTimer, shakeTotalFrames, shakeMaxPower);
+							boss.hp -= b.reflectLevel == 3 ? 1000 : b.reflectLevel == 2 ? 500 : 200;
 							if (boss.hp < 0)
 								boss.hp = 0;
 							bossFlash = b.giant ? (b.reflectLevel == 3 ? 32 : b.reflectLevel == 2 ? 22 : 10) : 12; // 反射の強さに応じて演出
@@ -2388,7 +2388,7 @@ namespace BossB::HitEffect {
 				Novice::SetBlendMode(kBlendModeNormal);
 			}
 			Novice::ScreenPrintf(static_cast<int>(fmaxf(0.0f, fminf(x - 20.0f, 1840.0f))),
-				static_cast<int>(fmaxf(0.0f, y - 35.0f - age * 1.5f)), "-%d", hit.damage);
+				static_cast<int>(fmaxf(0.0f, y - 35.0f - age * 1.5f)), "%d", hit.damage);
 		}
 	}
 	void DrawSpriteFlash(int x, int y, int srcX, int width, int height, int texture, float scaleX, float scaleY) {
