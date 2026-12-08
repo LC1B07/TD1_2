@@ -1,6 +1,7 @@
 ﻿#include "BossA.h"
 #include "../../Effect/effect.h"
 #include "../../Player/player.h"
+#include "../../ResourceManager/ResourceManager.h"
 #include <cmath>
 
 namespace BossA {
@@ -934,9 +935,27 @@ namespace BossA {
 
 	// BossA戦描画
 	void Draw(const GameState& state) {
+
 		const int sx = state.shakeX;
 		const int sy = state.shakeY;
 
+		// 背景画像
+		int oniImages =
+			ResourceManager::LoadTexture(
+				"./Resources/images/Boss_A_Oni/BossA_BackGround.png"
+			);
+
+		Novice::DrawSprite(
+			0,
+			0,
+			oniImages,
+			1.0f,
+			1.0f,
+			0.0f,
+			WHITE
+		);
+
+		// UI描画
 		Novice::ScreenPrintf(30, 24, "BOSS A - ONI");
 		Novice::ScreenPrintf(30, 50, "PLAYER HP : %d / %d", state.player.hp, kPlayerMaxHp);
 		Novice::ScreenPrintf(30, 76, "ONI HP    : %d / %d", state.boss.hp, kOniMaxHp);

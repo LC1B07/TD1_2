@@ -6,14 +6,20 @@
 namespace BossTutorial {
 
 // エリア設定
-const int kTutorialAreaCount = 3;
+const int kTutorialAreaCount = 2;
 const float kTutorialPlayerStartX = 100.0f;
 const float kTutorialAreaRightLimit = (float)kWidth - kPlayerWidth; // プレイヤーの右端が画面端に届く位置
+
+// エリア番号
+enum AreaIndex {
+	AREA_SANDBAG = 0,
+	AREA_TUTORIAL_BOSS = 1
+};
 
 // 敵の初期配置・サイズ
 const float kTutorialSandbagX = 500.0f;
 const float kTutorialSandbagWidth = 128.0f;
-const float kTutorialSandbagHeight = 128.0f;
+const float kTutorialSandbagHeight = 256.0f;
 const float kTutorialBossX = 600.0f;
 const float kTutorialBossWidth = 256.0f;
 const float kTutorialBossHeight = 256.0f;
