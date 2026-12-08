@@ -589,23 +589,23 @@ namespace BossB::DragonDetail {
 	}
 
 	struct Battle : PlayerState {
-		const int dragonRoar = ResourceManager::LoadAudio("./Resources/UMA_scream.mp3");
+		const int dragonRoar = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/UMA_scream.mp3");
 		const float kDragonRoarVolume = 0.8f;
 		// ブレス発射音：複数のブレスで共通の再生ハンドルを使用する。
-		const int dragonBreathSE = ResourceManager::LoadAudio("./Resources/dragon_breath1.mp3");
+		const int dragonBreathSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/dragon_breath1.mp3");
 		const float kDragonBreathVolume = 0.7f;
 		int dragonBreathVoice = -1;
 		bool wasBreathFiring = false;
 		// 落雷の瞬間に再生する効果音（ループなし）
-		const int lightningSE = ResourceManager::LoadAudio("./Resources/small_explosion2.mp3");
+		const int lightningSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/small_explosion2.mp3");
 		const float kLightningSEVolume = 0.5f;
 		// 突進開始時に一度だけ再生する効果音。
-		const int dragonRushSE = ResourceManager::LoadAudio("./Resources/ryu_tosin.mp3");
+		const int dragonRushSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu_tosin.mp3");
 		const float kDragonRushVolume = 0.6f;
 		int dragonRushVoice = -1;
 		bool wasDragonRushing = false;
 		// しっぽの薙ぎ払い開始時に再生する拘束攻撃音。
-		const int dragonBindSE = ResourceManager::LoadAudio("./Resources/ryu_kousoku.mp3");
+		const int dragonBindSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu_kousoku.mp3");
 		const float kDragonBindVolume = 0.8f;
 		int dragonBindVoice = -1;
 		bool wasDragonBinding = false;
@@ -1079,6 +1079,7 @@ namespace BossB::DragonDetail {
 						// Hを押してからの受付時間内に接触すると成功。
 						if ((counterArmed && counterWindowTimer > 0)) {
 							charge.phase = CHARGE_FALL;
+							PlayPlayerSE(PlayerSE::Counter);
 							charge.timer = 0;
 							charge.fallVelocityY = -9.0f; // 一度上に弾かれてから墜落
 							charge.fallSpin = charge.angle;
@@ -1298,13 +1299,15 @@ namespace BossB::DragonDetail {
 				else if (wire.phase == WIRE_CLASH) {
 					++wire.timer;
 					// 押した瞬間だけ加算。押しっぱなしでは増えない。
-					if (input.attackPressed)
+					if (input.attackPressed) {
 						wire.clashPower += bossPhase == 2 ? 8 : 10;
+					}
 					if (wire.timer % 15 == 0 && wire.clashPower > 0)
 						--wire.clashPower;
 					wire.x = player.x + kPlayerHalfWidth + player.direction * 30.0f;
 					wire.y = player.y + 10.0f;
 					if (wire.clashPower >= kClashGoal) {
+						PlayPlayerSE(PlayerSE::Clash);
 						wire.phase = WIRE_RECOVERY;
 						wire.timer = 0;
 						wire.escaped = true;
@@ -1394,6 +1397,7 @@ namespace BossB::DragonDetail {
 							const int attackDamage = swordComboStage == 3 ? 200 : swordComboStage == 2 ? 150 : 100;
 							HitEffect::Add(hitEffect, hitX, hitY, hitDownDragon ? attackDamage * 3 : attackDamage, hitStopTimer, shakeTimer, shakeTotalFrames, shakeMaxPower);
 							boss.hp -= hitDownDragon ? attackDamage * 3 : attackDamage;
+							PlayPlayerSE(PlayerSE::Hit);
 							if (boss.hp < 0)
 								boss.hp = 0;
 							swordHitBoss = true;
@@ -1471,6 +1475,7 @@ namespace BossB::DragonDetail {
 								b.reflected = true;
 								b.dashReflected = dashJustCounter;
 								b.reflectLevel = dashJustCounter ? 3 : 2;
+								PlayPlayerSE(PlayerSE::Counter);
 								// 反射前の黄色い弾の軌跡は引き継がない
 								b.trailCount = 0;
 								// 1回の攻撃で複数の弾を反射しない
@@ -1500,6 +1505,7 @@ namespace BossB::DragonDetail {
 								b.vy = by / len * 6.0f;
 								b.reflected = true;
 								b.reflectLevel = 1;
+								PlayPlayerSE(PlayerSE::Parry);
 								normalSwordActive = false; // 1回の斬撃につき反射は1回
 								swordComboQueued = false;
 								swordComboStage = 1;
@@ -1523,6 +1529,7 @@ namespace BossB::DragonDetail {
 							// 反射の強さに応じてHPを減らす
 							HitEffect::Add(hitEffect, b.x, b.y, b.reflectLevel == 3 ? 1000 : b.reflectLevel == 2 ? 500 : 200, hitStopTimer, shakeTimer, shakeTotalFrames, shakeMaxPower);
 							boss.hp -= b.reflectLevel == 3 ? 1000 : b.reflectLevel == 2 ? 500 : 200;
+							PlayPlayerSE(PlayerSE::Hit);
 							if (boss.hp < 0)
 								boss.hp = 0;
 							bossFlash = b.giant ? (b.reflectLevel == 3 ? 32 : b.reflectLevel == 2 ? 22 : 10) : 12; // 反射の強さに応じて演出
@@ -1638,7 +1645,7 @@ namespace BossB::DragonDetail {
 			// 薙ぎ払いから拘束・つばぜり合いまで同じ音を一度だけ再生する。
 			const bool dragonBinding = result == Result::Fighting &&
 				bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 && awakeningTimer <= 0 &&
-				(wire.phase == WIRE_FLYING || wire.phase == WIRE_CLASH || wire.phase == WIRE_BOUND);
+				(wire.phase == WIRE_BOUND);
 			if (dragonBinding && !wasDragonBinding && dragonBindSE >= 0) {
 				dragonBindVoice = Novice::PlayAudio(dragonBindSE, false, kDragonBindVolume);
 			}

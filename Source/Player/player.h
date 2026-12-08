@@ -2,6 +2,9 @@
 #include "../Game/game.h"
 
 // ボス固有のカウンター仕様だけを切り替える。
+enum class PlayerSE { Jump, Attack, Kick, Hit, Dash, Parry, Counter, Clash };
+void PlayPlayerSE(PlayerSE se);
+
 enum class PlayerAttackMode { Normal, SeparateCounter, CombinedCounter };
 
 struct PlayerInput {
