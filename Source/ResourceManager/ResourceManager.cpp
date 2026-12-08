@@ -1,6 +1,5 @@
 ﻿#include "ResourceManager.h"
 #include <Novice.h>
-#include <cstdio>
 #include <fstream>
 #include <string>
 #include <unordered_map>
@@ -24,7 +23,6 @@ namespace ResourceManager {
 				return it->second;
 			std::ifstream file(key, std::ios::binary);
 			if (!file) {
-				std::fprintf(stderr, "Resource not found: %s\n", path);
 				return -1;
 			}
 			file.close();

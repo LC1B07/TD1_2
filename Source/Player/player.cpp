@@ -501,15 +501,6 @@ bool IsSwordHitTarget(const PlayerState& state, float targetX, float targetY, fl
 	}
 	return false;
 }
-void DrawPlayerAttackHitboxes(const PlayerState& state, int shakeX, int shakeY) {
-	if (!IsAttackHitActive(state))
-		return;
-	const auto list = GetAttackBoxes(state);
-	for (int i = 0; i < list.count; ++i) {
-		const auto b = ToWorldAttackBox(state, list.boxes[i]);
-		Novice::DrawBox((int)b.x + shakeX, (int)b.y + shakeY, (int)b.w, (int)b.h, 0.0f, 0x66EFFFFFu, kFillModeWireFrame);
-	}
-}
 
 bool DrawPlayerSprite(const PlayerState& state, int shakeX, int shakeY, bool clashing, unsigned int color, bool allowRun, int clashTimer) {
 	const SpritePose pose = GetPlayerPose(state, clashing, allowRun, clashTimer);

@@ -747,9 +747,7 @@ namespace BossA {
 
 	// BossA更新：攻撃入力／カウンター／AI／勝敗判定。
 	void Update(GameState& state, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed) {
-		if (keys[DIK_F1] && !preKeys[DIK_F1])
-			state.showOniAttackHitboxes = !state.showOniAttackHitboxes;
-		UpdateEffectTimers(state);
+UpdateEffectTimers(state);
 		UpdateDamagePopups(state.boss);
 		if (state.boss.state == OniState::Roar) {
 			UpdateRoar(state);
@@ -1012,9 +1010,7 @@ namespace BossA {
 	}
 
 		DrawPlayerKickWave(state, sx, sy);
-		if (state.showOniAttackHitboxes)
-			DrawPlayerAttackHitboxes(state, sx, sy);
-		if (state.boss.state == OniState::Clash) {
+if (state.boss.state == OniState::Clash) {
 			// 剣は共通プレイヤーの鍔迫り合い画像に含まれるため、追加描画しない。
 			// 金棒の接触位置のエフェクトと連打UIだけを残す。
 			const ClubPose club = GetClubPose(state.boss);

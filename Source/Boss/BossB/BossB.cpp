@@ -742,8 +742,7 @@ namespace BossB::DragonDetail {
 		static constexpr float kGiantOrbSpeed = 8.0f;
 		static constexpr int kGiantAppearFrames = 24;     // 24Fかけて回転しながら拡大（描画のみ）
 		static constexpr float kGiantHomingTurn = 0.035f; // 1フレームの方向補正率（小さいほど弱い追尾）
-		bool showHitboxes = false;
-		bool justWindow = false;
+bool justWindow = false;
 		Battle() { ResetBossBattle(player, boss, bullets); }
 		void Update(const char rawKeys[], const char rawPreKeys[], bool leftMousePressed, bool rightMousePressed) {
 			if (result != Result::Fighting) return;
@@ -758,9 +757,7 @@ namespace BossB::DragonDetail {
 
 			// 共通プレイヤー入力。龍だけ左右クリックを同じ攻撃・パリィとして扱う。
 			const PlayerInput input = ReadPlayerInput(rawKeys, rawPreKeys, leftMousePressed, rightMousePressed, PlayerAttackMode::CombinedCounter);
-			if (rawKeys[DIK_F1] && !rawPreKeys[DIK_F1])
-				showHitboxes = !showHitboxes;
-			// 落雷は突進攻撃の一部。毎フレーム表示時間を減らす。
+// 落雷は突進攻撃の一部。毎フレーム表示時間を減らす。
 			for (int i = 0; i < kRushLightningCount; ++i) {
 				if (lightningTimer[i] > 0)
 					--lightningTimer[i];
@@ -2009,7 +2006,7 @@ namespace BossB::DragonDetail {
 				}
 			}
 			if (charge.hitFlash > 0)
-				Novice::ScreenPrintf(490, 235, "CHARGE HIT! (TEST INVINCIBLE)");
+				
 			if (swordHitFlashTimer > 0)
 				Novice::ScreenPrintf(560, 190, "SWORD HIT!");
 
@@ -2092,7 +2089,7 @@ namespace BossB::DragonDetail {
 			DrawBreathGlow(breathSecond, maruTexture, shakeX, shakeY, bossPhase == 2);
 			DrawBreathGlow(breathThird, maruTexture, shakeX, shakeY, bossPhase == 2);
 			if (breath.hitFlash > 0 || breathSecond.hitFlash > 0 || breathThird.hitFlash > 0) {
-				Novice::ScreenPrintf(475, 215, "BREATH HIT! (TEST INVINCIBLE)");
+				
 			}
 
 			if (dashDodgeEffect > 0) {
@@ -2229,38 +2226,10 @@ namespace BossB::DragonDetail {
 				Novice::ScreenPrintf(760, 365, "CLASH! CLICK / H / R2 REPEATEDLY");
 				Novice::ScreenPrintf(760, 430, "TIME %.1f", (kClashFrames - wire.timer) / 60.0f);
 			}
-			// F1：プレイヤー・敵弾・拘束・落雷・突進の判定を可視化。
-			if (showHitboxes) {
-				Novice::DrawBox((int)player.x + shakeX, (int)player.y + shakeY, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x55FF88FFu, kFillModeWireFrame);
-				for (int i = 0; i < kMaxBullets; ++i) {
-					const Bullet& b = bullets[i];
-					if (!b.active)
-						continue;
-					float t = fminf(1.0f, (float)b.appearanceTimer / kGiantAppearFrames);
-					int r = (int)(b.giant ? kGiantRadius * (0.15f + 0.85f * t * t * (3.0f - 2.0f * t)) : 8.0f);
-					Novice::DrawEllipse((int)b.x + shakeX, (int)b.y + shakeY, r, r, 0.0f, 0xFF5555FFu, kFillModeWireFrame);
-				}
-				if (wire.phase == WIRE_WARNING || wire.phase == WIRE_FLYING)
-					Novice::DrawBox(
-						(int)(wire.groundX - kWireAreaWidth * 0.5f) + shakeX, (int)(kGroundY - kWireAreaHeight) + shakeY, (int)kWireAreaWidth, (int)kWireAreaHeight, 0.0f, 0xFFAA55FFu, kFillModeWireFrame);
-				if (charge.phase == CHARGE_RUSH)
-					Novice::DrawBox((int)charge.x + shakeX, (int)charge.y + shakeY, (int)kChargeWidth, (int)kChargeHeight, charge.angle, 0xFF5555FFu, kFillModeWireFrame);
-				Novice::ScreenPrintf(30, 230, "F1 HITBOX ON");
-			}
-			// 通常攻撃の判定をデバッグ表示（当たり判定と見た目の調整用）
-			if (showHitboxes)
-				DrawPlayerAttackHitboxes(*this, shakeX, shakeY);
 			// 全画面フラッシュは最前面。徐々に透明にして視界を戻す。
 			if (specialFlashTimer > 0) {
 				int alpha = 165 * specialFlashTimer / kDashCounterFlashFrames;
 				Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0xE8FFFFFFu, alpha), kFillModeSolid);
-			}
-			// 画像の配置ミスをゲーム画面でも確認できるようにする。
-			if (bgTexture < 0 || groundTexture < 0 || moonTexture < 0 || parryTexture < 0 || perfectTexture < 0 || breakTexture < 0 || bossIdleTexture < 0 || chargePrepTexture < 0 || tailTexture < 0 ||
-				tailAttackTexture < 0 || !playerResourcesReady || dragonFlyTexture < 0 || maruTexture < 0 || giantOrbTexture < 0 || breathCircleTexture < 0 || chargeTexture1 < 0 || chargeTexture2 < 0 ||
-				lightningTexture1 < 0 || lightningTexture2 < 0) {
-				Novice::ScreenPrintf(30, 260, "RESOURCE MISSING: Check ./Resources/images/Boss_B_Dragon/ and working directory");
-				Novice::ScreenPrintf(30, 285, "BG:%d GROUND:%d MOON:%d DRAGON:%d FLY:%d", bgTexture, groundTexture, moonTexture, bossIdleTexture, dragonFlyTexture);
 			}
 			Novice::ScreenPrintf(30, 30, "A/D : MOVE  SPACE : DOUBLE JUMP  SHIFT : DASH  H / CLICK : ATTACK / COUNTER");
 			Novice::ScreenPrintf(30, 55, "H PRESS : 8F COUNTER WINDOW");
@@ -2269,10 +2238,6 @@ namespace BossB::DragonDetail {
 			Novice::ScreenPrintf(30, 155, "AIR DASH: HOLD W (UP) / S (DOWN) + SHIFT");
 			Novice::ScreenPrintf(30, 180, "WIRE: CLICK / H WHEN THE RING TURNS BLUE!");
 			Novice::ScreenPrintf(30, 205, "DASH: INVINCIBLE VS BREATH / WIRE / BULLETS");
-			if (dashCooldown > 0)
-				Novice::ScreenPrintf(30, 130, "DASH COOLDOWN: %d", dashCooldown);
-			else
-				Novice::ScreenPrintf(30, 130, "DASH READY");
 			if (counterEffect.timer > 0 && counterEffect.enhanced)
 				Novice::ScreenPrintf(475, 100, "DASH JUST COUNTER!");
 			// カウンター文字は画面演出・プレイヤーより前面に描画する。
@@ -2330,10 +2295,6 @@ namespace BossB::DragonDetail {
 				Novice::ScreenPrintf(850, 510, "DRAGON AWAKENING");
 				Novice::ScreenPrintf(890, 540, "PHASE 2");
 			}
-			if (hitStopTimer > 0)
-				Novice::ScreenPrintf(30, 80, "HIT STOP");
-			else if (slowTimer > 0)
-				Novice::ScreenPrintf(30, 80, "SLOW MOTION 25%%");
 		}
 	};
 } // namespace BossB::DragonDetail

@@ -34,7 +34,6 @@ bool DamagePlayer(Player& player, int damage, int invincibleFrames);
 
 bool IsSwordHitTarget(const PlayerState& state, float targetX, float targetY, float targetWidth, float targetHeight, float* hitX = nullptr, float* hitY = nullptr);
 
-void DrawPlayerAttackHitboxes(const PlayerState& state, int shakeX, int shakeY);
 
 void DrawPlayerKickWave(const PlayerState& state, int shakeX, int shakeY);
 

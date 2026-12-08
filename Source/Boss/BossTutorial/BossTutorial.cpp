@@ -379,19 +379,6 @@ void Draw(const State& tutorial, const GameState& gameState) {
 			0.0f, 0x8DEBFFFF, kFillModeSolid);
 	}
 
-	// 敵の行動表示
-	if (enemy.alive) {
-		const char* actionName = "IDLE";
-		switch (enemy.action) {
-		case EnemyAction::Move: actionName = "APPROACH"; break;
-		case EnemyAction::Punch: actionName = "PUNCH"; break;
-		case EnemyAction::WindSlash: actionName = "WIND SLASH"; break;
-		case EnemyAction::Recovery: actionName = "RECOVERY"; break;
-		default: break;
-		}
-		Novice::ScreenPrintf(30, 145, "ENEMY ACTION : %s", actionName);
-	}
-
 	if (tutorial.areaChangeFlashTimer > 0) {
 		Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f,
 			WithAlpha(0xFFFFFFFFu, tutorial.areaChangeFlashTimer * 12), kFillModeSolid);

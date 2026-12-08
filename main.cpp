@@ -21,12 +21,7 @@
 #include <ctime>
 
 #pragma endregion
-// 開発補助用　GUI
-#ifdef USE_IMGUI // #ifdef USE_IMGUI と #endif　で囲う
-#include <imgui.h>
-#endif
-
-const char kWindowTitle[] = "TD1_2_Develop";
+const char kWindowTitle[] = "TD1_2";
 
 // Windowsアプリのエントリーポイント
 int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
@@ -37,79 +32,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	BGM::Initialize();
 	srand(static_cast<unsigned int>(time(nullptr)));
 
-#ifdef USE_IMGUI
-	// ImGuiの配置をファイルに保存・読み込みしない
-	ImGui::GetIO().IniFilename = nullptr;
-#endif
-
 	// コントローラー初期化
 	Controller::Initialize();
-
-#ifdef USE_IMGUI
-#pragma region ImGuiのスタイル設定
-	ImGuiStyle& style = ImGui::GetStyle();
-
-	// ウィンドウ
-	style.WindowRounding = 10.0f;
-	style.WindowBorderSize = 1.5f;
-	style.WindowPadding = ImVec2(15.0f, 15.0f);
-
-	// ウィンドウタイトル
-	style.FrameRounding = 6.0f;
-	style.FrameBorderSize = 1.0f;
-
-	// ボタン・入力欄
-	style.GrabRounding = 6.0f;
-	style.ScrollbarRounding = 8.0f;
-
-	// 余白
-	style.ItemSpacing = ImVec2(10.0f, 10.0f);
-	style.FramePadding = ImVec2(10.0f, 6.0f);
-
-	// スクロールバー
-	style.ScrollbarSize = 15.0f;
-
-	ImVec4* colors = style.Colors;
-
-	// 背景
-	colors[ImGuiCol_WindowBg] = ImVec4(0.07f, 0.09f, 0.14f, 1.00f);
-
-	// 枠線
-	colors[ImGuiCol_Border] = ImVec4(0.25f, 0.35f, 0.50f, 1.00f);
-
-	// 文字
-	colors[ImGuiCol_Text] = ImVec4(0.90f, 0.94f, 1.00f, 1.00f);
-
-	// 無効な文字
-	colors[ImGuiCol_TextDisabled] = ImVec4(0.45f, 0.50f, 0.60f, 1.00f);
-
-	// タイトルバー
-	colors[ImGuiCol_TitleBg] = ImVec4(0.08f, 0.12f, 0.20f, 1.00f);
-	colors[ImGuiCol_TitleBgActive] = ImVec4(0.12f, 0.22f, 0.36f, 1.00f);
-
-	// ボタン
-	colors[ImGuiCol_Button] = ImVec4(0.15f, 0.30f, 0.48f, 1.00f);
-	colors[ImGuiCol_ButtonHovered] = ImVec4(0.20f, 0.45f, 0.70f, 1.00f);
-	colors[ImGuiCol_ButtonActive] = ImVec4(0.10f, 0.25f, 0.40f, 1.00f);
-
-	// Combo・入力欄
-	colors[ImGuiCol_FrameBg] = ImVec4(0.12f, 0.17f, 0.25f, 1.00f);
-	colors[ImGuiCol_FrameBgHovered] = ImVec4(0.18f, 0.28f, 0.42f, 1.00f);
-	colors[ImGuiCol_FrameBgActive] = ImVec4(0.20f, 0.35f, 0.52f, 1.00f);
-
-	// スライダー
-	colors[ImGuiCol_SliderGrab] = ImVec4(0.30f, 0.65f, 0.95f, 1.00f);
-	colors[ImGuiCol_SliderGrabActive] = ImVec4(0.45f, 0.75f, 1.00f, 1.00f);
-
-	// チェックボックス
-	colors[ImGuiCol_CheckMark] = ImVec4(0.35f, 0.75f, 1.00f, 1.00f);
-
-	// スクロールバー
-	colors[ImGuiCol_ScrollbarBg] = ImVec4(0.05f, 0.07f, 0.11f, 1.00f);
-	colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.25f, 0.35f, 0.48f, 1.00f);
-	colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.35f, 0.50f, 0.68f, 1.00f);
-#pragma endregion
-#endif
 
 	// ウィンドウ情報
 	HWND gameWindow = GetActiveWindow();
@@ -169,69 +93,6 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		// --------------------------------
 		// 更新処理
 		// --------------------------------
-
-#ifdef USE_IMGUI
-#pragma region ImGuiのフレーム開始
-		// ウィンドウの初期サイズを設定
-		// ImGuiCond_Once == 起動後の初回だけ適用（移動・サイズ変更は可能）
-		ImGui::SetNextWindowPos(ImVec2(1450.0f, 60.0f), ImGuiCond_Once);
-		ImGui::SetNextWindowSize(ImVec2(400.0f, 200.0f), ImGuiCond_Once);
-		ImGui::SetNextWindowCollapsed(false, ImGuiCond_Once);
-
-		// ImGui::Begin("Debug"); と ImGui::End();　で挟むことで、ImGuiのウィンドウを作成することができる
-		ImGui::Begin("Debug");
-
-		// 文字を大きくする
-		ImGui::SetWindowFontScale(1.5f);
-
-		ImGui::Combo(
-			"currentScene", reinterpret_cast<int*>(&currentScene),
-			"SCENE_TITLE\0SCENE_BGM\0SCENE_CREDITS\0SCENE_TUTORIAL\0SCENE_BOSS_SELECT\0SCENE_BOSS_A\0SCENE_BOSS_B\0SCENE_CLEAR\0SCENE_GAMEOVER\0");
-
-		// 文字を大きくする
-		ImGui::SetWindowFontScale(2.0f);
-
-		// シーン番号を表示
-		ImGui::Text("SCENE : %d", currentScene);
-
-		// コントローラー接続状態
-		ImGui::Text("Pad Connected : %d", Controller::IsConnected());
-
-		// 矢印キーの状態
-		ImGui::Text("Pad Button0 : %d", Controller::IsDown(Controller::Button::kPadButton0)); // 上ボタン
-		ImGui::Text("Pad Button3 : %d", Controller::IsDown(Controller::Button::kPadButton3)); // 右ボタン
-		ImGui::Text("Pad Button1 : %d", Controller::IsDown(Controller::Button::kPadButton1)); // 下ボタン
-		ImGui::Text("Pad Button2 : %d", Controller::IsDown(Controller::Button::kPadButton2)); // 左ボタン
-
-		// ボタンの状態
-		ImGui::Text("Pad Button10 : %d", Controller::IsDown(Controller::Button::kPadButton10)); // Aボタン
-		ImGui::Text("Pad Button11 : %d", Controller::IsDown(Controller::Button::kPadButton11)); // Bボタン
-		ImGui::Text("Pad Button12 : %d", Controller::IsDown(Controller::Button::kPadButton12)); // Xボタン
-		ImGui::Text("Pad Button13 : %d", Controller::IsDown(Controller::Button::kPadButton13)); // Yボタン
-
-		// L1 ボタンの状態
-		ImGui::Text("Pad Button8 : %d", Controller::IsDown(Controller::Button::kPadButton8)); // L1ボタン
-
-		// R1 ボタンの状態
-		ImGui::Text("Pad Button9 : %d", Controller::IsDown(Controller::Button::kPadButton9)); // R1ボタン
-
-		// L2 ボタンの状態
-		ImGui::Text("Pad Button14 : %d", Controller::IsDown(Controller::Button::kPadButton14)); // L2ボタン
-
-		// R2 ボタンの状態
-		ImGui::Text("Pad Button15 : %d", Controller::IsDown(Controller::Button::kPadButton15)); // R2ボタン
-
-		// 左スティック
-		ImGui::Text("Left Stick X : %.2f", Controller::GetLeftStickX());
-		ImGui::Text("Left Stick Y : %.2f", Controller::GetLeftStickY());
-
-		// 右スティック
-		ImGui::Text("Right Stick X : %.2f", Controller::GetRightStickX());
-		ImGui::Text("Right Stick Y : %.2f", Controller::GetRightStickY());
-
-		ImGui::End();
-#pragma endregion
-#endif
 
 		DrawBackground();
 
