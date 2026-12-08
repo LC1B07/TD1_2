@@ -5,966 +5,985 @@
 
 namespace BossA {
 
-// 鬼ボス専用パラメータ（友達のチュートリアル設定は変更しない）
-// 鬼専用倍率。プレイヤー共通のkCharacterScaleとは独立させる。
-constexpr float kOniScale = 1.5f;
-constexpr float kOniWidth = 136.0f * kOniScale;
-constexpr float kOniHeight = 180.0f * kOniScale;
-constexpr float kClubLength = 150.0f * kOniScale; // 全状態で共通の金棒の長さ（中心線）
-constexpr int kOniMaxHp = 21000;
-constexpr int kPlayerMaxHp = 6;
-constexpr int kPlayerInvincibleFrames = 70;
-constexpr int kSmashWindup = 72;
-constexpr int kSmashActive = 12;
-constexpr int kSmashRecovery = 72;
-constexpr int kSweepWindup = 60;
-constexpr int kSweepActive = 16;
-constexpr int kSweepRecovery = 66;
-constexpr int kChargeWindup = 84;
-constexpr int kChargeActive = 46;
-constexpr int kChargeRecovery = 90;
-constexpr float kOniWalkSpeed = 5.2f;
-constexpr float kOniChargeSpeed = 13.5f;
-// 突進の攻撃判定は従来の身体判定の前方1/3だけ（後ろ・中央は攻撃判定なし）。
-constexpr float kChargeBodyInset = 10.0f * kOniScale;
-constexpr float kChargeHitWidth = (kOniWidth - kChargeBodyInset * 2.0f) / 3.0f;
-constexpr int kClashFrames = 90;
-constexpr int kClashRequiredClicks = 8;
-constexpr float kClashFallSpeed = 22.0f; // 鍔迫り合い中の強制下降速度
-constexpr int kDownFrames = 150;
-constexpr int kRoarFrames = 150;
+	// 鬼ボス専用パラメータ（友達のチュートリアル設定は変更しない）
+	// 鬼専用倍率。プレイヤー共通のkCharacterScaleとは独立させる。
+	constexpr float kOniScale = 1.5f;
+	constexpr float kOniWidth = 136.0f * kOniScale;
+	constexpr float kOniHeight = 180.0f * kOniScale;
+	constexpr float kClubLength = 150.0f * kOniScale; // 全状態で共通の金棒の長さ（中心線）
+	constexpr int kOniMaxHp = 21000;
+	constexpr int kPlayerMaxHp = 6;
+	constexpr int kPlayerInvincibleFrames = 70;
+	constexpr int kSmashWindup = 72;
+	constexpr int kSmashActive = 12;
+	constexpr int kSmashRecovery = 72;
+	constexpr int kSweepWindup = 60;
+	constexpr int kSweepActive = 16;
+	constexpr int kSweepRecovery = 66;
+	constexpr int kChargeWindup = 84;
+	constexpr int kChargeActive = 46;
+	constexpr int kChargeRecovery = 90;
+	constexpr float kOniWalkSpeed = 5.2f;
+	constexpr float kOniChargeSpeed = 13.5f;
+	// 突進の攻撃判定は従来の身体判定の前方1/3だけ（後ろ・中央は攻撃判定なし）。
+	constexpr float kChargeBodyInset = 10.0f * kOniScale;
+	constexpr float kChargeHitWidth = (kOniWidth - kChargeBodyInset * 2.0f) / 3.0f;
+	constexpr int kClashFrames = 90;
+	constexpr int kClashRequiredClicks = 8;
+	constexpr float kClashFallSpeed = 22.0f; // 鍔迫り合い中の強制下降速度
+	constexpr int kDownFrames = 150;
+	constexpr int kRoarFrames = 150;
 
-// ジャンプ振り下ろし：60FPS想定。2形態目は3連続で徐々に強化。
-constexpr int kJumpWindup = 48;
-constexpr int kJumpRepeatWindup = 30;
-constexpr int kJumpAirFrames = 50;
-constexpr int kJumpRecovery = 72;
-constexpr float kJumpHeight = 245.0f;
-constexpr float kShockwaveSpeeds[3] = {28.0f, 33.0f, 38.0f};
-constexpr float kShockwaveWidths[3] = {42.0f, 48.0f, 62.0f};
-constexpr float kShockwaveHeights[3] = {40.0f, 50.0f, 60.0f};
-constexpr int kJumpShakeFrames[3] = {12, 16, 24};
-constexpr float kJumpShakePowers[3] = {15.0f, 19.0f, 29.0f};
+	// ジャンプ振り下ろし：60FPS想定。2形態目は3連続で徐々に強化。
+	constexpr int kJumpWindup = 48;
+	constexpr int kJumpRepeatWindup = 30;
+	constexpr int kJumpAirFrames = 50;
+	constexpr int kJumpRecovery = 72;
+	constexpr float kJumpHeight = 245.0f;
+	constexpr float kShockwaveSpeeds[3] = { 28.0f, 33.0f, 38.0f };
+	constexpr float kShockwaveWidths[3] = { 42.0f, 48.0f, 62.0f };
+	constexpr float kShockwaveHeights[3] = { 40.0f, 50.0f, 60.0f };
+	constexpr int kJumpShakeFrames[3] = { 12, 16, 24 };
+	constexpr float kJumpShakePowers[3] = { 15.0f, 19.0f, 29.0f };
 
-constexpr int kSwordDamage = 140;
-constexpr int kDownDamage = 350;
-constexpr int kClashWinDamage = 5; // 従来の鍔迫り合い勝利ダメージ
-// プレイヤーの剣は144pxのまま。両武器の接触とダウン直後の追撃が可能な間隔。
-const float kClashHandGap = (kClubLength * 0.8f + kSwordLength * (60.0f / 72.0f)) * 0.8f;
-constexpr int kDamagePopupFrames = 60;
-constexpr int kChargeTurnFrames = 30;
-constexpr int kEnragedChargeActive = 60;
-constexpr float kEnragedChargeSpeed = 14.0f;
-constexpr float kEnragedWalkSpeed = 4.2f;
+	constexpr int kSwordDamage = 140;
+	constexpr int kDownDamage = 350;
+	constexpr int kClashWinDamage = 5; // 従来の鍔迫り合い勝利ダメージ
+	// プレイヤーの剣は144pxのまま。両武器の接触とダウン直後の追撃が可能な間隔。
+	const float kClashHandGap = (kClubLength * 0.8f + kSwordLength * (60.0f / 72.0f)) * 0.8f;
+	constexpr int kDamagePopupFrames = 60;
+	constexpr int kChargeTurnFrames = 30;
+	constexpr int kEnragedChargeActive = 60;
+	constexpr float kEnragedChargeSpeed = 14.0f;
+	constexpr float kEnragedWalkSpeed = 4.2f;
 
-struct OniAttackBox {
-	float x, y, width, height;
-};
+	struct OniAttackBox {
+		float x, y, width, height;
+	};
 
-OniAttackBox GetOniAttackBox(const Boss& boss);
-OniAttackBox GetOniTelegraphBox(const Boss& boss);
-void StartClash(GameState& state);
+	OniAttackBox GetOniAttackBox(const Boss& boss);
+	OniAttackBox GetOniTelegraphBox(const Boss& boss);
+	void StartClash(GameState& state);
 
-struct ClubPose {
-	float x, y, tipX, tipY;
-};
-ClubPose GetClubPose(const Boss& boss);
+	struct ClubPose {
+		float x, y, tipX, tipY;
+	};
+	ClubPose GetClubPose(const Boss& boss);
 
-namespace {
+	namespace {
 
-float Clamp(float value, float minimum, float maximum) {
-	if (value < minimum)
-		return minimum;
-	if (value > maximum)
-		return maximum;
-	return value;
-}
-
-int GetBaseWindup(OniAttack attack) {
-	switch (attack) {
-	case OniAttack::Smash:
-		return kSmashWindup;
-	case OniAttack::Sweep:
-		return kSweepWindup;
-	case OniAttack::Charge:
-		return kChargeWindup;
-	case OniAttack::JumpSlam:
-		return kJumpWindup;
-	}
-	return kSmashWindup;
-}
-
-int GetBaseActive(OniAttack attack) {
-	switch (attack) {
-	case OniAttack::Smash:
-		return kSmashActive;
-	case OniAttack::Sweep:
-		return kSweepActive;
-	case OniAttack::Charge:
-		return kChargeActive;
-	case OniAttack::JumpSlam:
-		return kJumpAirFrames;
-	}
-	return kSmashActive;
-}
-
-int GetBaseRecovery(OniAttack attack) {
-	switch (attack) {
-	case OniAttack::Smash:
-		return kSmashRecovery;
-	case OniAttack::Sweep:
-		return kSweepRecovery;
-	case OniAttack::Charge:
-		return kChargeRecovery;
-	case OniAttack::JumpSlam:
-		return kJumpRecovery;
-	}
-	return kSmashRecovery;
-}
-
-int GetWindup(const Boss& boss) {
-	if (boss.attack == OniAttack::JumpSlam)
-		return boss.isEnraged && boss.jumpCount > 1 ? kJumpRepeatWindup : kJumpWindup;
-	if (boss.isEnraged && boss.attack == OniAttack::Charge && boss.chargeCount > 1)
-		return kChargeTurnFrames;
-	return GetBaseWindup(boss.attack) * (boss.isEnraged ? 75 : 100) / 100;
-}
-int GetActive(const Boss& boss) { return boss.isEnraged && boss.attack == OniAttack::Charge ? kEnragedChargeActive : GetBaseActive(boss.attack); }
-int GetRecovery(const Boss& boss) {
-	if (boss.attack == OniAttack::JumpSlam)
-		return kJumpRecovery;
-	if (!boss.isEnraged)
-		return GetBaseRecovery(boss.attack);
-	switch (boss.attack) {
-	case OniAttack::Smash:
-		return 54;
-	case OniAttack::Sweep:
-		return 50;
-	default:
-		return 72;
-	}
-}
-float GetChargeSpeed(const Boss& boss) { return boss.isEnraged ? kEnragedChargeSpeed : kOniChargeSpeed; }
-
-// 次の突進の予兆に入る際に、プレイヤーの現在位置を見て向きを決める。
-void FaceChargeTarget(Boss& boss, const Player& player) {
-	const float dx = player.x + kPlayerHalfWidth - (boss.x + kOniWidth * 0.5f);
-	if (dx < 0.0f)
-		boss.direction = -1;
-	else if (dx > 0.0f)
-		boss.direction = 1;
-	// 中心が完全に一致する場合は直前の向きを維持する。
-}
-
-// 線分と矩形の最短距離を利用した金棒のカプセル判定。
-float PointBoxDistSq(float x, float y, const OniAttackBox& b) {
-	const float dx = x - Clamp(x, b.x, b.x + b.width);
-	const float dy = y - Clamp(y, b.y, b.y + b.height);
-	return dx * dx + dy * dy;
-}
-float PointSegmentDistSq(float x, float y, const ClubPose& c) {
-	const float dx = c.tipX - c.x, dy = c.tipY - c.y;
-	const float lenSq = dx * dx + dy * dy;
-	const float t = lenSq > 0.0f ? Clamp(((x - c.x) * dx + (y - c.y) * dy) / lenSq, 0.0f, 1.0f) : 0.0f;
-	const float ex = x - (c.x + dx * t), ey = y - (c.y + dy * t);
-	return ex * ex + ey * ey;
-}
-bool ClipAxis(float origin, float delta, float lo, float hi, float& enter, float& exit) {
-	if (fabsf(delta) < 0.0001f)
-		return origin >= lo && origin <= hi;
-	float a = (lo - origin) / delta, b = (hi - origin) / delta;
-	if (a > b) {
-		float tmp = a;
-		a = b;
-		b = tmp;
-	}
-	if (a > enter)
-		enter = a;
-	if (b < exit)
-		exit = b;
-	return enter <= exit;
-}
-bool ClubHitsBox(const ClubPose& c, const OniAttackBox& b, float radius) {
-	float enter = 0.0f, exit = 1.0f;
-	if (ClipAxis(c.x, c.tipX - c.x, b.x, b.x + b.width, enter, exit) && ClipAxis(c.y, c.tipY - c.y, b.y, b.y + b.height, enter, exit))
-		return true;
-	const float r2 = radius * radius;
-	if (PointBoxDistSq(c.x, c.y, b) <= r2 || PointBoxDistSq(c.tipX, c.tipY, b) <= r2)
-		return true;
-	for (int i = 0; i < 4; ++i) {
-		if (PointSegmentDistSq(b.x + ((i & 1) ? b.width : 0.0f), b.y + ((i & 2) ? b.height : 0.0f), c) <= r2)
-			return true;
-	}
-	return false;
-}
-
-constexpr float kClubRadius = 11.0f * kOniScale;
-constexpr float kClashBackReach = 38.0f * kOniScale;
-constexpr float kClashVerticalReach = 82.0f * kOniScale;
-
-bool CanClashWithClub(const GameState& state, const ClubPose& club) {
-	// 通常ダメージの命中済みフラグとは独立。密着時に先に本体を斬っても成立。
-	if (!state.normalSwordActive || state.swordSwingTimer <= 0)
-		return false;
-	const float cx = state.player.x + kPlayerHalfWidth, cy = state.player.y + kPlayerHalfHeight;
-	// 鬼の背後では成立させない。正面の密着時は補助判定を維持する。
-	const float bossCenter = state.boss.x + kOniWidth * 0.5f;
-	if ((cx - bossCenter) * state.boss.direction <= 0.0f)
-		return false;
-	// 双方が向き合っているときだけ成立。
-	if (state.player.direction != -state.boss.direction)
-		return false;
-	// 鍔迫り合い専用の補助範囲。通常の剣ダメージ判定とは独立。
-	const float forward = 112.0f * kCharacterScale;
-	const float left = state.player.direction == 1 ? cx - kClashBackReach : cx - forward;
-	const OniAttackBox reach = {left, cy - kClashVerticalReach, forward + kClashBackReach, kClashVerticalReach * 2.0f};
-	return ClubHitsBox(club, reach, kClubRadius);
-}
-
-// 鍔迫り合い時の左右対称の固定配置。画面端では鬼も必要分だけ移動。
-void AlignClash(GameState& state) {
-	Boss& boss = state.boss;
-	const int d = boss.direction;
-	const float offset = 36.0f * kOniScale + kClashHandGap + kSwordHandOffset;
-	const float minCenter = d == 1 ? kOniWidth * 0.5f : offset + kPlayerHalfWidth;
-	const float maxCenter = d == 1 ? kWidth - offset - kPlayerHalfWidth : kWidth - kOniWidth * 0.5f;
-	const float center = Clamp(boss.x + kOniWidth * 0.5f, minCenter, maxCenter);
-	boss.x = center - kOniWidth * 0.5f;
-	state.player.direction = -d;
-	state.player.x = center + d * offset - kPlayerHalfWidth;
-
-	// 金棒の手元から80%、剣の手元から60/72の位置の交点を求める。
-	// 両武器の長さは維持し、空中から着地する間も接触点を追従。
-	const float dy = state.player.y + kPlayerHalfHeight - (boss.y + 105.0f * kOniScale);
-	const float dx = kClashHandGap;
-	const float distance = sqrtf(dx * dx + dy * dy);
-	const float clubReach = kClubLength * 0.8f;
-	const float swordReach = kSwordLength * (60.0f / 72.0f);
-	const float a = (clubReach * clubReach - swordReach * swordReach + distance * distance) / (2.0f * distance);
-	const float h = sqrtf(Clamp(clubReach * clubReach - a * a, 0.0f, clubReach * clubReach));
-	const float contactX = (a * dx + h * dy) / distance;
-	const float contactY = (a * dy - h * dx) / distance;
-	boss.clashClubAngle = atan2f(contactY, contactX);
-}
-
-void AddDamagePopup(Boss& boss, int damage, float x, float y) {
-	if (damage <= 0)
-		return;
-	OniDamagePopup& popup = boss.damagePopups[boss.damagePopupIndex];
-	popup = {x, y - 24.0f, damage, kDamagePopupFrames};
-	boss.damagePopupIndex = (boss.damagePopupIndex + 1) % 32;
-}
-
-void UpdateDamagePopups(Boss& boss) {
-	for (auto& popup : boss.damagePopups) {
-		if (popup.timer > 0) {
-			--popup.timer;
-			popup.y -= 0.8f;
+		float Clamp(float value, float minimum, float maximum) {
+			if (value < minimum)
+				return minimum;
+			if (value > maximum)
+				return maximum;
+			return value;
 		}
-	}
-}
 
-// 形態移行を最優先。HP半分で止め、演出中の操作・攻撃を無効化。
-void ApplyOniDamage(GameState& state, int damage, float hitX, float hitY) {
-	Boss& boss = state.boss;
-	if (boss.state == OniState::Roar || boss.state == OniState::Dead)
-		return;
-	const int oldHp = boss.hp;
-	boss.hp -= damage;
-	if (!boss.isEnraged && boss.hp <= kOniMaxHp / 2) {
-		boss.hp = kOniMaxHp / 2;
-		boss.isEnraged = true;
-		boss.state = OniState::Roar;
-		boss.stateTimer = kRoarFrames;
-		boss.clashClicks = 0;
-		boss.chargeCount = 0;
-		boss.jumpCount = 0;
+		int GetBaseWindup(OniAttack attack) {
+			switch (attack) {
+			case OniAttack::Smash:
+				return kSmashWindup;
+			case OniAttack::Sweep:
+				return kSweepWindup;
+			case OniAttack::Charge:
+				return kChargeWindup;
+			case OniAttack::JumpSlam:
+				return kJumpWindup;
+			}
+			return kSmashWindup;
+		}
+
+		int GetBaseActive(OniAttack attack) {
+			switch (attack) {
+			case OniAttack::Smash:
+				return kSmashActive;
+			case OniAttack::Sweep:
+				return kSweepActive;
+			case OniAttack::Charge:
+				return kChargeActive;
+			case OniAttack::JumpSlam:
+				return kJumpAirFrames;
+			}
+			return kSmashActive;
+		}
+
+		int GetBaseRecovery(OniAttack attack) {
+			switch (attack) {
+			case OniAttack::Smash:
+				return kSmashRecovery;
+			case OniAttack::Sweep:
+				return kSweepRecovery;
+			case OniAttack::Charge:
+				return kChargeRecovery;
+			case OniAttack::JumpSlam:
+				return kJumpRecovery;
+			}
+			return kSmashRecovery;
+		}
+
+		int GetWindup(const Boss& boss) {
+			if (boss.attack == OniAttack::JumpSlam)
+				return boss.isEnraged && boss.jumpCount > 1 ? kJumpRepeatWindup : kJumpWindup;
+			if (boss.isEnraged && boss.attack == OniAttack::Charge && boss.chargeCount > 1)
+				return kChargeTurnFrames;
+			return GetBaseWindup(boss.attack) * (boss.isEnraged ? 75 : 100) / 100;
+		}
+		int GetActive(const Boss& boss) { return boss.isEnraged && boss.attack == OniAttack::Charge ? kEnragedChargeActive : GetBaseActive(boss.attack); }
+		int GetRecovery(const Boss& boss) {
+			if (boss.attack == OniAttack::JumpSlam)
+				return kJumpRecovery;
+			if (!boss.isEnraged)
+				return GetBaseRecovery(boss.attack);
+			switch (boss.attack) {
+			case OniAttack::Smash:
+				return 54;
+			case OniAttack::Sweep:
+				return 50;
+			default:
+				return 72;
+			}
+		}
+		float GetChargeSpeed(const Boss& boss) { return boss.isEnraged ? kEnragedChargeSpeed : kOniChargeSpeed; }
+
+		// 次の突進の予兆に入る際に、プレイヤーの現在位置を見て向きを決める。
+		void FaceChargeTarget(Boss& boss, const Player& player) {
+			const float dx = player.x + kPlayerHalfWidth - (boss.x + kOniWidth * 0.5f);
+			if (dx < 0.0f)
+				boss.direction = -1;
+			else if (dx > 0.0f)
+				boss.direction = 1;
+			// 中心が完全に一致する場合は直前の向きを維持する。
+		}
+
+		// 線分と矩形の最短距離を利用した金棒のカプセル判定。
+		float PointBoxDistSq(float x, float y, const OniAttackBox& b) {
+			const float dx = x - Clamp(x, b.x, b.x + b.width);
+			const float dy = y - Clamp(y, b.y, b.y + b.height);
+			return dx * dx + dy * dy;
+		}
+		float PointSegmentDistSq(float x, float y, const ClubPose& c) {
+			const float dx = c.tipX - c.x, dy = c.tipY - c.y;
+			const float lenSq = dx * dx + dy * dy;
+			const float t = lenSq > 0.0f ? Clamp(((x - c.x) * dx + (y - c.y) * dy) / lenSq, 0.0f, 1.0f) : 0.0f;
+			const float ex = x - (c.x + dx * t), ey = y - (c.y + dy * t);
+			return ex * ex + ey * ey;
+		}
+		bool ClipAxis(float origin, float delta, float lo, float hi, float& enter, float& exit) {
+			if (fabsf(delta) < 0.0001f)
+				return origin >= lo && origin <= hi;
+			float a = (lo - origin) / delta, b = (hi - origin) / delta;
+			if (a > b) {
+				float tmp = a;
+				a = b;
+				b = tmp;
+			}
+			if (a > enter)
+				enter = a;
+			if (b < exit)
+				exit = b;
+			return enter <= exit;
+		}
+		bool ClubHitsBox(const ClubPose& c, const OniAttackBox& b, float radius) {
+			float enter = 0.0f, exit = 1.0f;
+			if (ClipAxis(c.x, c.tipX - c.x, b.x, b.x + b.width, enter, exit) && ClipAxis(c.y, c.tipY - c.y, b.y, b.y + b.height, enter, exit))
+				return true;
+			const float r2 = radius * radius;
+			if (PointBoxDistSq(c.x, c.y, b) <= r2 || PointBoxDistSq(c.tipX, c.tipY, b) <= r2)
+				return true;
+			for (int i = 0; i < 4; ++i) {
+				if (PointSegmentDistSq(b.x + ((i & 1) ? b.width : 0.0f), b.y + ((i & 2) ? b.height : 0.0f), c) <= r2)
+					return true;
+			}
+			return false;
+		}
+
+		constexpr float kClubRadius = 11.0f * kOniScale;
+		constexpr float kClashBackReach = 38.0f * kOniScale;
+		constexpr float kClashVerticalReach = 82.0f * kOniScale;
+
+		bool CanClashWithClub(const GameState& state, const ClubPose& club) {
+			// 通常ダメージの命中済みフラグとは独立。密着時に先に本体を斬っても成立。
+			if (!state.normalSwordActive || state.swordSwingTimer <= 0)
+				return false;
+			const float cx = state.player.x + kPlayerHalfWidth, cy = state.player.y + kPlayerHalfHeight;
+			// 鬼の背後では成立させない。正面の密着時は補助判定を維持する。
+			const float bossCenter = state.boss.x + kOniWidth * 0.5f;
+			if ((cx - bossCenter) * state.boss.direction <= 0.0f)
+				return false;
+			// 双方が向き合っているときだけ成立。
+			if (state.player.direction != -state.boss.direction)
+				return false;
+			// 鍔迫り合い専用の補助範囲。通常の剣ダメージ判定とは独立。
+			const float forward = 112.0f * kCharacterScale;
+			const float left = state.player.direction == 1 ? cx - kClashBackReach : cx - forward;
+			const OniAttackBox reach = { left, cy - kClashVerticalReach, forward + kClashBackReach, kClashVerticalReach * 2.0f };
+			return ClubHitsBox(club, reach, kClubRadius);
+		}
+
+		// 鍔迫り合い時の左右対称の固定配置。画面端では鬼も必要分だけ移動。
+		void AlignClash(GameState& state) {
+			Boss& boss = state.boss;
+			const int d = boss.direction;
+			const float offset = 36.0f * kOniScale + kClashHandGap + kSwordHandOffset;
+			const float minCenter = d == 1 ? kOniWidth * 0.5f : offset + kPlayerHalfWidth;
+			const float maxCenter = d == 1 ? kWidth - offset - kPlayerHalfWidth : kWidth - kOniWidth * 0.5f;
+			const float center = Clamp(boss.x + kOniWidth * 0.5f, minCenter, maxCenter);
+			boss.x = center - kOniWidth * 0.5f;
+			state.player.direction = -d;
+			state.player.x = center + d * offset - kPlayerHalfWidth;
+
+			// 金棒の手元から80%、剣の手元から60/72の位置の交点を求める。
+			// 両武器の長さは維持し、空中から着地する間も接触点を追従。
+			const float dy = state.player.y + kPlayerHalfHeight - (boss.y + 105.0f * kOniScale);
+			const float dx = kClashHandGap;
+			const float distance = sqrtf(dx * dx + dy * dy);
+			const float clubReach = kClubLength * 0.8f;
+			const float swordReach = kSwordLength * (60.0f / 72.0f);
+			const float a = (clubReach * clubReach - swordReach * swordReach + distance * distance) / (2.0f * distance);
+			const float h = sqrtf(Clamp(clubReach * clubReach - a * a, 0.0f, clubReach * clubReach));
+			const float contactX = (a * dx + h * dy) / distance;
+			const float contactY = (a * dy - h * dx) / distance;
+			boss.clashClubAngle = atan2f(contactY, contactX);
+		}
+
+		void AddDamagePopup(Boss& boss, int damage, float x, float y) {
+			if (damage <= 0)
+				return;
+			OniDamagePopup& popup = boss.damagePopups[boss.damagePopupIndex];
+			popup = { x, y - 24.0f, damage, kDamagePopupFrames };
+			boss.damagePopupIndex = (boss.damagePopupIndex + 1) % 32;
+		}
+
+		void UpdateDamagePopups(Boss& boss) {
+			for (auto& popup : boss.damagePopups) {
+				if (popup.timer > 0) {
+					--popup.timer;
+					popup.y -= 0.8f;
+				}
+			}
+		}
+
+		// 形態移行を最優先。HP半分で止め、演出中の操作・攻撃を無効化。
+		void ApplyOniDamage(GameState& state, int damage, float hitX, float hitY) {
+			Boss& boss = state.boss;
+			if (boss.state == OniState::Roar || boss.state == OniState::Dead)
+				return;
+			const int oldHp = boss.hp;
+			boss.hp -= damage;
+			if (!boss.isEnraged && boss.hp <= kOniMaxHp / 2) {
+				boss.hp = kOniMaxHp / 2;
+				boss.isEnraged = true;
+				boss.state = OniState::Roar;
+				boss.stateTimer = kRoarFrames;
+				boss.clashClicks = 0;
+				boss.chargeCount = 0;
+				boss.jumpCount = 0;
+				boss.y = kGroundY - kOniHeight;
+				for (auto& wave : boss.shockwaves)
+					wave = {};
+				boss.hasHit = true;
+				boss.roarStartX = state.player.x;
+				boss.roarStartY = state.player.y;
+				boss.roarTargetX = state.player.x + kPlayerHalfWidth < boss.x + kOniWidth * 0.5f ? 0.0f : kWidth - kPlayerWidth;
+
+				// 鬼が端にいる場合も、再開時にプレイヤーと重ならないようにする。
+				if (fabsf(boss.roarTargetX + kPlayerHalfWidth - (boss.x + kOniWidth * 0.5f)) < 220.0f * kOniScale)
+					boss.roarTargetX = boss.roarTargetX == 0.0f ? kWidth - kPlayerWidth : 0.0f;
+				CancelPlayerActions(state);
+				state.counterArmed = state.justWindow = false;
+				state.counterWindowTimer = state.counterCooldown = 0;
+				state.hitStopTimer = state.slowTimer = 0;
+				state.gameFrameAccumulator = 0.0f;
+			}
+			else if (boss.hp <= 0) {
+				boss.hp = 0;
+				boss.state = OniState::Dead;
+				for (auto& wave : boss.shockwaves)
+					wave = {};
+			}
+			AddDamagePopup(boss, oldHp - boss.hp, hitX, hitY);
+		}
+
+		void UpdateRoar(GameState& state) {
+			Boss& boss = state.boss;
+			const int elapsed = kRoarFrames - boss.stateTimer;
+			if (elapsed >= 18) {
+				const float t = Clamp((elapsed - 18) / 24.0f, 0.0f, 1.0f);
+				const float eased = 1.0f - (1.0f - t) * (1.0f - t);
+				state.player.x = boss.roarStartX + (boss.roarTargetX - boss.roarStartX) * eased;
+				state.player.y = Clamp(boss.roarStartY + (kGroundY - kPlayerHeight - boss.roarStartY) * t - 65.0f * sinf(t * 3.14159265f), 0.0f, kGroundY - kPlayerHeight);
+				state.player.velocityY = 0.0f;
+				state.player.onGround = t >= 1.0f;
+				if (state.player.onGround)
+					state.player.jumpCount = 0;
+			}
+			if (elapsed == 42) {
+				state.shakeTimer = state.shakeTotalFrames = 78;
+				state.shakeMaxPower = 16.0f;
+			}
+			if (--boss.stateTimer <= 0) {
+				boss.state = OniState::Idle;
+				boss.stateTimer = 30;
+				state.player.invincibleTimer = 30;
+				state.counterCooldown = 0;
+			}
+		}
+
+		void StartOniAttack(Boss& boss, const Player& player) {
+			const float bossCenter = boss.x + kOniWidth * 0.5f;
+			const float playerCenter = player.x + kPlayerHalfWidth;
+			boss.direction = playerCenter < bossCenter ? -1 : 1;
+
+			// 4種類を順番に出す。ランダムより初見で覚えやすい。
+			switch (boss.attackCount % 4) {
+			case 0:
+				boss.attack = OniAttack::Smash;
+				break;
+			case 1:
+				boss.attack = OniAttack::Sweep;
+				break;
+			case 2:
+				boss.attack = OniAttack::Charge;
+				break;
+			default:
+				boss.attack = OniAttack::JumpSlam;
+				break;
+			}
+			++boss.attackCount;
+			boss.state = OniState::Telegraph;
+			boss.chargeCount = 1;
+			boss.jumpCount = boss.attack == OniAttack::JumpSlam ? 1 : 0;
+			boss.stateTimer = GetWindup(boss);
+			boss.hasHit = false;
+		}
+
+		void HitPlayer(GameState& state) {
+			if (state.dashTimer > 0 || !DamagePlayer(state.player, 1, kPlayerInvincibleFrames)) {
+				return;
+			}
+			state.shakeTimer = 14;
+			state.shakeTotalFrames = 14;
+			state.shakeMaxPower = 13.0f;
+			// 吹き飛ばし後も画面外へ出ない。
+			state.player.x += state.boss.direction * 48.0f;
+			state.player.x = Clamp(state.player.x, 0.0f, kWidth - kPlayerWidth);
+		}
+
+		// 金棒の接地点を中心に左右へ広がる。各着地につき最大1回被弾。
+		void SpawnShockwave(GameState& state) {
+			Boss& boss = state.boss;
+			const int stage = boss.jumpCount >= 1 && boss.jumpCount <= 3 ? boss.jumpCount - 1 : 0;
+			const ClubPose club = GetClubPose(boss);
+			OniShockwave& wave = boss.shockwaves[stage];
+			wave = {};
+			wave.active = true;
+			wave.x = Clamp(club.tipX, 0.0f, (float)kWidth);
+			wave.speed = kShockwaveSpeeds[stage];
+			wave.width = kShockwaveWidths[stage];
+			wave.height = kShockwaveHeights[stage];
+			wave.stage = stage;
+			state.shakeTimer = state.shakeTotalFrames = kJumpShakeFrames[stage];
+			state.shakeMaxPower = kJumpShakePowers[stage];
+		}
+
+		bool HasActiveShockwaves(const Boss& boss) {
+			for (const auto& wave : boss.shockwaves) {
+				if (wave.active)
+					return true;
+			}
+			return false;
+		}
+
+		void UpdateShockwaves(GameState& state) {
+			for (auto& wave : state.boss.shockwaves) {
+				if (!wave.active)
+					continue;
+				const float previous = wave.distance;
+				wave.distance += wave.speed;
+				const float half = wave.width * 0.5f;
+				const float top = kGroundY - wave.height;
+				// 前フレームから現在までの通過範囲を判定し、高速でもすり抜けない。
+				const float span = wave.distance - previous + wave.width;
+				const Player& p = state.player;
+				if (!wave.hasHit && (IsHit(wave.x - wave.distance - half, top, span, wave.height, p.x, p.y, kPlayerWidth, kPlayerHeight) ||
+					IsHit(wave.x + previous - half, top, span, wave.height, p.x, p.y, kPlayerWidth, kPlayerHeight))) {
+					wave.hasHit = true;
+					HitPlayer(state); // 従来のダッシュ回避・被弾無敵を維持
+				}
+				if (wave.x - wave.distance + half < 0.0f && wave.x + wave.distance - half > kWidth)
+					wave.active = false;
+			}
+		}
+
+		void TryOniAttackHit(GameState& state) {
+			Boss& boss = state.boss;
+			if (boss.hasHit || boss.state != OniState::Attack || boss.attack == OniAttack::JumpSlam) {
+				return;
+			}
+			const OniAttackBox playerBox = { state.player.x, state.player.y, kPlayerWidth, kPlayerHeight };
+			if (boss.attack == OniAttack::Charge) {
+				// 突進は鍔迫り合い不可。剣を振っても止められない。
+				const OniAttackBox area = GetOniAttackBox(boss);
+				if (!IsHit(area.x, area.y, area.width, area.height, playerBox.x, playerBox.y, playerBox.width, playerBox.height))
+					return;
+			}
+			else {
+				const ClubPose club = GetClubPose(boss);
+				// 金棒との鍔迫り合いを、プレイヤーの被弾より先に判定。
+				if (CanClashWithClub(state, club)) {
+					StartClash(state);
+					return;
+				}
+				if (!ClubHitsBox(club, playerBox, kClubRadius))
+					return;
+			}
+
+			// ダッシュ中は回避成功。判定は1回だけにする。
+			boss.hasHit = true;
+			HitPlayer(state);
+		}
+
+	} // namespace
+
+	void ResetOniBattle(Player& player, Boss& boss, Bullet bullets[]) {
+		ResetPlayer(player, 260.0f, kPlayerMaxHp);
+		boss = {};
+		boss.x = 1120.0f;
 		boss.y = kGroundY - kOniHeight;
-		for (auto& wave : boss.shockwaves)
-			wave = {};
-		boss.hasHit = true;
-		boss.roarStartX = state.player.x;
-		boss.roarStartY = state.player.y;
-		boss.roarTargetX = state.player.x + kPlayerHalfWidth < boss.x + kOniWidth * 0.5f ? 0.0f : kWidth - kPlayerWidth;
-
-		// 鬼が端にいる場合も、再開時にプレイヤーと重ならないようにする。
-		if (fabsf(boss.roarTargetX + kPlayerHalfWidth - (boss.x + kOniWidth * 0.5f)) < 220.0f * kOniScale)
-			boss.roarTargetX = boss.roarTargetX == 0.0f ? kWidth - kPlayerWidth : 0.0f;
-		CancelPlayerActions(state);
-		state.counterArmed = state.justWindow = false;
-		state.counterWindowTimer = state.counterCooldown = 0;
-		state.hitStopTimer = state.slowTimer = 0;
-		state.gameFrameAccumulator = 0.0f;
-	} else if (boss.hp <= 0) {
-		boss.hp = 0;
-		boss.state = OniState::Dead;
-		for (auto& wave : boss.shockwaves)
-			wave = {};
-	}
-	AddDamagePopup(boss, oldHp - boss.hp, hitX, hitY);
-}
-
-void UpdateRoar(GameState& state) {
-	Boss& boss = state.boss;
-	const int elapsed = kRoarFrames - boss.stateTimer;
-	if (elapsed >= 18) {
-		const float t = Clamp((elapsed - 18) / 24.0f, 0.0f, 1.0f);
-		const float eased = 1.0f - (1.0f - t) * (1.0f - t);
-		state.player.x = boss.roarStartX + (boss.roarTargetX - boss.roarStartX) * eased;
-		state.player.y = Clamp(boss.roarStartY + (kGroundY - kPlayerHeight - boss.roarStartY) * t - 65.0f * sinf(t * 3.14159265f), 0.0f, kGroundY - kPlayerHeight);
-		state.player.velocityY = 0.0f;
-		state.player.onGround = t >= 1.0f;
-		if (state.player.onGround)
-			state.player.jumpCount = 0;
-	}
-	if (elapsed == 42) {
-		state.shakeTimer = state.shakeTotalFrames = 78;
-		state.shakeMaxPower = 16.0f;
-	}
-	if (--boss.stateTimer <= 0) {
+		boss.direction = -1;
+		boss.hp = kOniMaxHp;
 		boss.state = OniState::Idle;
 		boss.stateTimer = 30;
-		state.player.invincibleTimer = 30;
-		state.counterCooldown = 0;
-	}
-}
 
-void StartOniAttack(Boss& boss, const Player& player) {
-	const float bossCenter = boss.x + kOniWidth * 0.5f;
-	const float playerCenter = player.x + kPlayerHalfWidth;
-	boss.direction = playerCenter < bossCenter ? -1 : 1;
-
-	// 4種類を順番に出す。ランダムより初見で覚えやすい。
-	switch (boss.attackCount % 4) {
-	case 0:
-		boss.attack = OniAttack::Smash;
-		break;
-	case 1:
-		boss.attack = OniAttack::Sweep;
-		break;
-	case 2:
-		boss.attack = OniAttack::Charge;
-		break;
-	default:
-		boss.attack = OniAttack::JumpSlam;
-		break;
-	}
-	++boss.attackCount;
-	boss.state = OniState::Telegraph;
-	boss.chargeCount = 1;
-	boss.jumpCount = boss.attack == OniAttack::JumpSlam ? 1 : 0;
-	boss.stateTimer = GetWindup(boss);
-	boss.hasHit = false;
-}
-
-void HitPlayer(GameState& state) {
-	if (state.dashTimer > 0 || !DamagePlayer(state.player, 1, kPlayerInvincibleFrames)) {
-		return;
-	}
-	state.shakeTimer = 14;
-	state.shakeTotalFrames = 14;
-	state.shakeMaxPower = 13.0f;
-	// 吹き飛ばし後も画面外へ出ない。
-	state.player.x += state.boss.direction * 48.0f;
-	state.player.x = Clamp(state.player.x, 0.0f, kWidth - kPlayerWidth);
-}
-
-// 金棒の接地点を中心に左右へ広がる。各着地につき最大1回被弾。
-void SpawnShockwave(GameState& state) {
-	Boss& boss = state.boss;
-	const int stage = boss.jumpCount >= 1 && boss.jumpCount <= 3 ? boss.jumpCount - 1 : 0;
-	const ClubPose club = GetClubPose(boss);
-	OniShockwave& wave = boss.shockwaves[stage];
-	wave = {};
-	wave.active = true;
-	wave.x = Clamp(club.tipX, 0.0f, (float)kWidth);
-	wave.speed = kShockwaveSpeeds[stage];
-	wave.width = kShockwaveWidths[stage];
-	wave.height = kShockwaveHeights[stage];
-	wave.stage = stage;
-	state.shakeTimer = state.shakeTotalFrames = kJumpShakeFrames[stage];
-	state.shakeMaxPower = kJumpShakePowers[stage];
-}
-
-bool HasActiveShockwaves(const Boss& boss) {
-	for (const auto& wave : boss.shockwaves) {
-		if (wave.active)
-			return true;
-	}
-	return false;
-}
-
-void UpdateShockwaves(GameState& state) {
-	for (auto& wave : state.boss.shockwaves) {
-		if (!wave.active)
-			continue;
-		const float previous = wave.distance;
-		wave.distance += wave.speed;
-		const float half = wave.width * 0.5f;
-		const float top = kGroundY - wave.height;
-		// 前フレームから現在までの通過範囲を判定し、高速でもすり抜けない。
-		const float span = wave.distance - previous + wave.width;
-		const Player& p = state.player;
-		if (!wave.hasHit && (IsHit(wave.x - wave.distance - half, top, span, wave.height, p.x, p.y, kPlayerWidth, kPlayerHeight) ||
-		                     IsHit(wave.x + previous - half, top, span, wave.height, p.x, p.y, kPlayerWidth, kPlayerHeight))) {
-			wave.hasHit = true;
-			HitPlayer(state); // 従来のダッシュ回避・被弾無敵を維持
+		// 旧BossAの弾を完全に消す。鬼は飛び道具を撃たない。
+		for (int i = 0; i < kMaxBullets; ++i) {
+			bullets[i] = {};
 		}
-		if (wave.x - wave.distance + half < 0.0f && wave.x + wave.distance - half > kWidth)
-			wave.active = false;
-	}
-}
-
-void TryOniAttackHit(GameState& state) {
-	Boss& boss = state.boss;
-	if (boss.hasHit || boss.state != OniState::Attack || boss.attack == OniAttack::JumpSlam) {
-		return;
-	}
-	const OniAttackBox playerBox = {state.player.x, state.player.y, kPlayerWidth, kPlayerHeight};
-	if (boss.attack == OniAttack::Charge) {
-		// 突進は鍔迫り合い不可。剣を振っても止められない。
-		const OniAttackBox area = GetOniAttackBox(boss);
-		if (!IsHit(area.x, area.y, area.width, area.height, playerBox.x, playerBox.y, playerBox.width, playerBox.height))
-			return;
-	} else {
-		const ClubPose club = GetClubPose(boss);
-		// 金棒との鍔迫り合いを、プレイヤーの被弾より先に判定。
-		if (CanClashWithClub(state, club)) {
-			StartClash(state);
-			return;
-		}
-		if (!ClubHitsBox(club, playerBox, kClubRadius))
-			return;
 	}
 
-	// ダッシュ中は回避成功。判定は1回だけにする。
-	boss.hasHit = true;
-	HitPlayer(state);
-}
-
-} // namespace
-
-void ResetOniBattle(Player& player, Boss& boss, Bullet bullets[]) {
-	ResetPlayer(player, 260.0f, kPlayerMaxHp);
-	boss = {};
-	boss.x = 1120.0f;
-	boss.y = kGroundY - kOniHeight;
-	boss.direction = -1;
-	boss.hp = kOniMaxHp;
-	boss.state = OniState::Idle;
-	boss.stateTimer = 30;
-
-	// 旧BossAの弾を完全に消す。鬼は飛び道具を撃たない。
-	for (int i = 0; i < kMaxBullets; ++i) {
-		bullets[i] = {};
-	}
-}
-
-// 描画と攻撃判定で共有する金棒の始点・終点（ワールド座標）。
-ClubPose GetClubPose(const Boss& boss) {
-	const int d = boss.direction;
-	float y = boss.y;
-	if (boss.attack == OniAttack::Charge && (boss.state == OniState::Telegraph || boss.state == OniState::Attack))
-		y += 12.0f * kOniScale;
-	if (boss.state == OniState::Down)
-		y += 38.0f * kOniScale;
-	const float x = boss.x + kOniWidth * 0.5f + d * 36.0f * kOniScale;
-	const float handY = y + (boss.attack == OniAttack::Sweep && boss.state != OniState::Clash ? 125.0f : 105.0f) * kOniScale;
-	const bool active = boss.state == OniState::Attack || boss.state == OniState::Clash;
-	// 先端の半径も考慮し、長さを変えず角度だけで地面に接触させる。
-	const float groundAngle = asinf(Clamp((kGroundY - kClubRadius - handY) / kClubLength, -1.0f, 1.0f));
-	const float idleAngle = Clamp(0.25f, -1.57f, groundAngle);
-	float angle = idleAngle;
-	if (boss.attack == OniAttack::JumpSlam) {
-		// 空中では頭上に構え、着地直前に接地角まで振り下ろす。
-		const float raised = -1.45f;
-		if (boss.state == OniState::Telegraph) {
-			const float t = Clamp((GetWindup(boss) - boss.stateTimer) / 12.0f, 0.0f, 1.0f);
-			angle = (boss.jumpCount > 1 ? groundAngle : idleAngle) * (1.0f - t) + raised * t;
-		} else if (boss.state == OniState::Attack) {
-			const float progress = 1.0f - boss.stateTimer / (float)kJumpAirFrames;
-			const float t = Clamp((progress - 0.72f) / 0.28f, 0.0f, 1.0f);
-			angle = raised + (groundAngle - raised) * t * t;
-		} else if (boss.state == OniState::Recovery) {
-			const float t = Clamp((kJumpRecovery - boss.stateTimer - 12.0f) / 18.0f, 0.0f, 1.0f);
-			angle = groundAngle + (idleAngle - groundAngle) * t;
-		}
-	} else if (boss.attack != OniAttack::Charge) {
-		const float startAngle = boss.attack == OniAttack::Smash ? -1.45f : -0.65f;
-		const float endAngle = boss.attack == OniAttack::Smash ? groundAngle : Clamp(0.30f, -1.57f, groundAngle);
-		if (active || boss.state == OniState::Telegraph) {
-			const int timer = boss.state == OniState::Clash ? boss.clashClubTimer : boss.stateTimer;
-			const float progress = active ? Clamp((GetActive(boss) - timer) / (float)(GetActive(boss) - 1), 0.0f, 1.0f) : 0.0f;
-			// 振り下ろしは加速しながら地面へ、最後の数フレームは接地。
-			const float t = boss.attack == OniAttack::Smash ? Clamp(progress / 0.82f, 0.0f, 1.0f) : progress;
-			angle = startAngle + (endAngle - startAngle) * (boss.attack == OniAttack::Smash ? t * t : t);
-		} else if (boss.state == OniState::Recovery) {
-			const float elapsed = (float)(GetRecovery(boss) - boss.stateTimer);
-			const float t = Clamp((elapsed - 10.0f) / 18.0f, 0.0f, 1.0f);
-			angle = endAngle + (idleAngle - endAngle) * t;
-		}
-	} else if (active || boss.state == OniState::Telegraph) {
-		angle = 2.8883f;
-	}
-	if (boss.state == OniState::Clash)
-		angle = boss.clashClubAngle;
-	// 待機・ダウン・突進も含め、金棒の外周を地面より上に保つ。
-	if (sinf(angle) > sinf(groundAngle)) {
-		angle = cosf(angle) >= 0.0f ? groundAngle : 3.14159265f - groundAngle;
-	}
-	return {x, handY, x + d * cosf(angle) * kClubLength, handY + sinf(angle) * kClubLength};
-}
-
-OniAttackBox GetOniAttackBox(const Boss& boss) {
-	const float front = boss.direction == 1 ? boss.x + kOniWidth - 25.0f * kOniScale : boss.x + 25.0f * kOniScale;
-	if (boss.attack == OniAttack::Smash) {
-		return {boss.direction == 1 ? front : front - 148.0f * kOniScale, kGroundY - 115.0f * kOniScale, 148.0f * kOniScale, 115.0f * kOniScale};
-	}
-	if (boss.attack == OniAttack::Sweep) {
-		return {boss.direction == 1 ? front : front - 235.0f * kOniScale, kGroundY - 100.0f * kOniScale, 235.0f * kOniScale, 96.0f * kOniScale};
-	}
-	// 突進中は進行方向側の前面だけが攻撃判定。
-	const float x = boss.direction == 1 ? boss.x + kOniWidth - kChargeBodyInset - kChargeHitWidth : boss.x + kChargeBodyInset;
-	return {x, boss.y + 24.0f * kOniScale, kChargeHitWidth, kOniHeight - 24.0f * kOniScale};
-}
-
-OniAttackBox GetOniTelegraphBox(const Boss& boss) {
-	if (boss.attack != OniAttack::Charge) {
-		// 金棒が通る範囲の概略。実際の判定は金棒だけ。
-		const float x = boss.x + kOniWidth * 0.5f + boss.direction * 36.0f * kOniScale;
-		const float handY = boss.y + (boss.attack == OniAttack::Sweep ? 125.0f : 105.0f) * kOniScale;
-		const float reach = kClubLength;
-		const float top = handY - (boss.attack == OniAttack::Sweep ? 125.0f : 160.0f) * kOniScale;
-		return {boss.direction == 1 ? x - kClubRadius : x - reach - kClubRadius, top, reach + kClubRadius * 2.0f, kGroundY - top};
-	}
-	// 前面の攻撃判定が通過する範囲だけを予告する。
-	const OniAttackBox front = GetOniAttackBox(boss);
-	const float endX = Clamp(boss.x + boss.direction * GetChargeSpeed(boss) * GetActive(boss), 0.0f, kWidth - kOniWidth);
-	const float dx = endX - boss.x;
-	return {front.x + fminf(0.0f, dx), front.y, front.width + fabsf(dx), front.height};
-}
-
-// 攻撃がぶつかったら、攻撃と移動を止めて連打フェーズへ。
-void StartClash(GameState& state) {
-	Boss& boss = state.boss;
-	boss.clashClubTimer = boss.stateTimer;
-	boss.state = OniState::Clash;
-	boss.stateTimer = kClashFrames;
-	boss.clashClicks = 0;
-	boss.hasHit = true;
-	// 武器が届く高さに収め、残りは従来通り地面へ押し下げる。
-	state.player.y = Clamp(state.player.y, kGroundY - 145.0f * kOniScale, kGroundY - kPlayerHeight);
-	AlignClash(state);
-	state.swordHitBoss = true;
-	CancelPlayerActions(state);
-	state.player.velocityY = 0.0f;
-	state.shakeTimer = state.shakeTotalFrames = 12;
-	state.shakeMaxPower = 10.0f;
-}
-
-void UpdateClash(GameState& state, bool pressed) {
-	Boss& boss = state.boss;
-	// 空中で成立した場合も停止させず、地面まで押し下げる。
-	const float floorY = kGroundY - kPlayerHeight;
-	state.player.y = Clamp(state.player.y + kClashFallSpeed, 0.0f, floorY);
-	state.player.onGround = state.player.y >= floorY;
-	if (state.player.onGround)
-		state.player.jumpCount = 0;
-	state.player.velocityY = state.player.onGround ? 0.0f : kClashFallSpeed;
-	AlignClash(state);
-	if (pressed && boss.clashClicks < kClashRequiredClicks) {
-		++boss.clashClicks;
-		state.shakeTimer = state.shakeTotalFrames = 4;
-		state.shakeMaxPower = 5.0f;
-	}
-	if (boss.clashClicks >= kClashRequiredClicks && state.player.onGround) {
-		boss.state = OniState::Down;
-		boss.stateTimer = kDownFrames;
-		boss.chargeCount = 0;
-		boss.clashClicks = 0;
-		state.bossFlash = 18;
-		state.shakeTimer = state.shakeTotalFrames = 16;
-		state.shakeMaxPower = 18.0f;
-		ApplyOniDamage(state, kClashWinDamage, boss.x + kOniWidth * 0.5f, boss.y + 100.0f * kOniScale);
-	} else if (boss.clashClicks < kClashRequiredClicks && --boss.stateTimer <= 0) {
-		boss.clashClicks = 0;
-		boss.chargeCount = 0;
-		boss.state = OniState::Recovery;
-		boss.stateTimer = GetRecovery(boss);
-		HitPlayer(state);
-	}
-}
-
-void UpdateBoss(GameState& state) {
-	Boss& boss = state.boss;
-	if (boss.hp <= 0) {
-		boss.state = OniState::Dead;
-		return;
-	}
-
-	const float bossCenter = boss.x + kOniWidth * 0.5f;
-	const float playerCenter = state.player.x + kPlayerHalfWidth;
-	const float distance = fabsf(playerCenter - bossCenter);
-
-	switch (boss.state) {
-	case OniState::Idle:
-		if (boss.stateTimer > 0) {
-			--boss.stateTimer;
-		} else if (distance > 177.0f * kOniScale && boss.attackCount % 4 != 3) {
-			boss.state = OniState::Move;
-		} else {
-			StartOniAttack(boss, state.player);
-		}
-		break;
-
-	case OniState::Move:
-		boss.direction = playerCenter < bossCenter ? -1 : 1;
-		if (distance > 177.0f * kOniScale && boss.attackCount % 4 != 3) {
-			boss.x += boss.direction * (boss.isEnraged ? kEnragedWalkSpeed : kOniWalkSpeed);
-			boss.x = Clamp(boss.x, 0.0f, kWidth - kOniWidth);
-		} else {
-			StartOniAttack(boss, state.player);
-		}
-		break;
-
-	case OniState::Telegraph:
-		// 予兆に入った時点の方向を固定し、予兆中も突進中も向き直らない。
-		// 連続突進では次の予兆に入る際にだけ方向を決め直す。
-		--boss.stateTimer;
-		if (boss.stateTimer <= 0) {
-			boss.state = OniState::Attack;
-			boss.stateTimer = GetActive(boss);
-			TryOniAttackHit(state);
-		}
-		break;
-
-	case OniState::Attack:
-		--boss.stateTimer;
+	// 描画と攻撃判定で共有する金棒の始点・終点（ワールド座標）。
+	ClubPose GetClubPose(const Boss& boss) {
+		const int d = boss.direction;
+		float y = boss.y;
+		if (boss.attack == OniAttack::Charge && (boss.state == OniState::Telegraph || boss.state == OniState::Attack))
+			y += 12.0f * kOniScale;
+		if (boss.state == OniState::Down)
+			y += 38.0f * kOniScale;
+		const float x = boss.x + kOniWidth * 0.5f + d * 36.0f * kOniScale;
+		const float handY = y + (boss.attack == OniAttack::Sweep && boss.state != OniState::Clash ? 125.0f : 105.0f) * kOniScale;
+		const bool active = boss.state == OniState::Attack || boss.state == OniState::Clash;
+		// 先端の半径も考慮し、長さを変えず角度だけで地面に接触させる。
+		const float groundAngle = asinf(Clamp((kGroundY - kClubRadius - handY) / kClubLength, -1.0f, 1.0f));
+		const float idleAngle = Clamp(0.25f, -1.57f, groundAngle);
+		float angle = idleAngle;
 		if (boss.attack == OniAttack::JumpSlam) {
-			const float t = Clamp(1.0f - boss.stateTimer / (float)kJumpAirFrames, 0.0f, 1.0f);
-			boss.y = kGroundY - kOniHeight - 4.0f * kJumpHeight * t * (1.0f - t);
+			// 空中では頭上に構え、着地直前に接地角まで振り下ろす。
+			const float raised = -1.45f;
+			if (boss.state == OniState::Telegraph) {
+				const float t = Clamp((GetWindup(boss) - boss.stateTimer) / 12.0f, 0.0f, 1.0f);
+				angle = (boss.jumpCount > 1 ? groundAngle : idleAngle) * (1.0f - t) + raised * t;
+			}
+			else if (boss.state == OniState::Attack) {
+				const float progress = 1.0f - boss.stateTimer / (float)kJumpAirFrames;
+				const float t = Clamp((progress - 0.72f) / 0.28f, 0.0f, 1.0f);
+				angle = raised + (groundAngle - raised) * t * t;
+			}
+			else if (boss.state == OniState::Recovery) {
+				const float t = Clamp((kJumpRecovery - boss.stateTimer - 12.0f) / 18.0f, 0.0f, 1.0f);
+				angle = groundAngle + (idleAngle - groundAngle) * t;
+			}
+		}
+		else if (boss.attack != OniAttack::Charge) {
+			const float startAngle = boss.attack == OniAttack::Smash ? -1.45f : -0.65f;
+			const float endAngle = boss.attack == OniAttack::Smash ? groundAngle : Clamp(0.30f, -1.57f, groundAngle);
+			if (active || boss.state == OniState::Telegraph) {
+				const int timer = boss.state == OniState::Clash ? boss.clashClubTimer : boss.stateTimer;
+				const float progress = active ? Clamp((GetActive(boss) - timer) / (float)(GetActive(boss) - 1), 0.0f, 1.0f) : 0.0f;
+				// 振り下ろしは加速しながら地面へ、最後の数フレームは接地。
+				const float t = boss.attack == OniAttack::Smash ? Clamp(progress / 0.82f, 0.0f, 1.0f) : progress;
+				angle = startAngle + (endAngle - startAngle) * (boss.attack == OniAttack::Smash ? t * t : t);
+			}
+			else if (boss.state == OniState::Recovery) {
+				const float elapsed = (float)(GetRecovery(boss) - boss.stateTimer);
+				const float t = Clamp((elapsed - 10.0f) / 18.0f, 0.0f, 1.0f);
+				angle = endAngle + (idleAngle - endAngle) * t;
+			}
+		}
+		else if (active || boss.state == OniState::Telegraph) {
+			angle = 2.8883f;
+		}
+		if (boss.state == OniState::Clash)
+			angle = boss.clashClubAngle;
+		// 待機・ダウン・突進も含め、金棒の外周を地面より上に保つ。
+		if (sinf(angle) > sinf(groundAngle)) {
+			angle = cosf(angle) >= 0.0f ? groundAngle : 3.14159265f - groundAngle;
+		}
+		return { x, handY, x + d * cosf(angle) * kClubLength, handY + sinf(angle) * kClubLength };
+	}
+
+	OniAttackBox GetOniAttackBox(const Boss& boss) {
+		const float front = boss.direction == 1 ? boss.x + kOniWidth - 25.0f * kOniScale : boss.x + 25.0f * kOniScale;
+		if (boss.attack == OniAttack::Smash) {
+			return { boss.direction == 1 ? front : front - 148.0f * kOniScale, kGroundY - 115.0f * kOniScale, 148.0f * kOniScale, 115.0f * kOniScale };
+		}
+		if (boss.attack == OniAttack::Sweep) {
+			return { boss.direction == 1 ? front : front - 235.0f * kOniScale, kGroundY - 100.0f * kOniScale, 235.0f * kOniScale, 96.0f * kOniScale };
+		}
+		// 突進中は進行方向側の前面だけが攻撃判定。
+		const float x = boss.direction == 1 ? boss.x + kOniWidth - kChargeBodyInset - kChargeHitWidth : boss.x + kChargeBodyInset;
+		return { x, boss.y + 24.0f * kOniScale, kChargeHitWidth, kOniHeight - 24.0f * kOniScale };
+	}
+
+	OniAttackBox GetOniTelegraphBox(const Boss& boss) {
+		if (boss.attack != OniAttack::Charge) {
+			// 金棒が通る範囲の概略。実際の判定は金棒だけ。
+			const float x = boss.x + kOniWidth * 0.5f + boss.direction * 36.0f * kOniScale;
+			const float handY = boss.y + (boss.attack == OniAttack::Sweep ? 125.0f : 105.0f) * kOniScale;
+			const float reach = kClubLength;
+			const float top = handY - (boss.attack == OniAttack::Sweep ? 125.0f : 160.0f) * kOniScale;
+			return { boss.direction == 1 ? x - kClubRadius : x - reach - kClubRadius, top, reach + kClubRadius * 2.0f, kGroundY - top };
+		}
+		// 前面の攻撃判定が通過する範囲だけを予告する。
+		const OniAttackBox front = GetOniAttackBox(boss);
+		const float endX = Clamp(boss.x + boss.direction * GetChargeSpeed(boss) * GetActive(boss), 0.0f, kWidth - kOniWidth);
+		const float dx = endX - boss.x;
+		return { front.x + fminf(0.0f, dx), front.y, front.width + fabsf(dx), front.height };
+	}
+
+	// 攻撃がぶつかったら、攻撃と移動を止めて連打フェーズへ。
+	void StartClash(GameState& state) {
+		Boss& boss = state.boss;
+		boss.clashClubTimer = boss.stateTimer;
+		boss.state = OniState::Clash;
+		boss.stateTimer = kClashFrames;
+		boss.clashClicks = 0;
+		boss.hasHit = true;
+		// 武器が届く高さに収め、残りは従来通り地面へ押し下げる。
+		state.player.y = Clamp(state.player.y, kGroundY - 145.0f * kOniScale, kGroundY - kPlayerHeight);
+		AlignClash(state);
+		state.swordHitBoss = true;
+		CancelPlayerActions(state);
+		state.player.velocityY = 0.0f;
+		state.shakeTimer = state.shakeTotalFrames = 12;
+		state.shakeMaxPower = 10.0f;
+	}
+
+	void UpdateClash(GameState& state, bool pressed) {
+		Boss& boss = state.boss;
+		// 空中で成立した場合も停止させず、地面まで押し下げる。
+		const float floorY = kGroundY - kPlayerHeight;
+		state.player.y = Clamp(state.player.y + kClashFallSpeed, 0.0f, floorY);
+		state.player.onGround = state.player.y >= floorY;
+		if (state.player.onGround)
+			state.player.jumpCount = 0;
+		state.player.velocityY = state.player.onGround ? 0.0f : kClashFallSpeed;
+		AlignClash(state);
+		if (pressed && boss.clashClicks < kClashRequiredClicks) {
+			++boss.clashClicks;
+			state.shakeTimer = state.shakeTotalFrames = 4;
+			state.shakeMaxPower = 5.0f;
+		}
+		if (boss.clashClicks >= kClashRequiredClicks && state.player.onGround) {
+			PlayPlayerSE(PlayerSE::Clash);
+			boss.state = OniState::Down;
+			boss.stateTimer = kDownFrames;
+			boss.chargeCount = 0;
+			boss.clashClicks = 0;
+			state.bossFlash = 18;
+			state.shakeTimer = state.shakeTotalFrames = 16;
+			state.shakeMaxPower = 18.0f;
+			ApplyOniDamage(state, kClashWinDamage, boss.x + kOniWidth * 0.5f, boss.y + 100.0f * kOniScale);
+		}
+		else if (boss.clashClicks < kClashRequiredClicks && --boss.stateTimer <= 0) {
+			boss.clashClicks = 0;
+			boss.chargeCount = 0;
+			boss.state = OniState::Recovery;
+			boss.stateTimer = GetRecovery(boss);
+			HitPlayer(state);
+		}
+	}
+
+	void UpdateBoss(GameState& state) {
+		Boss& boss = state.boss;
+		if (boss.hp <= 0) {
+			boss.state = OniState::Dead;
+			return;
+		}
+
+		const float bossCenter = boss.x + kOniWidth * 0.5f;
+		const float playerCenter = state.player.x + kPlayerHalfWidth;
+		const float distance = fabsf(playerCenter - bossCenter);
+
+		switch (boss.state) {
+		case OniState::Idle:
+			if (boss.stateTimer > 0) {
+				--boss.stateTimer;
+			}
+			else if (distance > 177.0f * kOniScale && boss.attackCount % 4 != 3) {
+				boss.state = OniState::Move;
+			}
+			else {
+				StartOniAttack(boss, state.player);
+			}
+			break;
+
+		case OniState::Move:
+			boss.direction = playerCenter < bossCenter ? -1 : 1;
+			if (distance > 177.0f * kOniScale && boss.attackCount % 4 != 3) {
+				boss.x += boss.direction * (boss.isEnraged ? kEnragedWalkSpeed : kOniWalkSpeed);
+				boss.x = Clamp(boss.x, 0.0f, kWidth - kOniWidth);
+			}
+			else {
+				StartOniAttack(boss, state.player);
+			}
+			break;
+
+		case OniState::Telegraph:
+			// 予兆に入った時点の方向を固定し、予兆中も突進中も向き直らない。
+			// 連続突進では次の予兆に入る際にだけ方向を決め直す。
+			--boss.stateTimer;
 			if (boss.stateTimer <= 0) {
-				boss.y = kGroundY - kOniHeight;
-				SpawnShockwave(state);
-				if (boss.isEnraged && boss.jumpCount < 3) {
-					++boss.jumpCount;
+				boss.state = OniState::Attack;
+				boss.stateTimer = GetActive(boss);
+				TryOniAttackHit(state);
+			}
+			break;
+
+		case OniState::Attack:
+			--boss.stateTimer;
+			if (boss.attack == OniAttack::JumpSlam) {
+				const float t = Clamp(1.0f - boss.stateTimer / (float)kJumpAirFrames, 0.0f, 1.0f);
+				boss.y = kGroundY - kOniHeight - 4.0f * kJumpHeight * t * (1.0f - t);
+				if (boss.stateTimer <= 0) {
+					boss.y = kGroundY - kOniHeight;
+					SpawnShockwave(state);
+					if (boss.isEnraged && boss.jumpCount < 3) {
+						++boss.jumpCount;
+						boss.state = OniState::Telegraph;
+						boss.stateTimer = GetWindup(boss);
+					}
+					else {
+						boss.state = OniState::Recovery;
+						boss.stateTimer = GetRecovery(boss);
+					}
+				}
+				break;
+			}
+			if (boss.attack == OniAttack::Charge) {
+				boss.x += boss.direction * GetChargeSpeed(boss);
+				boss.x = Clamp(boss.x, 0.0f, kWidth - kOniWidth);
+			}
+			TryOniAttackHit(state);
+			if (boss.state != OniState::Attack)
+				break; // カウンターで中断
+			// 画面端から内側へ向かう突進は、端にいることだけでは終了させない。
+			if (boss.stateTimer <= 0 || (boss.attack == OniAttack::Charge && boss.isEnraged && ((boss.direction == -1 && boss.x <= 0.0f) || (boss.direction == 1 && boss.x >= kWidth - kOniWidth)))) {
+				if (boss.isEnraged && boss.attack == OniAttack::Charge && boss.chargeCount < 3) {
+					++boss.chargeCount;
+					// 次の予兆に入る瞬間だけプレイヤーを狙い、以降は方向を固定。
+					FaceChargeTarget(boss, state.player);
 					boss.state = OniState::Telegraph;
 					boss.stateTimer = GetWindup(boss);
-				} else {
+					boss.hasHit = false;
+				}
+				else {
 					boss.state = OniState::Recovery;
 					boss.stateTimer = GetRecovery(boss);
 				}
 			}
 			break;
-		}
-		if (boss.attack == OniAttack::Charge) {
-			boss.x += boss.direction * GetChargeSpeed(boss);
-			boss.x = Clamp(boss.x, 0.0f, kWidth - kOniWidth);
-		}
-		TryOniAttackHit(state);
-		if (boss.state != OniState::Attack)
-			break; // カウンターで中断
-		// 画面端から内側へ向かう突進は、端にいることだけでは終了させない。
-		if (boss.stateTimer <= 0 || (boss.attack == OniAttack::Charge && boss.isEnraged && ((boss.direction == -1 && boss.x <= 0.0f) || (boss.direction == 1 && boss.x >= kWidth - kOniWidth)))) {
-			if (boss.isEnraged && boss.attack == OniAttack::Charge && boss.chargeCount < 3) {
-				++boss.chargeCount;
-				// 次の予兆に入る瞬間だけプレイヤーを狙い、以降は方向を固定。
-				FaceChargeTarget(boss, state.player);
-				boss.state = OniState::Telegraph;
-				boss.stateTimer = GetWindup(boss);
-				boss.hasHit = false;
-			} else {
-				boss.state = OniState::Recovery;
-				boss.stateTimer = GetRecovery(boss);
+
+		case OniState::Recovery:
+			if (boss.stateTimer > 0)
+				--boss.stateTimer;
+			// 波が画面端まで届いてから次の攻撃に移る。
+			if (boss.stateTimer <= 0 && !HasActiveShockwaves(boss)) {
+				boss.state = OniState::Idle;
+				boss.stateTimer = 16; // 攻撃間の小さな間
 			}
+			break;
+
+		case OniState::Down:
+			if (--boss.stateTimer <= 0) {
+				boss.clashClicks = 0;
+				boss.state = OniState::Idle;
+				boss.stateTimer = 16;
+			}
+			break;
+		case OniState::Clash:
+		case OniState::Roar:
+			break;
+		case OniState::Dead:
+			break;
 		}
-		break;
-
-	case OniState::Recovery:
-		if (boss.stateTimer > 0)
-			--boss.stateTimer;
-		// 波が画面端まで届いてから次の攻撃に移る。
-		if (boss.stateTimer <= 0 && !HasActiveShockwaves(boss)) {
-			boss.state = OniState::Idle;
-			boss.stateTimer = 16; // 攻撃間の小さな間
-		}
-		break;
-
-	case OniState::Down:
-		if (--boss.stateTimer <= 0) {
-			boss.clashClicks = 0;
-			boss.state = OniState::Idle;
-			boss.stateTimer = 16;
-		}
-		break;
-	case OniState::Clash:
-	case OniState::Roar:
-		break;
-	case OniState::Dead:
-		break;
-	}
-}
-
-void Reset(GameState& state) {
-	state = {};
-	ResetOniBattle(state.player, state.boss, state.bullets);
-	state.shakeTotalFrames = kCounterShakeFrames;
-	state.shakeMaxPower = kCounterShakePower;
-}
-
-// 鬼への命中後の処理。剣の攻撃範囲と有効時間はplayer.cppで共通管理。
-void CheckSwordHitBoss(GameState& state) {
-	if (state.boss.state == OniState::Clash)
-		return;
-	float hitX = 0.0f, hitY = 0.0f;
-	if (!IsSwordHitTarget(state, state.boss.x, state.boss.y, kOniWidth, kOniHeight, &hitX, &hitY)) {
-		return;
-	}
-	state.swordHitBoss = true;
-	if (state.boss.state == OniState::Roar || state.boss.state == OniState::Dead)
-		return;
-	// 実際に命中したコマ別判定の重なり位置にダメージを表示する。
-	ApplyOniDamage(state, state.boss.state == OniState::Down ? kDownDamage : kSwordDamage, hitX, hitY);
-	state.swordHitFlashTimer = 12;
-	state.bossFlash = 12;
-}
-
-// BossA更新：攻撃入力／カウンター／AI／勝敗判定。
-void Update(GameState& state, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed) {
-	if (keys[DIK_F1] && !preKeys[DIK_F1])
-		state.showOniAttackHitboxes = !state.showOniAttackHitboxes;
-	UpdateEffectTimers(state);
-	UpdateDamagePopups(state.boss);
-	if (state.boss.state == OniState::Roar) {
-		UpdateRoar(state);
-		return;
 	}
 
-	const PlayerInput input = ReadPlayerInput(keys, preKeys, leftMousePressed, rightMousePressed, PlayerAttackMode::Normal); // 鬼戦ではガード廃止
-	if (state.boss.state == OniState::Clash) {
-		UpdateClash(state, input.attackPressed);
-		if (state.boss.hp <= 0)
+	void Reset(GameState& state) {
+		state = {};
+		ResetOniBattle(state.player, state.boss, state.bullets);
+		state.shakeTotalFrames = kCounterShakeFrames;
+		state.shakeMaxPower = kCounterShakePower;
+	}
+
+	// 鬼への命中後の処理。剣の攻撃範囲と有効時間はplayer.cppで共通管理。
+	void CheckSwordHitBoss(GameState& state) {
+		if (state.boss.state == OniState::Clash)
+			return;
+		float hitX = 0.0f, hitY = 0.0f;
+		if (!IsSwordHitTarget(state, state.boss.x, state.boss.y, kOniWidth, kOniHeight, &hitX, &hitY)) {
+			return;
+		}
+		state.swordHitBoss = true;
+		if (state.boss.state == OniState::Roar || state.boss.state == OniState::Dead)
+			return;
+		// 実際に命中したコマ別判定の重なり位置にダメージを表示する。
+		ApplyOniDamage(state, state.boss.state == OniState::Down ? kDownDamage : kSwordDamage, hitX, hitY);
+		PlayPlayerSE(PlayerSE::Hit);
+		state.swordHitFlashTimer = 12;
+		state.bossFlash = 12;
+	}
+
+	// BossA更新：攻撃入力／カウンター／AI／勝敗判定。
+	void Update(GameState& state, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed) {
+		if (keys[DIK_F1] && !preKeys[DIK_F1])
+			state.showOniAttackHitboxes = !state.showOniAttackHitboxes;
+		UpdateEffectTimers(state);
+		UpdateDamagePopups(state.boss);
+		if (state.boss.state == OniState::Roar) {
+			UpdateRoar(state);
+			return;
+		}
+
+		const PlayerInput input = ReadPlayerInput(keys, preKeys, leftMousePressed, rightMousePressed, PlayerAttackMode::Normal); // 鬼戦ではガード廃止
+		if (state.boss.state == OniState::Clash) {
+			UpdateClash(state, input.attackPressed);
+			if (state.boss.hp <= 0)
+				currentScene = SCENE_CLEAR;
+			else if (state.player.hp <= 0)
+				currentScene = SCENE_GAMEOVER;
+			return;
+		}
+
+		QueuePlayerInput(state, input, PlayerAttackMode::Normal);
+
+		float gameSpeed = 1.0f;
+		if (state.hitStopTimer > 0) {
+			gameSpeed = 0.0f;
+			--state.hitStopTimer;
+		}
+		else if (state.slowTimer > 0) {
+			gameSpeed = kCounterSlowScale;
+			--state.slowTimer;
+		}
+
+		state.gameFrameAccumulator += gameSpeed;
+		if (state.gameFrameAccumulator >= 1.0f) {
+			state.gameFrameAccumulator -= 1.0f;
+			// 剣の攻撃判定は共通、命中後の処理はBossAに分離。
+			UpdatePlayer(state, input);
+
+			// 被弾後の無敵時間を、ゲームが進むたびに1フレームずつ減らす。
+			// 以前は増えるだけで減らず、一度被弾すると永久に無敵になっていた。
+			if (state.player.invincibleTimer > 0) {
+				--state.player.invincibleTimer;
+			}
+
+			// 鍔迫り合いを通常の命中より優先する。
+			UpdateBoss(state);
+			UpdateShockwaves(state);
+			if (state.boss.state != OniState::Roar && state.boss.state != OniState::Clash)
+				BossA::CheckSwordHitBoss(state);
+		}
+
+		if (state.boss.hp <= 0) {
 			currentScene = SCENE_CLEAR;
-		else if (state.player.hp <= 0)
+		}
+		else if (state.player.hp <= 0) {
 			currentScene = SCENE_GAMEOVER;
-		return;
+		}
 	}
 
-	QueuePlayerInput(state, input, PlayerAttackMode::Normal);
-
-	float gameSpeed = 1.0f;
-	if (state.hitStopTimer > 0) {
-		gameSpeed = 0.0f;
-		--state.hitStopTimer;
-	} else if (state.slowTimer > 0) {
-		gameSpeed = kCounterSlowScale;
-		--state.slowTimer;
-	}
-
-	state.gameFrameAccumulator += gameSpeed;
-	if (state.gameFrameAccumulator >= 1.0f) {
-		state.gameFrameAccumulator -= 1.0f;
-		// 剣の攻撃判定は共通、命中後の処理はBossAに分離。
-		UpdatePlayer(state, input);
-
-		// 被弾後の無敵時間を、ゲームが進むたびに1フレームずつ減らす。
-		// 以前は増えるだけで減らず、一度被弾すると永久に無敵になっていた。
-		if (state.player.invincibleTimer > 0) {
-			--state.player.invincibleTimer;
+	// BossA描画：予兆、鬼、プレイヤー、HUD。
+	static void DrawOniWarning(const Boss& boss, int sx, int sy) {
+		if (boss.state != OniState::Telegraph && boss.state != OniState::Attack) {
+			return;
 		}
 
-		// 鍔迫り合いを通常の命中より優先する。
-		UpdateBoss(state);
-		UpdateShockwaves(state);
-		if (state.boss.state != OniState::Roar && state.boss.state != OniState::Clash)
-			BossA::CheckSwordHitBoss(state);
+		const bool preparing = boss.state == OniState::Telegraph;
+		if (boss.attack == OniAttack::JumpSlam) {
+			// 地面だけを予告。着地前にジャンプすることを知らせる。
+			const int stage = boss.jumpCount >= 1 && boss.jumpCount <= 3 ? boss.jumpCount - 1 : 0;
+			const int height = (int)kShockwaveHeights[stage];
+			Novice::DrawBox(sx, (int)kGroundY - height + sy, kWidth, height, 0.0f, 0xFFD34D30u, kFillModeSolid);
+			Novice::DrawBox(sx, (int)kGroundY - height + sy, kWidth, height, 0.0f, 0xFFD34DFFu, kFillModeWireFrame);
+			const int cx = (int)(boss.x + kOniWidth * 0.5f) + sx;
+			const int y = (int)Clamp(boss.y - 80.0f + sy, 0.0f, kGroundY - 50.0f);
+			const int total = preparing ? GetWindup(boss) : kJumpAirFrames;
+			const int bar = (int)Clamp(boss.stateTimer * 150.0f / total, 0.0f, 150.0f);
+			Novice::ScreenPrintf(cx - 70, y, "JUMP! SHOCKWAVE!");
+			Novice::DrawBox(cx - 75, y + 23, 150, 10, 0.0f, 0x363A4DFFu, kFillModeSolid);
+			Novice::DrawBox(cx - 75, y + 23, bar, 10, 0.0f, 0xFFD34DFFu, kFillModeSolid);
+			return;
+		}
+		if (!preparing && boss.attack != OniAttack::Charge)
+			return;
+		const OniAttackBox area = preparing ? GetOniTelegraphBox(boss) : GetOniAttackBox(boss);
+
+		unsigned int color = 0xFF8A48FFu; // 振り下ろし：橙
+		const char* label = "OVERHEAD!";
+		if (boss.attack == OniAttack::Sweep) {
+			color = 0xE758E5FFu; // 薙ぎ払い：紫
+			label = "SWEEP!";
+		}
+		else if (boss.attack == OniAttack::Charge) {
+			color = 0xFF4B4BFFu; // 突進：赤
+			label = "CHARGE! DODGE!";
+		}
+
+		const unsigned int alpha = preparing ? 48 : 105;
+		Novice::DrawBox((int)area.x + sx, (int)area.y + sy, (int)area.width, (int)area.height, 0.0f, WithAlpha(color, alpha), kFillModeSolid);
+		Novice::DrawBox((int)area.x + sx, (int)area.y + sy, (int)area.width, (int)area.height, 0.0f, color, kFillModeWireFrame);
+
+		if (preparing) {
+			int total = GetWindup(boss);
+			int remainingBar = (boss.stateTimer * 150) / total;
+			if (remainingBar < 0)
+				remainingBar = 0;
+
+			const int cx = (int)(boss.x + kOniWidth * 0.5f) + sx;
+			const int y = (int)Clamp(boss.y - 80.0f + sy, 0.0f, kGroundY - 50.0f);
+			Novice::ScreenPrintf(cx - 48, y, "%s", label);
+			Novice::DrawBox(cx - 75, y + 23, 150, 10, 0.0f, 0x363A4DFFu, kFillModeSolid);
+			Novice::DrawBox(cx - 75, y + 23, remainingBar, 10, 0.0f, color, kFillModeSolid);
+		}
 	}
 
-	if (state.boss.hp <= 0) {
-		currentScene = SCENE_CLEAR;
-	} else if (state.player.hp <= 0) {
-		currentScene = SCENE_GAMEOVER;
-	}
-}
-
-// BossA描画：予兆、鬼、プレイヤー、HUD。
-static void DrawOniWarning(const Boss& boss, int sx, int sy) {
-	if (boss.state != OniState::Telegraph && boss.state != OniState::Attack) {
-		return;
-	}
-
-	const bool preparing = boss.state == OniState::Telegraph;
-	if (boss.attack == OniAttack::JumpSlam) {
-		// 地面だけを予告。着地前にジャンプすることを知らせる。
-		const int stage = boss.jumpCount >= 1 && boss.jumpCount <= 3 ? boss.jumpCount - 1 : 0;
-		const int height = (int)kShockwaveHeights[stage];
-		Novice::DrawBox(sx, (int)kGroundY - height + sy, kWidth, height, 0.0f, 0xFFD34D30u, kFillModeSolid);
-		Novice::DrawBox(sx, (int)kGroundY - height + sy, kWidth, height, 0.0f, 0xFFD34DFFu, kFillModeWireFrame);
-		const int cx = (int)(boss.x + kOniWidth * 0.5f) + sx;
-		const int y = (int)Clamp(boss.y - 80.0f + sy, 0.0f, kGroundY - 50.0f);
-		const int total = preparing ? GetWindup(boss) : kJumpAirFrames;
-		const int bar = (int)Clamp(boss.stateTimer * 150.0f / total, 0.0f, 150.0f);
-		Novice::ScreenPrintf(cx - 70, y, "JUMP! SHOCKWAVE!");
-		Novice::DrawBox(cx - 75, y + 23, 150, 10, 0.0f, 0x363A4DFFu, kFillModeSolid);
-		Novice::DrawBox(cx - 75, y + 23, bar, 10, 0.0f, 0xFFD34DFFu, kFillModeSolid);
-		return;
-	}
-	if (!preparing && boss.attack != OniAttack::Charge)
-		return;
-	const OniAttackBox area = preparing ? GetOniTelegraphBox(boss) : GetOniAttackBox(boss);
-
-	unsigned int color = 0xFF8A48FFu; // 振り下ろし：橙
-	const char* label = "OVERHEAD!";
-	if (boss.attack == OniAttack::Sweep) {
-		color = 0xE758E5FFu; // 薙ぎ払い：紫
-		label = "SWEEP!";
-	} else if (boss.attack == OniAttack::Charge) {
-		color = 0xFF4B4BFFu; // 突進：赤
-		label = "CHARGE! DODGE!";
-	}
-
-	const unsigned int alpha = preparing ? 48 : 105;
-	Novice::DrawBox((int)area.x + sx, (int)area.y + sy, (int)area.width, (int)area.height, 0.0f, WithAlpha(color, alpha), kFillModeSolid);
-	Novice::DrawBox((int)area.x + sx, (int)area.y + sy, (int)area.width, (int)area.height, 0.0f, color, kFillModeWireFrame);
-
-	if (preparing) {
-		int total = GetWindup(boss);
-		int remainingBar = (boss.stateTimer * 150) / total;
-		if (remainingBar < 0)
-			remainingBar = 0;
-
-		const int cx = (int)(boss.x + kOniWidth * 0.5f) + sx;
-		const int y = (int)Clamp(boss.y - 80.0f + sy, 0.0f, kGroundY - 50.0f);
-		Novice::ScreenPrintf(cx - 48, y, "%s", label);
-		Novice::DrawBox(cx - 75, y + 23, 150, 10, 0.0f, 0x363A4DFFu, kFillModeSolid);
-		Novice::DrawBox(cx - 75, y + 23, remainingBar, 10, 0.0f, color, kFillModeSolid);
-	}
-}
-
-static void DrawShockwaves(const Boss& boss, int sx, int sy) {
-	for (const auto& wave : boss.shockwaves) {
-		if (!wave.active)
-			continue;
-		const unsigned int color = wave.stage == 2 ? 0xFF6840FFu : (wave.stage == 1 ? 0xFFB94DFFu : 0xFFD34DFFu);
-		for (int d = -1; d <= 1; d += 2) {
-			const float center = wave.x + d * wave.distance;
-			const float left = Clamp(center - wave.width * 0.5f, 0.0f, (float)kWidth);
-			const float right = Clamp(center + wave.width * 0.5f, 0.0f, (float)kWidth);
-			if (right <= left)
+	static void DrawShockwaves(const Boss& boss, int sx, int sy) {
+		for (const auto& wave : boss.shockwaves) {
+			if (!wave.active)
 				continue;
-			const int x = (int)left + sx;
-			const int y = (int)(kGroundY - wave.height) + sy;
-			const int w = (int)(right - left);
-			const int h = (int)wave.height;
-			Novice::DrawBox(x, y, w, h, 0.0f, WithAlpha(color, 115), kFillModeSolid);
-			Novice::DrawBox(x, y, w, h, 0.0f, color, kFillModeWireFrame);
-			Novice::DrawLine(x, y + h - 2, x + w / 2, y + 2, color);
-			Novice::DrawLine(x + w / 2, y + 2, x + w, y + h - 2, color);
-		}
-	}
-}
-
-static void DrawOni(const Boss& boss, int sx, int sy, bool flashing) {
-	int x = (int)boss.x + sx;
-	int y = (int)boss.y + sy;
-	const unsigned int bodyColor = flashing ? 0xFFFFFFFFu : (boss.isEnraged ? 0xC52C32FFu : 0xAF4A50FFu);
-	const unsigned int faceColor = flashing ? 0xFFFFFFFFu : (boss.isEnraged ? 0xEF4136FFu : 0xD85A4FFFu);
-
-	// 旧2倍描画の座標を鬼専用倍率で変換する。
-	const auto size = [](float oldSize) { return (int)std::lround(oldSize * kOniScale / 2.0f); };
-	const bool crouch = boss.attack == OniAttack::Charge && (boss.state == OniState::Telegraph || boss.state == OniState::Attack);
-	if (crouch)
-		y += size(24);
-	if (boss.state == OniState::Down)
-		y += size(76);
-	if (boss.isEnraged) {
-		Novice::DrawEllipse(x + size(136), y + size(170), size(170), size(216), 0.0f, 0xFF382533u, kFillModeSolid);
-	}
-
-	// 脚・胴・頭を基本図形で描き、画像素材なしでも動作確認できる。
-	Novice::DrawBox(x + size(58), y + size(240), size(64), (int)(boss.y + kOniHeight) + sy - (y + size(240)), 0.0f, 0x553E54FFu, kFillModeSolid);
-	Novice::DrawBox(x + size(152), y + size(240), size(64), (int)(boss.y + kOniHeight) + sy - (y + size(240)), 0.0f, 0x553E54FFu, kFillModeSolid);
-	Novice::DrawBox(x + size(44), y + size(116), size(184), size(172), 0.0f, bodyColor, kFillModeSolid);
-	Novice::DrawEllipse(x + size(136), y + size(84), size(74), size(78), 0.0f, faceColor, kFillModeSolid);
-	// 2本の角
-	Novice::DrawLine(x + size(94), y + size(28), x + size(60), y - size(46), 0xF5E5BCFFu);
-	Novice::DrawLine(x + size(176), y + size(28), x + size(212), y - size(46), 0xF5E5BCFFu);
-	// 目
-	Novice::DrawEllipse(x + size(110), y + size(78), size(12), size(10), 0.0f, 0xFFECB0FFu, kFillModeSolid);
-	Novice::DrawEllipse(x + size(162), y + size(78), size(12), size(10), 0.0f, 0xFFECB0FFu, kFillModeSolid);
-
-	// 当たり判定と同じ座標から金棒を描画する。
-	const ClubPose club = GetClubPose(boss);
-	const float dx = club.tipX - club.x, dy = club.tipY - club.y;
-	const float length = sqrtf(dx * dx + dy * dy);
-	const float nx = length > 0.0f ? -dy / length : 0.0f;
-	const float ny = length > 0.0f ? dx / length : 0.0f;
-	const int drawRadius = (int)std::lround(kClubRadius);
-	for (int offset = -drawRadius + 1; offset < drawRadius; ++offset) {
-		Novice::DrawLine((int)(club.x + nx * offset) + sx, (int)(club.y + ny * offset) + sy, (int)(club.tipX + nx * offset) + sx, (int)(club.tipY + ny * offset) + sy, 0x4E515BFFu);
-	}
-	Novice::DrawEllipse((int)club.x + sx, (int)club.y + sy, drawRadius, drawRadius, 0.0f, 0x4E515BFFu, kFillModeSolid);
-	Novice::DrawEllipse((int)club.tipX + sx, (int)club.tipY + sy, drawRadius, drawRadius, 0.0f, 0x727985FFu, kFillModeSolid);
-
-	if (boss.state == OniState::Down) {
-		Novice::ScreenPrintf(x + (int)(kOniWidth * 0.5f) - 20, y - 65, "DOWN!");
-	} else if (boss.state == OniState::Recovery) {
-		Novice::ScreenPrintf(x + (int)(kOniWidth * 0.5f) - 20, y - 50, "OPEN!");
-	}
-}
-
-// BossA戦描画
-void Draw(const GameState& state) {
-	const int sx = state.shakeX;
-	const int sy = state.shakeY;
-
-	Novice::ScreenPrintf(30, 24, "BOSS A - ONI");
-	Novice::ScreenPrintf(30, 50, "PLAYER HP : %d / %d", state.player.hp, kPlayerMaxHp);
-	Novice::ScreenPrintf(30, 76, "ONI HP    : %d / %d", state.boss.hp, kOniMaxHp);
-
-	Novice::DrawBox(30, 100, 400, 14, 0.0f, 0x333333FFu, kFillModeSolid);
-	Novice::DrawBox(30, 100, 400 * state.boss.hp / kOniMaxHp, 14, 0.0f, 0xC94444FFu, kFillModeSolid);
-
-	if (state.boss.isEnraged)
-		Novice::ScreenPrintf(460, 76, "ENRAGED");
-	if (state.boss.state == OniState::Down)
-		Novice::ScreenPrintf(170, 120, "DOWN: %.1fs / DAMAGE 350", state.boss.stateTimer / 60.0f);
-	if (state.boss.isEnraged && state.boss.attack == OniAttack::Charge && (state.boss.state == OniState::Telegraph || state.boss.state == OniState::Attack))
-		Novice::ScreenPrintf(460, 100, "CHARGE %d / 3", state.boss.chargeCount);
-	if (state.boss.attack == OniAttack::JumpSlam && (state.boss.state == OniState::Telegraph || state.boss.state == OniState::Attack))
-		Novice::ScreenPrintf(460, 100, "JUMP SLAM %d / %d", state.boss.jumpCount, state.boss.isEnraged ? 3 : 1);
-
-	// 地面
-	Novice::DrawBox(0, (int)kGroundY + sy, kWidth, 6, 0.0f, 0x53627CFFu, kFillModeSolid);
-
-	DrawPlayerDashEffects(state, sx, sy);
-
-	// 攻撃範囲を鬼より先に描画し、予兆をはっきり見せる。
-	DrawOniWarning(state.boss, sx, sy);
-	DrawOni(state.boss, sx, sy, state.bossFlash > 0);
-	DrawShockwaves(state.boss, sx, sy);
-
-	if (state.boss.state == OniState::Roar) {
-		const int elapsed = kRoarFrames - state.boss.stateTimer;
-		const int cx = (int)(state.boss.x + kOniWidth * 0.5f) + sx;
-		const int cy = (int)(state.boss.y + 85 * kOniScale) + sy;
-		if (elapsed < 120) {
-			Novice::DrawEllipse(cx, cy, (int)(94 * kOniScale), (int)(116 * kOniScale), 0.0f, 0x66CCFF44u, kFillModeSolid);
-			Novice::DrawEllipse(cx, cy, (int)(94 * kOniScale), (int)(116 * kOniScale), 0.0f, 0x99DDFFFFu, kFillModeWireFrame);
-		}
-		if (elapsed >= 18 && elapsed < 42) {
-			const int radius = (int)(90 * kOniScale) + (elapsed - 18) * 34;
-			Novice::DrawEllipse(cx, cy, radius, radius, 0.0f, 0xFFDDAAFFu, kFillModeWireFrame);
-		}
-		if (elapsed >= 42 && elapsed < 120) {
-			for (int i = 0; i < 48; ++i) {
-				const float a = i * 6.2831853f / 48.0f;
-				const float inner = 150.0f + ((i * 37 + elapsed * 11) % 100);
-				Novice::DrawLine(cx + (int)(cosf(a) * inner), cy + (int)(sinf(a) * inner), cx + (int)(cosf(a) * 2400), cy + (int)(sinf(a) * 2400), 0xFFB0A099u);
+			const unsigned int color = wave.stage == 2 ? 0xFF6840FFu : (wave.stage == 1 ? 0xFFB94DFFu : 0xFFD34DFFu);
+			for (int d = -1; d <= 1; d += 2) {
+				const float center = wave.x + d * wave.distance;
+				const float left = Clamp(center - wave.width * 0.5f, 0.0f, (float)kWidth);
+				const float right = Clamp(center + wave.width * 0.5f, 0.0f, (float)kWidth);
+				if (right <= left)
+					continue;
+				const int x = (int)left + sx;
+				const int y = (int)(kGroundY - wave.height) + sy;
+				const int w = (int)(right - left);
+				const int h = (int)wave.height;
+				Novice::DrawBox(x, y, w, h, 0.0f, WithAlpha(color, 115), kFillModeSolid);
+				Novice::DrawBox(x, y, w, h, 0.0f, color, kFillModeWireFrame);
+				Novice::DrawLine(x, y + h - 2, x + w / 2, y + 2, color);
+				Novice::DrawLine(x + w / 2, y + 2, x + w, y + h - 2, color);
 			}
-			Novice::ScreenPrintf(kWidth / 2 - 80, 250, "ROAR!!");
 		}
 	}
+
+	static void DrawOni(const Boss& boss, int sx, int sy, bool flashing) {
+		int x = (int)boss.x + sx;
+		int y = (int)boss.y + sy;
+		const unsigned int bodyColor = flashing ? 0xFFFFFFFFu : (boss.isEnraged ? 0xC52C32FFu : 0xAF4A50FFu);
+		const unsigned int faceColor = flashing ? 0xFFFFFFFFu : (boss.isEnraged ? 0xEF4136FFu : 0xD85A4FFFu);
+
+		// 旧2倍描画の座標を鬼専用倍率で変換する。
+		const auto size = [](float oldSize) { return (int)std::lround(oldSize * kOniScale / 2.0f); };
+		const bool crouch = boss.attack == OniAttack::Charge && (boss.state == OniState::Telegraph || boss.state == OniState::Attack);
+		if (crouch)
+			y += size(24);
+		if (boss.state == OniState::Down)
+			y += size(76);
+		if (boss.isEnraged) {
+			Novice::DrawEllipse(x + size(136), y + size(170), size(170), size(216), 0.0f, 0xFF382533u, kFillModeSolid);
+		}
+
+		// 脚・胴・頭を基本図形で描き、画像素材なしでも動作確認できる。
+		Novice::DrawBox(x + size(58), y + size(240), size(64), (int)(boss.y + kOniHeight) + sy - (y + size(240)), 0.0f, 0x553E54FFu, kFillModeSolid);
+		Novice::DrawBox(x + size(152), y + size(240), size(64), (int)(boss.y + kOniHeight) + sy - (y + size(240)), 0.0f, 0x553E54FFu, kFillModeSolid);
+		Novice::DrawBox(x + size(44), y + size(116), size(184), size(172), 0.0f, bodyColor, kFillModeSolid);
+		Novice::DrawEllipse(x + size(136), y + size(84), size(74), size(78), 0.0f, faceColor, kFillModeSolid);
+		// 2本の角
+		Novice::DrawLine(x + size(94), y + size(28), x + size(60), y - size(46), 0xF5E5BCFFu);
+		Novice::DrawLine(x + size(176), y + size(28), x + size(212), y - size(46), 0xF5E5BCFFu);
+		// 目
+		Novice::DrawEllipse(x + size(110), y + size(78), size(12), size(10), 0.0f, 0xFFECB0FFu, kFillModeSolid);
+		Novice::DrawEllipse(x + size(162), y + size(78), size(12), size(10), 0.0f, 0xFFECB0FFu, kFillModeSolid);
+
+		// 当たり判定と同じ座標から金棒を描画する。
+		const ClubPose club = GetClubPose(boss);
+		const float dx = club.tipX - club.x, dy = club.tipY - club.y;
+		const float length = sqrtf(dx * dx + dy * dy);
+		const float nx = length > 0.0f ? -dy / length : 0.0f;
+		const float ny = length > 0.0f ? dx / length : 0.0f;
+		const int drawRadius = (int)std::lround(kClubRadius);
+		for (int offset = -drawRadius + 1; offset < drawRadius; ++offset) {
+			Novice::DrawLine((int)(club.x + nx * offset) + sx, (int)(club.y + ny * offset) + sy, (int)(club.tipX + nx * offset) + sx, (int)(club.tipY + ny * offset) + sy, 0x4E515BFFu);
+		}
+		Novice::DrawEllipse((int)club.x + sx, (int)club.y + sy, drawRadius, drawRadius, 0.0f, 0x4E515BFFu, kFillModeSolid);
+		Novice::DrawEllipse((int)club.tipX + sx, (int)club.tipY + sy, drawRadius, drawRadius, 0.0f, 0x727985FFu, kFillModeSolid);
+
+		if (boss.state == OniState::Down) {
+			Novice::ScreenPrintf(x + (int)(kOniWidth * 0.5f) - 20, y - 65, "DOWN!");
+		}
+		else if (boss.state == OniState::Recovery) {
+			Novice::ScreenPrintf(x + (int)(kOniWidth * 0.5f) - 20, y - 50, "OPEN!");
+		}
+	}
+
+	// BossA戦描画
+	void Draw(const GameState& state) {
+		const int sx = state.shakeX;
+		const int sy = state.shakeY;
+
+		Novice::ScreenPrintf(30, 24, "BOSS A - ONI");
+		Novice::ScreenPrintf(30, 50, "PLAYER HP : %d / %d", state.player.hp, kPlayerMaxHp);
+		Novice::ScreenPrintf(30, 76, "ONI HP    : %d / %d", state.boss.hp, kOniMaxHp);
+
+		Novice::DrawBox(30, 100, 400, 14, 0.0f, 0x333333FFu, kFillModeSolid);
+		Novice::DrawBox(30, 100, 400 * state.boss.hp / kOniMaxHp, 14, 0.0f, 0xC94444FFu, kFillModeSolid);
+
+		if (state.boss.isEnraged)
+			Novice::ScreenPrintf(460, 76, "ENRAGED");
+		if (state.boss.state == OniState::Down)
+			Novice::ScreenPrintf(170, 120, "DOWN: %.1fs / DAMAGE 350", state.boss.stateTimer / 60.0f);
+		if (state.boss.isEnraged && state.boss.attack == OniAttack::Charge && (state.boss.state == OniState::Telegraph || state.boss.state == OniState::Attack))
+			Novice::ScreenPrintf(460, 100, "CHARGE %d / 3", state.boss.chargeCount);
+		if (state.boss.attack == OniAttack::JumpSlam && (state.boss.state == OniState::Telegraph || state.boss.state == OniState::Attack))
+			Novice::ScreenPrintf(460, 100, "JUMP SLAM %d / %d", state.boss.jumpCount, state.boss.isEnraged ? 3 : 1);
+
+		// 地面
+		Novice::DrawBox(0, (int)kGroundY + sy, kWidth, 6, 0.0f, 0x53627CFFu, kFillModeSolid);
+
+		DrawPlayerDashEffects(state, sx, sy);
+
+		// 攻撃範囲を鬼より先に描画し、予兆をはっきり見せる。
+		DrawOniWarning(state.boss, sx, sy);
+		DrawOni(state.boss, sx, sy, state.bossFlash > 0);
+		DrawShockwaves(state.boss, sx, sy);
+
+		if (state.boss.state == OniState::Roar) {
+			const int elapsed = kRoarFrames - state.boss.stateTimer;
+			const int cx = (int)(state.boss.x + kOniWidth * 0.5f) + sx;
+			const int cy = (int)(state.boss.y + 85 * kOniScale) + sy;
+			if (elapsed < 120) {
+				Novice::DrawEllipse(cx, cy, (int)(94 * kOniScale), (int)(116 * kOniScale), 0.0f, 0x66CCFF44u, kFillModeSolid);
+				Novice::DrawEllipse(cx, cy, (int)(94 * kOniScale), (int)(116 * kOniScale), 0.0f, 0x99DDFFFFu, kFillModeWireFrame);
+			}
+			if (elapsed >= 18 && elapsed < 42) {
+				const int radius = (int)(90 * kOniScale) + (elapsed - 18) * 34;
+				Novice::DrawEllipse(cx, cy, radius, radius, 0.0f, 0xFFDDAAFFu, kFillModeWireFrame);
+			}
+			if (elapsed >= 42 && elapsed < 120) {
+				for (int i = 0; i < 48; ++i) {
+					const float a = i * 6.2831853f / 48.0f;
+					const float inner = 150.0f + ((i * 37 + elapsed * 11) % 100);
+					Novice::DrawLine(cx + (int)(cosf(a) * inner), cy + (int)(sinf(a) * inner), cx + (int)(cosf(a) * 2400), cy + (int)(sinf(a) * 2400), 0xFFB0A099u);
+				}
+				Novice::ScreenPrintf(kWidth / 2 - 80, 250, "ROAR!!");
+			}
+		}
 
 	// 被弾無敵中のプレイヤーは点滅。画像がない場合は従来描画へ戻す。
 	if (state.player.invincibleTimer == 0 || (state.player.invincibleTimer / 5) % 2 == 0) {
@@ -973,49 +992,49 @@ void Draw(const GameState& state) {
 		}
 	}
 
-	DrawPlayerKickWave(state, sx, sy);
-	if (state.showOniAttackHitboxes)
-		DrawPlayerAttackHitboxes(state, sx, sy);
-	if (state.boss.state == OniState::Clash) {
-		// 剣は共通プレイヤーの鍔迫り合い画像に含まれるため、追加描画しない。
-		// 金棒の接触位置のエフェクトと連打UIだけを残す。
-		const ClubPose club = GetClubPose(state.boss);
-		const float contactX = club.x + (club.tipX - club.x) * 0.8f;
-		const float contactY = club.y + (club.tipY - club.y) * 0.8f;
-		Novice::DrawEllipse((int)contactX + sx, (int)contactY + sy, 12, 12, 0.0f, 0xFFDC55FFu, kFillModeWireFrame);
-		Novice::ScreenPrintf(kWidth / 2 - 100, 220, "CLASH! CLICK RAPIDLY!");
-		Novice::DrawBox(kWidth / 2 - 150, 250, 300, 20, 0.0f, 0x333333FFu, kFillModeSolid);
-		Novice::DrawBox(kWidth / 2 - 150, 250, 300 * state.boss.clashClicks / kClashRequiredClicks, 20, 0.0f, 0xFFD060FFu, kFillModeSolid);
-		Novice::DrawBox(kWidth / 2 - 150, 280, 300 * state.boss.stateTimer / kClashFrames, 8, 0.0f, 0x77CFFFFFu, kFillModeSolid);
-		Novice::ScreenPrintf(kWidth / 2 - 50, 300, "%d / %d", state.boss.clashClicks, kClashRequiredClicks);
-	}
+		DrawPlayerKickWave(state, sx, sy);
+		if (state.showOniAttackHitboxes)
+			DrawPlayerAttackHitboxes(state, sx, sy);
+		if (state.boss.state == OniState::Clash) {
+			// 剣は共通プレイヤーの鍔迫り合い画像に含まれるため、追加描画しない。
+			// 金棒の接触位置のエフェクトと連打UIだけを残す。
+			const ClubPose club = GetClubPose(state.boss);
+			const float contactX = club.x + (club.tipX - club.x) * 0.8f;
+			const float contactY = club.y + (club.tipY - club.y) * 0.8f;
+			Novice::DrawEllipse((int)contactX + sx, (int)contactY + sy, 12, 12, 0.0f, 0xFFDC55FFu, kFillModeWireFrame);
+			Novice::ScreenPrintf(kWidth / 2 - 100, 220, "CLASH! CLICK RAPIDLY!");
+			Novice::DrawBox(kWidth / 2 - 150, 250, 300, 20, 0.0f, 0x333333FFu, kFillModeSolid);
+			Novice::DrawBox(kWidth / 2 - 150, 250, 300 * state.boss.clashClicks / kClashRequiredClicks, 20, 0.0f, 0xFFD060FFu, kFillModeSolid);
+			Novice::DrawBox(kWidth / 2 - 150, 280, 300 * state.boss.stateTimer / kClashFrames, 8, 0.0f, 0x77CFFFFFu, kFillModeSolid);
+			Novice::ScreenPrintf(kWidth / 2 - 50, 300, "%d / %d", state.boss.clashClicks, kClashRequiredClicks);
+		}
 
-	if (state.swordHitFlashTimer > 0) {
-		Novice::ScreenPrintf(30, 177, "ATTACK HIT!");
-	}
-	if (state.counterEffect.timer > 0) {
-		Novice::ScreenPrintf(30, 205, "COUNTER SUCCESS!");
-	}
+		if (state.swordHitFlashTimer > 0) {
+			Novice::ScreenPrintf(30, 177, "ATTACK HIT!");
+		}
+		if (state.counterEffect.timer > 0) {
+			Novice::ScreenPrintf(30, 205, "COUNTER SUCCESS!");
+		}
 
-	// 命中位置に固定された数値を上へ浮かせる。複数ヒットも個別表示。
-	for (const auto& popup : state.boss.damagePopups) {
-		if (popup.timer <= 0)
-			continue;
-		int digits = 1;
-		for (int value = popup.damage; value >= 10; value /= 10)
-			++digits;
-		Novice::ScreenPrintf((int)Clamp(popup.x + sx - digits * 4.0f, 0.0f, kWidth - digits * 8.0f), (int)Clamp(popup.y + sy, 0.0f, kHeight - 16.0f), "%d", popup.damage);
-	}
+		// 命中位置に固定された数値を上へ浮かせる。複数ヒットも個別表示。
+		for (const auto& popup : state.boss.damagePopups) {
+			if (popup.timer <= 0)
+				continue;
+			int digits = 1;
+			for (int value = popup.damage; value >= 10; value /= 10)
+				++digits;
+			Novice::ScreenPrintf((int)Clamp(popup.x + sx - digits * 4.0f, 0.0f, kWidth - digits * 8.0f), (int)Clamp(popup.y + sy, 0.0f, kHeight - 16.0f), "%d", popup.damage);
+		}
 
-	// 操作案内（地面より下に置く）
-	Novice::ScreenPrintf(30, (int)kGroundY + 44, "A/D: MOVE   SPACE: DOUBLE JUMP   SHIFT: DASH");
-	Novice::ScreenPrintf(30, (int)kGroundY + 74, "LEFT CLICK / H: ATTACK / CLASH");
-	Novice::ScreenPrintf(30, (int)kGroundY + 104, "ORANGE: OVERHEAD  PURPLE: SWEEP  RED: CHARGE  YELLOW: JUMP SLAM");
-	Novice::ScreenPrintf(30, (int)kGroundY + 134, "Clash with the club! Dodge charges and jump over shockwaves.");
+		// 操作案内（地面より下に置く）
+		Novice::ScreenPrintf(30, (int)kGroundY + 44, "A/D: MOVE   SPACE: DOUBLE JUMP   SHIFT: DASH");
+		Novice::ScreenPrintf(30, (int)kGroundY + 74, "LEFT CLICK / H: ATTACK / CLASH");
+		Novice::ScreenPrintf(30, (int)kGroundY + 104, "ORANGE: OVERHEAD  PURPLE: SWEEP  RED: CHARGE  YELLOW: JUMP SLAM");
+		Novice::ScreenPrintf(30, (int)kGroundY + 134, "Clash with the club! Dodge charges and jump over shockwaves.");
 
-	if (state.specialFlashTimer > 0) {
-		Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0xD8FAFF00u, 150 * state.specialFlashTimer / kDashCounterFlashFrames), kFillModeSolid);
+		if (state.specialFlashTimer > 0) {
+			Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0xD8FAFF00u, 150 * state.specialFlashTimer / kDashCounterFlashFrames), kFillModeSolid);
+		}
 	}
-}
 
 } // namespace BossA

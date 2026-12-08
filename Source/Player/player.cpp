@@ -2,65 +2,84 @@
 #include "../Controller/Controller.h"
 #include "../ResourceManager/ResourceManager.h"
 
+// プレイヤー共通SE。ResourceManagerのキャッシュを利用する。
+void PlayPlayerSE(PlayerSE se) {
+	const char* path = nullptr;
+	float volume = 0.6f;
+	switch (se) {
+	case PlayerSE::Jump: path = "./Resources/Sounds/SE/Player/jump.mp3"; break;
+	case PlayerSE::Attack: path = "./Resources/Sounds/SE/Player/Attck1.mp3"; break;
+	case PlayerSE::Kick: path = "./Resources/Sounds/SE/Player/Attck3.mp3"; break;
+	case PlayerSE::Hit: path = "./Resources/Sounds/SE/Player/Attck_Hit.mp3"; break;
+	case PlayerSE::Dash: path = "./Resources/Sounds/SE/Player/Dash.mp3"; break;
+	case PlayerSE::Parry: path = "./Resources/Sounds/SE/Player/Parry.mp3"; break;
+	case PlayerSE::Counter: path = "./Resources/Sounds/SE/Player/Counter.mp3"; break;
+	case PlayerSE::Clash: path = "./Resources/Sounds/SE/Player/Sword_clash.mp3"; volume = 0.4f; break;
+	}
+	if (path == nullptr) return;
+	const int handle = ResourceManager::LoadAudio(path);
+	if (handle >= 0) Novice::PlayAudio(handle, false, volume);
+}
+
 namespace {
-// 友達のスプライト仕様を共通化（全シーン原寸描画）。
-constexpr int kPlayerAttackWidth = 256;
-constexpr int kPlayerAttackFrames = 4;
-constexpr int kPlayerFrameSize = 128;
-constexpr int kPlayerIdleFrames = 5;
-constexpr int kPlayerRunFrames = 3;
-constexpr int kPlayerIdleDuration = 10;
-constexpr int kPlayerRunDuration = 6;
-struct SpritePose {
-	int texture, frame, sourceWidth;
-	float anchorX;
-	bool flip;
-};
-SpritePose GetPlayerPose(const PlayerState& state, bool clashing, bool allowRun, int clashTimer) {
-	const Player& player = state.player;
-	const bool right = player.direction == 1;
-	const bool run = allowRun && state.swordSwingTimer == 0 && player.running && player.onGround && state.dashTimer == 0 && !clashing;
-	const bool second = state.swordComboStage == 2;
-	const bool third = state.swordComboStage == 3;
-	int attackTexture = -1;
-	if (state.swordSwingTimer > 0 || clashing)
-		attackTexture = ResourceManager::LoadTexture(
-		    third    ? (right ? "./Resources/images/Player/player_keriR.png" : "./Resources/images/Player/player_keriL.png")
-		    : second ? (right ? "./Resources/images/Player/player_attck2R.png" : "./Resources/images/Player/player_attck2L.png")
-		             : (right ? "./Resources/images/Player/player_attckR.png" : "./Resources/images/Player/player_attckL.png"));
-	if (clashing) {
-		const int tex = ResourceManager::LoadTexture("./Resources/images/Player/player_tubazeri.png");
-		if (tex >= 0)
-			return {tex, 0, kPlayerAttackWidth, 128.0f, !right};
+	// 友達のスプライト仕様を共通化（全シーン原寸描画）。
+	constexpr int kPlayerAttackWidth = 256;
+	constexpr int kPlayerAttackFrames = 4;
+	constexpr int kPlayerFrameSize = 128;
+	constexpr int kPlayerIdleFrames = 5;
+	constexpr int kPlayerRunFrames = 3;
+	constexpr int kPlayerIdleDuration = 10;
+	constexpr int kPlayerRunDuration = 6;
+	struct SpritePose {
+		int texture, frame, sourceWidth;
+		float anchorX;
+		bool flip;
+	};
+	SpritePose GetPlayerPose(const PlayerState& state, bool clashing, bool allowRun, int clashTimer) {
+		const Player& player = state.player;
+		const bool right = player.direction == 1;
+		const bool run = allowRun && state.swordSwingTimer == 0 && player.running && player.onGround && state.dashTimer == 0 && !clashing;
+		const bool second = state.swordComboStage == 2;
+		const bool third = state.swordComboStage == 3;
+		int attackTexture = -1;
+		if (state.swordSwingTimer > 0 || clashing)
+			attackTexture = ResourceManager::LoadTexture(
+				third ? (right ? "./Resources/images/Player/player_keriR.png" : "./Resources/images/Player/player_keriL.png")
+				: second ? (right ? "./Resources/images/Player/player_attck2R.png" : "./Resources/images/Player/player_attck2L.png")
+				: (right ? "./Resources/images/Player/player_attckR.png" : "./Resources/images/Player/player_attckL.png"));
+		if (clashing) {
+			const int tex = ResourceManager::LoadTexture("./Resources/images/Player/player_tubazeri.png");
+			if (tex >= 0)
+				return { tex, 0, kPlayerAttackWidth, 128.0f, !right };
+		}
+		if (attackTexture >= 0) {
+			int frame = clashing ? (clashTimer / 4) % kPlayerAttackFrames : (kSwordSwingFrames - state.swordSwingTimer) * kPlayerAttackFrames / kSwordSwingFrames;
+			if (frame < 0)
+				frame = 0;
+			if (frame >= kPlayerAttackFrames)
+				frame = kPlayerAttackFrames - 1;
+			return { attackTexture, frame, kPlayerAttackWidth, third ? (right ? 100.0f : 156.0f) : second ? (right ? 106.0f : 150.0f) : (right ? 140.0f : 116.0f), false };
+		}
+		const int tex =
+			ResourceManager::LoadTexture(run ? (right ? "./Resources/images/Player/Player_runR.png" : "./Resources/images/Player/Player_runL.png") : (right ? "./Resources/images/Player/player_idel.png" : "./Resources/images/Player/player_idel_L.png"));
+		return { tex, run ? (player.animTimer / kPlayerRunDuration) % kPlayerRunFrames : (player.animTimer / kPlayerIdleDuration) % kPlayerIdleFrames, kPlayerFrameSize, 64.0f, false };
 	}
-	if (attackTexture >= 0) {
-		int frame = clashing ? (clashTimer / 4) % kPlayerAttackFrames : (kSwordSwingFrames - state.swordSwingTimer) * kPlayerAttackFrames / kSwordSwingFrames;
-		if (frame < 0)
-			frame = 0;
-		if (frame >= kPlayerAttackFrames)
-			frame = kPlayerAttackFrames - 1;
-		return {attackTexture, frame, kPlayerAttackWidth, third ? (right ? 100.0f : 156.0f) : second ? (right ? 106.0f : 150.0f) : (right ? 140.0f : 116.0f), false};
+	bool DrawPose(float x, float y, const SpritePose& pose, int shakeX, int shakeY, unsigned int color) {
+		if (pose.texture < 0)
+			return false;
+		const int h = (int)(kPlayerFrameSize * kPlayerDrawScale);
+		const int w = (int)(pose.sourceWidth * kPlayerDrawScale);
+		const int px = (int)(x + kPlayerHalfWidth - pose.anchorX * kPlayerDrawScale) + shakeX;
+		const int py = (int)(y + kPlayerHeight - h) + shakeY;
+		const int left = pose.flip ? px + w : px, right = pose.flip ? px : px + w;
+		Novice::DrawQuad(left, py, right, py, left, py + h, right, py + h, pose.frame * pose.sourceWidth, 0, pose.sourceWidth, kPlayerFrameSize, pose.texture, color);
+		return true;
 	}
-	const int tex =
-	    ResourceManager::LoadTexture(run ? (right ? "./Resources/images/Player/Player_runR.png" : "./Resources/images/Player/Player_runL.png") : (right ? "./Resources/images/Player/player_idel.png" : "./Resources/images/Player/player_idel_L.png"));
-	return {tex, run ? (player.animTimer / kPlayerRunDuration) % kPlayerRunFrames : (player.animTimer / kPlayerIdleDuration) % kPlayerIdleFrames, kPlayerFrameSize, 64.0f, false};
-}
-bool DrawPose(float x, float y, const SpritePose& pose, int shakeX, int shakeY, unsigned int color) {
-	if (pose.texture < 0)
-		return false;
-	const int h = (int)(kPlayerFrameSize * kPlayerDrawScale);
-	const int w = (int)(pose.sourceWidth * kPlayerDrawScale);
-	const int px = (int)(x + kPlayerHalfWidth - pose.anchorX * kPlayerDrawScale) + shakeX;
-	const int py = (int)(y + kPlayerHeight - h) + shakeY;
-	const int left = pose.flip ? px + w : px, right = pose.flip ? px : px + w;
-	Novice::DrawQuad(left, py, right, py, left, py + h, right, py + h, pose.frame * pose.sourceWidth, 0, pose.sourceWidth, kPlayerFrameSize, pose.texture, color);
-	return true;
-}
-void ArmCounter(PlayerState& state) {
-	state.counterArmed = true;
-	state.counterWindowTimer = kJustCounterWindow;
-	state.counterCooldown = kCounterRetryCooldown;
-}
+	void ArmCounter(PlayerState& state) {
+		state.counterArmed = true;
+		state.counterWindowTimer = kJustCounterWindow;
+		state.counterCooldown = kCounterRetryCooldown;
+	}
 } // namespace
 
 void ResetPlayer(Player& player, float x, int hp) { player = { x, kGroundY - kPlayerHeight, 1, 0.0f, true, hp, 0, 0 }; }
@@ -147,8 +166,8 @@ bool UpdatePlayerCounterWindow(PlayerState& state, int hitStopTimer, bool canCou
 	return justWindow;
 }
 bool PlayerResourcesReady() {
-	const char* paths[] = {"./Resources/images/Player/player_idel.png",   "./Resources/images/Player/player_idel_L.png", "./Resources/images/Player/Player_runR.png",    "./Resources/images/Player/Player_runL.png",   "./Resources/images/Player/player_tubazeri.png",
-	                       "./Resources/images/Player/player_attckL.png", "./Resources/images/Player/player_attckR.png", "./Resources/images/Player/player_attck2R.png", "./Resources/images/Player/player_attck2L.png"};
+	const char* paths[] = { "./Resources/images/Player/player_idel.png",   "./Resources/images/Player/player_idel_L.png", "./Resources/images/Player/Player_runR.png",    "./Resources/images/Player/Player_runL.png",   "./Resources/images/Player/player_tubazeri.png",
+						   "./Resources/images/Player/player_attckL.png", "./Resources/images/Player/player_attckR.png", "./Resources/images/Player/player_attck2R.png", "./Resources/images/Player/player_attck2L.png" };
 	bool ready = true;
 	for (const char* path : paths)
 		if (ResourceManager::LoadTexture(path) < 0)
@@ -174,6 +193,7 @@ bool UpdatePlayer(PlayerState& state, const PlayerInput& input, PlayerAttackMode
 	if (state.swordSwingTimer == 0 && !state.swordRequest) {
 		if (state.swordComboQueued && state.swordComboStage < 3 && state.normalSwordActive) {
 			++state.swordComboStage;
+			PlayPlayerSE(state.swordComboStage == 3 ? PlayerSE::Kick : PlayerSE::Attack);
 			state.swordSwingTimer = kSwordSwingFrames;
 			state.swordHitBoss = false; // 各段で一度だけ命中
 			if (mode == PlayerAttackMode::CombinedCounter)
@@ -189,6 +209,7 @@ bool UpdatePlayer(PlayerState& state, const PlayerInput& input, PlayerAttackMode
 	if (state.swordRequest) {
 		state.swordSwingTimer = kSwordSwingFrames;
 		state.normalSwordActive = state.normalSwordRequest;
+		if (state.normalSwordActive) PlayPlayerSE(state.swordComboStage == 3 ? PlayerSE::Kick : PlayerSE::Attack);
 		state.swordHitBoss = false;
 	}
 	state.swordRequest = false;
@@ -212,6 +233,7 @@ bool UpdatePlayer(PlayerState& state, const PlayerInput& input, PlayerAttackMode
 	if (state.jumpRequest && state.dashTimer == 0 && state.player.jumpCount < kMaxJumpCount) {
 		state.player.velocityY = state.player.jumpCount == 0 ? kJumpPower : kSecondJumpPower;
 		++state.player.jumpCount;
+		PlayPlayerSE(PlayerSE::Jump);
 		state.player.onGround = false;
 		state.dashRequest = false; // 同時入力時はジャンプを優先する。
 	}
@@ -233,6 +255,7 @@ bool UpdatePlayer(PlayerState& state, const PlayerInput& input, PlayerAttackMode
 		state.dashDirX = inputDashX / dashLength;
 		state.dashDirY = inputDashY / dashLength;
 		state.dashTimer = kDashDuration;
+		PlayPlayerSE(PlayerSE::Dash);
 		state.dashCooldown = kDashCooldown;
 		state.dashWave = { state.player.x + kPlayerHalfWidth, state.player.y + kPlayerHalfHeight, kDashWaveFrames };
 		// 空中ダッシュ開始時に落下速度をリセット。
