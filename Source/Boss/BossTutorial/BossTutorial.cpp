@@ -311,18 +311,12 @@ void Draw(const State& tutorial, const GameState& gameState) {
 	Novice::DrawBox(0, (int)kGroundY + shakeY, kWidth, kHeight - (int)kGroundY, 0.0f, 0x394653FF, kFillModeSolid);
 	Novice::DrawBox(0, (int)kGroundY + shakeY, kWidth, 4, 0.0f, 0xA0B5C8FF, kFillModeSolid);
 
-	Novice::ScreenPrintf(30, 30, "TUTORIAL AREA : %d / %d", area + 1, kTutorialAreaCount);
-	Novice::ScreenPrintf(30, 58, "A/D: MOVE  SPACE: JUMP  SHIFT: DASH  H: SWORD  J: COUNTER");
 	if (area == AREA_SANDBAG) {
 		if (enemy.alive) {
-			Novice::ScreenPrintf(30, 86, "Defeat the training target first.");
 		} else {
-			Novice::ScreenPrintf(30, 86, "TARGET CLEARED! Move to the RIGHT EDGE.");
 		}
 	} else {
-		Novice::ScreenPrintf(30, 86, "Defeat the wandering samurai.");
 	}
-	Novice::ScreenPrintf(30, 114, "PLAYER HP : %d", gameState.player.hp);
 
 	// プレイヤーのダッシュ残像・衝撃波・蹴り波を共通描画する。
 	DrawPlayerDashEffects(gameState, shakeX, shakeY);
@@ -364,7 +358,6 @@ void Draw(const State& tutorial, const GameState& gameState) {
 			Novice::DrawBox(x + 134, y + 204, 42, 52, 0.0f, 0x242630FF, kFillModeSolid); // 右袴
 			Novice::DrawBox(x + 124, y + 112, 8, 84, 0.0f, 0xA43B32FF, kFillModeSolid); // 帯
 		}
-		Novice::ScreenPrintf((int)enemy.x + shakeX, (int)enemy.y - 35 + shakeY, "HP: %d / %d", enemy.hp, kTutorialEnemyMaxHP);
 
 	}
 

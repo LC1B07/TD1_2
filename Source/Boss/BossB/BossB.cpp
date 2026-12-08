@@ -370,7 +370,6 @@ namespace BossB::DragonDetail {
 			DrawBreathCircleSprite(breathCircleTexture, sx + shakeX, sy + shakeY, (float)(mouthRadius + 12), WithAlpha(0xFFA81A00u, 75 + (int)(charge * 65)));
 			DrawBreathCircleSprite(breathCircleTexture, sx + shakeX, sy + shakeY, (float)mouthRadius, 0xFFD738FFu);
 			DrawBreathCircleSprite(breathCircleTexture, sx + shakeX, sy + shakeY, (float)(mouthRadius / 2), 0xFFFAC5FFu);
-			Novice::ScreenPrintf(430, 105, "DRAGON BREATH WARNING!");
 			return;
 		}
 
@@ -444,7 +443,6 @@ namespace BossB::DragonDetail {
 				}
 			}
 		}
-		Novice::ScreenPrintf(510, 105, "DRAGON BREATH!");
 	}
 
 	// maru.png (64x64) を加算合成で重ねるブレス専用の発光演出。
@@ -1749,7 +1747,6 @@ bool justWindow = false;
 					bossIdleFrame = (bossIdleFrame + 1) % kBossIdleFrameCount;
 				}
 			}
-			Novice::ScreenPrintf(870, 60, "BOSS BATTLE");
 			// ジャンプ用の地面を描画する。
 			// 画像の地面部分（896～1080px）を当たり判定の高さkGroundYに合わせる。
 			// 下端まで拡縮し、画面シェイクにも追従させる。
@@ -1908,7 +1905,6 @@ bool justWindow = false;
 					int lineOffset = offset * (int)(kChargeHeight * 0.5f);
 					Novice::DrawLine(0, (int)yLeft + lineOffset + shakeY, kWidth, (int)yRight + lineOffset + shakeY, offset == 0 ? WithAlpha(0x42BFFF00u, 80 + pulse * 5) : 0xA0E8FFFFu);
 				}
-				Novice::ScreenPrintf(500, 110, "DRAGON CHARGE WARNING!");
 			}
 			if (charge.phase == CHARGE_RUSH) {
 				const float cx = charge.x + kChargeWidth * 0.5f + shakeX;
@@ -1990,7 +1986,6 @@ bool justWindow = false;
 					Novice::DrawBox(cx + 12, cy + 14, (int)kChargeWidth - 24,
 						(int)kChargeHeight - 28, rotation, 0xED7780FFu, kFillModeSolid);
 					if (charge.phase == CHARGE_DOWN) {
-						Novice::ScreenPrintf(cx + 65, cy - 28, "DOWN! %d", (kChargeDownFrames - charge.timer + 59) / 60);
 					}
 				}
 				// 着地の土煙：最大16個の楕円だけで描画負荷を抑える。
@@ -2008,7 +2003,6 @@ bool justWindow = false;
 			if (charge.hitFlash > 0)
 				
 			if (swordHitFlashTimer > 0)
-				Novice::ScreenPrintf(560, 190, "SWORD HIT!");
 
 			// 龍のしっぽ：画像のみ描画。拘束中はプレイヤー側の専用画像を使用する。
 			if (wire.phase == WIRE_WARNING) {
@@ -2023,7 +2017,6 @@ bool justWindow = false;
 				int pulse = (wire.timer % 12) * 2;
 				Novice::DrawEllipse(gx, gy, 30 + pulse, 10 + pulse / 3, 0.0f, WithAlpha(0xFF9CD8FFu, 140), kFillModeSolid);
 				Novice::DrawEllipse(gx, gy, 40 + pulse, 16 + pulse / 3, 0.0f, 0xFFCBD8FFu, kFillModeWireFrame);
-				Novice::ScreenPrintf(540, 125, "TAIL WARNING!");
 			}
 			if (wire.phase == WIRE_WARNING || wire.phase == WIRE_FLYING || wire.phase == WIRE_CLASH) {
 				int ax = (int)wire.groundX + shakeX;
@@ -2060,7 +2053,6 @@ bool justWindow = false;
 				int elapsed = 30 - wireEscapeEffect;
 				int radius = 20 + elapsed * 9;
 				Novice::DrawEllipse(cx, cy, radius, radius, 0.0f, WithAlpha(0x9CEFFFFFu, wireEscapeEffect * 8), kFillModeWireFrame);
-				Novice::ScreenPrintf(530, 200, "CLASH WIN!");
 			}
 			// 突進予告中と落雷前は着弾地点に金色の予告リングを表示する。
 			if (rushLightningReady && (charge.phase == CHARGE_WARNING || charge.phase == CHARGE_LEAVE || charge.phase == CHARGE_RUSH)) {
@@ -2093,7 +2085,6 @@ bool justWindow = false;
 			}
 
 			if (dashDodgeEffect > 0) {
-				Novice::ScreenPrintf(520, 240, "DASH DODGE!");
 				Novice::DrawEllipse(
 					(int)(player.x + kPlayerHalfWidth) + shakeX, (int)(player.y + kPlayerHalfHeight) + shakeY, 40, 48, 0.0f, WithAlpha(0x78EFFFFFu, dashDodgeEffect * 11), kFillModeWireFrame);
 			}
@@ -2133,7 +2124,6 @@ bool justWindow = false;
 					Novice::DrawEllipse((int)cx, (int)cy, r, r, 0.0f, WithAlpha(0xFFD34AFFu, 185), kFillModeSolid);
 				}
 				Novice::SetBlendMode(kBlendModeNormal);
-				Novice::ScreenPrintf(850, 120, "GIANT MAGIC CHARGE!");
 			}
 			// ボスの弾（巨大魔力球は金色、反射後は青い加算発光）
 			for (int i = 0; i < kMaxBullets; ++i) {
@@ -2223,23 +2213,14 @@ bool justWindow = false;
 			if (wire.phase == WIRE_CLASH) {
 				Novice::DrawBox(760, 400, 400, 24, 0.0f, 0x252535FFu, kFillModeSolid);
 				Novice::DrawBox(760, 400, 400 * wire.clashPower / kClashGoal, 24, 0.0f, 0x55CFFFFFu, kFillModeSolid);
-				Novice::ScreenPrintf(760, 365, "CLASH! CLICK / H / R2 REPEATEDLY");
-				Novice::ScreenPrintf(760, 430, "TIME %.1f", (kClashFrames - wire.timer) / 60.0f);
 			}
 			// 全画面フラッシュは最前面。徐々に透明にして視界を戻す。
 			if (specialFlashTimer > 0) {
 				int alpha = 165 * specialFlashTimer / kDashCounterFlashFrames;
 				Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0xE8FFFFFFu, alpha), kFillModeSolid);
 			}
-			Novice::ScreenPrintf(30, 30, "A/D : MOVE  SPACE : DOUBLE JUMP  SHIFT : DASH  H / CLICK : ATTACK / COUNTER");
-			Novice::ScreenPrintf(30, 55, "H PRESS : 8F COUNTER WINDOW");
 			if (justWindow)
-				Novice::ScreenPrintf(30, 105, "JUST COUNTER WINDOW");
-			Novice::ScreenPrintf(30, 155, "AIR DASH: HOLD W (UP) / S (DOWN) + SHIFT");
-			Novice::ScreenPrintf(30, 180, "WIRE: CLICK / H WHEN THE RING TURNS BLUE!");
-			Novice::ScreenPrintf(30, 205, "DASH: INVINCIBLE VS BREATH / WIRE / BULLETS");
 			if (counterEffect.timer > 0 && counterEffect.enhanced)
-				Novice::ScreenPrintf(475, 100, "DASH JUST COUNTER!");
 			// カウンター文字は画面演出・プレイヤーより前面に描画する。
 			DrawCounterText(counterText, parryTexture, perfectTexture, breakTexture);
 			// プレイヤーHPゲージ（画面左下に固定）
@@ -2248,7 +2229,6 @@ bool justWindow = false;
 			if (player.hp > 0) {
 				Novice::DrawBox(33, 993, 400 * player.hp / kPlayerMaxHP, 24, 0.0f, player.hp <= 25 ? 0xEF5050FFu : 0x45BCEAFFu, kFillModeSolid);
 			}
-			Novice::ScreenPrintf(33, 965, "PLAYER HP %d / %d", player.hp, kPlayerMaxHP);
 			// ボスHPゲージ：画面上部に固定し、画面シェイクの影響を受けない。
 			if (bossIntroTimer >= kBossIntroMoveEnd && defeatTimer < 0) {
 				const int hpBarX = 560;
@@ -2265,8 +2245,6 @@ bool justWindow = false;
 				if (boss.hp > 0) {
 					Novice::DrawBox(hpBarX, hpBarY, (int)(hpBarWidth * hpRatio), hpBarHeight, 0.0f, 0xD83C52FFu, kFillModeSolid);
 				}
-				Novice::ScreenPrintf(hpBarX + 330, hpBarY + 4, "HP %d / %d", boss.hp, maxHP);
-				Novice::ScreenPrintf(hpBarX, hpBarY + 32, "PHASE %d / 2", bossPhase);
 			} // 登場後にHPゲージを表示
 
 			if (defeatTimer >= 0) {
@@ -2280,7 +2258,6 @@ bool justWindow = false;
 					Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f,
 						WithAlpha(0x151826FFu, a), kFillModeSolid);
 					// ScreenPrintfは透明度を指定できないため文字は固定表示。
-					Novice::ScreenPrintf(920, 510, "CLEAR");
 				}
 			}
 
@@ -2292,8 +2269,6 @@ bool justWindow = false;
 				if (elapsed >= 55 && elapsed < 70) {
 					Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0xFFB0A000u, (70 - elapsed) * 12), kFillModeSolid);
 				}
-				Novice::ScreenPrintf(850, 510, "DRAGON AWAKENING");
-				Novice::ScreenPrintf(890, 540, "PHASE 2");
 			}
 		}
 	};
@@ -2348,8 +2323,6 @@ namespace BossB::HitEffect {
 				}
 				Novice::SetBlendMode(kBlendModeNormal);
 			}
-			Novice::ScreenPrintf(static_cast<int>(fmaxf(0.0f, fminf(x - 20.0f, 1840.0f))),
-				static_cast<int>(fmaxf(0.0f, y - 35.0f - age * 1.5f)), "%d", hit.damage);
 		}
 	}
 	void DrawSpriteFlash(int x, int y, int srcX, int width, int height, int texture, float scaleX, float scaleY) {

@@ -1,4 +1,4 @@
-
+﻿
 #include "../Scene/scene.h"
 
 #include "../Controller/Controller.h"
@@ -38,12 +38,10 @@ void DrawMenuButton(int x, int y, const char* label, bool selected, int labelTex
 		Novice::DrawSprite(x + (buttonWidth - 160) / 2, y, labelTexture, 0.8f, 0.8f, 0.0f, 0xFFFFFFFFu);
 	}
 	else {
-		Novice::ScreenPrintf(x + 95, y + 32, "%s", label);
 	}
 
 	// 選択マーク
 	if (selected) {
-		Novice::ScreenPrintf(x + 25, y + 32, ">");
 	}
 }
 
@@ -231,30 +229,22 @@ void DrawTitleScene(int titleSelection) {
 		Novice::DrawSprite(810, 970, choiceTexture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
 	}
 	else {
-		Novice::ScreenPrintf(380, 980, "A / D : SELECT    ENTER : GO");
 	}
 }
 
 // ゲームオーバー描画
 void DrawGameOverScene() {
-	Novice::ScreenPrintf(540, 330, "GAME OVER");
-	Novice::ScreenPrintf(490, 390, "Press ENTER to change scene");
 }
 
 // クリア描画
 void DrawClearScene() {
-	Novice::ScreenPrintf(540, 330, "GAME CLEAR");
-	Novice::ScreenPrintf(490, 390, "Press ENTER to change scene");
 }
 
 // クレジット描画
 void DrawCreditsScene() {
 
-	Novice::ScreenPrintf(590, 220, "CREDITS");
 
-	Novice::ScreenPrintf(490, 350, "Created by: (your name)");
 
-	Novice::ScreenPrintf(480, 470, "ENTER を 押して タイトル に 戻る");
 }
 
 // ボス選択（A / D または十字キー、Enter で決定）
@@ -276,8 +266,6 @@ void UpdateBossSelectScene(Scene& currentScene, int& selection, const char keys[
 }
 
 void DrawBossSelectScene(int selection) {
-	Novice::ScreenPrintf(830, 240, "SELECT BOSS");
 	DrawMenuButton(480, 480, "BOSS A - ONI", selection == 0);
 	DrawMenuButton(1060, 480, "BOSS B - DRAGON", selection == 1);
-	Novice::ScreenPrintf(720, 680, "A / D : SELECT  ENTER : DECIDE  BACKSPACE : TITLE");
 }

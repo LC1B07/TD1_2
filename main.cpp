@@ -164,8 +164,6 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		case SCENE_BGM:
 
 			UpdateOtherScene(currentScene, keys, preKeys);
-			Novice::ScreenPrintf(10, 10, "BGM SETTINGS");
-			Novice::ScreenPrintf(10, 50, "Press ENTER to return to TITLE");
 
 			break;
 

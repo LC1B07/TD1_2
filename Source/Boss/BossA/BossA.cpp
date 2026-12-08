@@ -820,7 +820,6 @@ UpdateEffectTimers(state);
 			const int y = (int)Clamp(boss.y - 80.0f + sy, 0.0f, kGroundY - 50.0f);
 			const int total = preparing ? GetWindup(boss) : kJumpAirFrames;
 			const int bar = (int)Clamp(boss.stateTimer * 150.0f / total, 0.0f, 150.0f);
-			Novice::ScreenPrintf(cx - 70, y, "JUMP! SHOCKWAVE!");
 			Novice::DrawBox(cx - 75, y + 23, 150, 10, 0.0f, 0x363A4DFFu, kFillModeSolid);
 			Novice::DrawBox(cx - 75, y + 23, bar, 10, 0.0f, 0xFFD34DFFu, kFillModeSolid);
 			return;
@@ -852,7 +851,6 @@ UpdateEffectTimers(state);
 
 			const int cx = (int)(boss.x + kOniWidth * 0.5f) + sx;
 			const int y = (int)Clamp(boss.y - 80.0f + sy, 0.0f, kGroundY - 50.0f);
-			Novice::ScreenPrintf(cx - 48, y, "%s", label);
 			Novice::DrawBox(cx - 75, y + 23, 150, 10, 0.0f, 0x363A4DFFu, kFillModeSolid);
 			Novice::DrawBox(cx - 75, y + 23, remainingBar, 10, 0.0f, color, kFillModeSolid);
 		}
@@ -924,10 +922,8 @@ UpdateEffectTimers(state);
 		Novice::DrawEllipse((int)club.tipX + sx, (int)club.tipY + sy, drawRadius, drawRadius, 0.0f, 0x727985FFu, kFillModeSolid);
 
 		if (boss.state == OniState::Down) {
-			Novice::ScreenPrintf(x + (int)(kOniWidth * 0.5f) - 20, y - 65, "DOWN!");
 		}
 		else if (boss.state == OniState::Recovery) {
-			Novice::ScreenPrintf(x + (int)(kOniWidth * 0.5f) - 20, y - 50, "OPEN!");
 		}
 	}
 
@@ -954,21 +950,14 @@ UpdateEffectTimers(state);
 		);
 
 		// UI描画
-		Novice::ScreenPrintf(30, 24, "BOSS A - ONI");
-		Novice::ScreenPrintf(30, 50, "PLAYER HP : %d / %d", state.player.hp, kPlayerMaxHp);
-		Novice::ScreenPrintf(30, 76, "ONI HP    : %d / %d", state.boss.hp, kOniMaxHp);
 
 		Novice::DrawBox(30, 100, 400, 14, 0.0f, 0x333333FFu, kFillModeSolid);
 		Novice::DrawBox(30, 100, 400 * state.boss.hp / kOniMaxHp, 14, 0.0f, 0xC94444FFu, kFillModeSolid);
 
 		if (state.boss.isEnraged)
-			Novice::ScreenPrintf(460, 76, "ENRAGED");
 		if (state.boss.state == OniState::Down)
-			Novice::ScreenPrintf(170, 120, "DOWN: %.1fs / DAMAGE 350", state.boss.stateTimer / 60.0f);
 		if (state.boss.isEnraged && state.boss.attack == OniAttack::Charge && (state.boss.state == OniState::Telegraph || state.boss.state == OniState::Attack))
-			Novice::ScreenPrintf(460, 100, "CHARGE %d / 3", state.boss.chargeCount);
 		if (state.boss.attack == OniAttack::JumpSlam && (state.boss.state == OniState::Telegraph || state.boss.state == OniState::Attack))
-			Novice::ScreenPrintf(460, 100, "JUMP SLAM %d / %d", state.boss.jumpCount, state.boss.isEnraged ? 3 : 1);
 
 		// 地面
 		Novice::DrawBox(0, (int)kGroundY + sy, kWidth, 6, 0.0f, 0x53627CFFu, kFillModeSolid);
@@ -998,7 +987,6 @@ UpdateEffectTimers(state);
 					const float inner = 150.0f + ((i * 37 + elapsed * 11) % 100);
 					Novice::DrawLine(cx + (int)(cosf(a) * inner), cy + (int)(sinf(a) * inner), cx + (int)(cosf(a) * 2400), cy + (int)(sinf(a) * 2400), 0xFFB0A099u);
 				}
-				Novice::ScreenPrintf(kWidth / 2 - 80, 250, "ROAR!!");
 			}
 		}
 
@@ -1017,18 +1005,14 @@ if (state.boss.state == OniState::Clash) {
 			const float contactX = club.x + (club.tipX - club.x) * 0.8f;
 			const float contactY = club.y + (club.tipY - club.y) * 0.8f;
 			Novice::DrawEllipse((int)contactX + sx, (int)contactY + sy, 12, 12, 0.0f, 0xFFDC55FFu, kFillModeWireFrame);
-			Novice::ScreenPrintf(kWidth / 2 - 100, 220, "CLASH! CLICK RAPIDLY!");
 			Novice::DrawBox(kWidth / 2 - 150, 250, 300, 20, 0.0f, 0x333333FFu, kFillModeSolid);
 			Novice::DrawBox(kWidth / 2 - 150, 250, 300 * state.boss.clashClicks / kClashRequiredClicks, 20, 0.0f, 0xFFD060FFu, kFillModeSolid);
 			Novice::DrawBox(kWidth / 2 - 150, 280, 300 * state.boss.stateTimer / kClashFrames, 8, 0.0f, 0x77CFFFFFu, kFillModeSolid);
-			Novice::ScreenPrintf(kWidth / 2 - 50, 300, "%d / %d", state.boss.clashClicks, kClashRequiredClicks);
 		}
 
 		if (state.swordHitFlashTimer > 0) {
-			Novice::ScreenPrintf(30, 177, "ATTACK HIT!");
 		}
 		if (state.counterEffect.timer > 0) {
-			Novice::ScreenPrintf(30, 205, "COUNTER SUCCESS!");
 		}
 
 		// 命中位置に固定された数値を上へ浮かせる。複数ヒットも個別表示。
@@ -1038,14 +1022,9 @@ if (state.boss.state == OniState::Clash) {
 			int digits = 1;
 			for (int value = popup.damage; value >= 10; value /= 10)
 				++digits;
-			Novice::ScreenPrintf((int)Clamp(popup.x + sx - digits * 4.0f, 0.0f, kWidth - digits * 8.0f), (int)Clamp(popup.y + sy, 0.0f, kHeight - 16.0f), "%d", popup.damage);
 		}
 
 		// 操作案内（地面より下に置く）
-		Novice::ScreenPrintf(30, (int)kGroundY + 44, "A/D: MOVE   SPACE: DOUBLE JUMP   SHIFT: DASH");
-		Novice::ScreenPrintf(30, (int)kGroundY + 74, "LEFT CLICK / H: ATTACK / CLASH");
-		Novice::ScreenPrintf(30, (int)kGroundY + 104, "ORANGE: OVERHEAD  PURPLE: SWEEP  RED: CHARGE  YELLOW: JUMP SLAM");
-		Novice::ScreenPrintf(30, (int)kGroundY + 134, "Clash with the club! Dodge charges and jump over shockwaves.");
 
 		if (state.specialFlashTimer > 0) {
 			Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0xD8FAFF00u, 150 * state.specialFlashTimer / kDashCounterFlashFrames), kFillModeSolid);
