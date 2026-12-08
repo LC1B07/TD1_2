@@ -62,6 +62,9 @@ namespace ResourceManager {
 		};
 		for (const char* path : dragonImages) LoadTexture(path);
 
+		// チュートリアル画像
+		LoadTexture("./Resources/images/Tutorial/PunchingBag.png");
+
 		// プレイヤー画像
 		const char* playerImages[] = {
 			"./Resources/images/Player/player_attck2L.png",
