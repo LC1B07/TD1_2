@@ -130,6 +130,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 	int titleSelection = 0;
 	int bossSelection = 0;
+	const int resultFadeFrames = 60;
+	int resultFadeTimer = 0;
+	int resultSelection = 0; // リザルトの選択位置
+	Scene retryScene = SCENE_BOSS_SELECT; // 直前の戦闘シーン
 
 	// シーンごとに状態を分離。既存stateはチュートリアル専用。
 	GameState state = {};
@@ -269,16 +273,24 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 			switch (currentScene) {
 			case SCENE_TUTORIAL:
+				retryScene = SCENE_TUTORIAL;
 				BossTutorial::Reset(tutorialState, state);
 				break;
 			case SCENE_BOSS_A:
+				retryScene = SCENE_BOSS_A;
 				BossA::Reset(oniState);
 				break;
 			case SCENE_BOSS_B:
+				retryScene = SCENE_BOSS_B;
 				BossB::Reset(dragonState);
 				break;
 			case SCENE_BOSS_SELECT:
 				bossSelection = 0;
+				break;
+			case SCENE_CLEAR:
+			case SCENE_GAMEOVER:
+				resultSelection = 0; // 入場時に先頭を選択
+				resultFadeTimer = 0; // 毎回フェードインを再生
 				break;
 			default:
 				break;
@@ -363,17 +375,21 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			break;
 
 		case SCENE_CLEAR:
-			DrawClearScene();
-			if (keys[DIK_RETURN] && !preKeys[DIK_RETURN]) {
-				currentScene = SCENE_TITLE;
+			if (resultFadeTimer >= resultFadeFrames) {
+				UpdateResultScene(currentScene, resultSelection, retryScene, keys, preKeys);
 			}
+			DrawClearScene(resultSelection);
+			DrawResultFade(resultFadeTimer, resultFadeFrames);
+			if (resultFadeTimer < resultFadeFrames) ++resultFadeTimer;
 			break;
 
 		case SCENE_GAMEOVER:
-			DrawGameOverScene();
-			if (keys[DIK_RETURN] && !preKeys[DIK_RETURN]) {
-				currentScene = SCENE_TITLE;
+			if (resultFadeTimer >= resultFadeFrames) {
+				UpdateResultScene(currentScene, resultSelection, retryScene, keys, preKeys);
 			}
+			DrawGameOverScene(resultSelection);
+			DrawResultFade(resultFadeTimer, resultFadeFrames);
+			if (resultFadeTimer < resultFadeFrames) ++resultFadeTimer;
 			break;
 
 		default:
