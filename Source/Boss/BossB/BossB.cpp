@@ -11,8 +11,7 @@
 
 // 友達のmain.cppから龍戦専用の定数・型・関数を移植。
 // PlayerStateは共通、Boss/Bulletは龍専用。
-namespace BossB {
-namespace DragonDetail {
+namespace BossB::DragonDetail {
 	// ボスは画面右端に固定し、画面の高さ全体を覆う大型の矩形にする。
 	const float kBossWidth = 450.0f;
 	const float kBossHeight = 1080.0f;
@@ -590,23 +589,23 @@ namespace DragonDetail {
 	}
 
 	struct Battle : PlayerState {
-		const int dragonRoar = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/UMA_scream.mp3");
+		const int dragonRoar = ResourceManager::LoadAudio("./Resources/UMA_scream.mp3");
 		const float kDragonRoarVolume = 0.8f;
 		// ブレス発射音：複数のブレスで共通の再生ハンドルを使用する。
-		const int dragonBreathSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/dragon_breath1.mp3");
+		const int dragonBreathSE = ResourceManager::LoadAudio("./Resources/dragon_breath1.mp3");
 		const float kDragonBreathVolume = 0.7f;
 		int dragonBreathVoice = -1;
 		bool wasBreathFiring = false;
 		// 落雷の瞬間に再生する効果音（ループなし）
-		const int lightningSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/small_explosion2.mp3");
+		const int lightningSE = ResourceManager::LoadAudio("./Resources/small_explosion2.mp3");
 		const float kLightningSEVolume = 0.5f;
 		// 突進開始時に一度だけ再生する効果音。
-		const int dragonRushSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu_tosin.mp3");
+		const int dragonRushSE = ResourceManager::LoadAudio("./Resources/ryu_tosin.mp3");
 		const float kDragonRushVolume = 0.6f;
 		int dragonRushVoice = -1;
 		bool wasDragonRushing = false;
 		// しっぽの薙ぎ払い開始時に再生する拘束攻撃音。
-		const int dragonBindSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu_kousoku.mp3");
+		const int dragonBindSE = ResourceManager::LoadAudio("./Resources/ryu_kousoku.mp3");
 		const float kDragonBindVolume = 0.8f;
 		int dragonBindVoice = -1;
 		bool wasDragonBinding = false;
@@ -625,7 +624,7 @@ namespace DragonDetail {
 		int defeatTimer = -1;
 		DragonCharge defeatCharge = {};
 		bool defeatRushImage = false;
-		BossB::Result result = BossB::Result::Fighting;
+		Result result = Result::Fighting;
 		static constexpr int kDefeatFrames = 300;
 		static constexpr float kBossIdleDrawX = 1490.0f, kBossIdleScaleX = 0.25f;
 
@@ -704,6 +703,8 @@ namespace DragonDetail {
 		CounterEffect counterEffect = {};
 		CounterTextEffect counterText = {};
 		int bossFlash = 0;
+		// 龍への命中演出。連続命中でも別々に表示する。
+		HitEffect::State hitEffect = {};
 		int hitStopTimer = 0;              // 残りヒットストップ時間（実フレーム）
 		int slowTimer = 0;                 // 残りスロー時間（実フレーム）
 		float gameFrameAccumulator = 0.0f; // 0.25倍速でも更新を正しく間引くための蓄積値
@@ -745,8 +746,9 @@ namespace DragonDetail {
 		bool justWindow = false;
 		Battle() { ResetBossBattle(player, boss, bullets); }
 		void Update(const char rawKeys[], const char rawPreKeys[], bool leftMousePressed, bool rightMousePressed) {
-			if (result != BossB::Result::Fighting) return;
+			if (result != Result::Fighting) return;
 			++giantGlowFrame;
+			HitEffect::Update(hitEffect);
 			// 登場アニメーションは実フレームで更新。ヒットストップ中も止めない。
 			for (int i = 0; i < kMaxBullets; ++i) {
 				if (bullets[i].active && bullets[i].giant && bullets[i].appearanceTimer < kGiantAppearFrames) {
@@ -772,7 +774,7 @@ namespace DragonDetail {
 			else if (defeatTimer >= 0) {
 				++defeatTimer;
 				UpdatePlayerAfterVictory(player);
-				if (defeatTimer >= kDefeatFrames) result = BossB::Result::Cleared;
+				if (defeatTimer >= kDefeatFrames) result = Result::Cleared;
 			}
 			else if (awakeningTimer > 0) {
 				// 覚醒中は戦闘を停止し、HPを徐々に回復する。
@@ -1309,6 +1311,7 @@ namespace DragonDetail {
 						wireEscapeEffect = 30;
 						counterCooldown = 0;
 						counterEffect = { wire.x, wire.y, 30, true };
+						HitEffect::Add(hitEffect, wire.x, wire.y, 50, hitStopTimer, shakeTimer, shakeTotalFrames, shakeMaxPower);
 						boss.hp -= 50;
 						if (boss.hp < 0)
 							boss.hp = 0;
@@ -1378,9 +1381,10 @@ namespace DragonDetail {
 					const bool swordHitActive = normalSwordActive && swordSwingTimer <= kSwordHitStart && swordSwingTimer >= kSwordHitEnd;
 					if (swordHitActive && !swordHitBoss) {
 						// ダウン中の龍は、画面右端の通常ボスではなく落下した位置で判定。
-						const bool hitDownDragon = charge.phase == CHARGE_DOWN && IsSwordHitTarget(*this, static_cast<float>(dragonDownX), static_cast<float>(dragonDownY), static_cast<float>(kDragonDownWidth), static_cast<float>(kDragonDownHeight));
+						float hitX = player.x + kPlayerHalfWidth, hitY = player.y + kPlayerHalfHeight;
+						const bool hitDownDragon = charge.phase == CHARGE_DOWN && IsSwordHitTarget(*this, static_cast<float>(dragonDownX), static_cast<float>(dragonDownY), static_cast<float>(kDragonDownWidth), static_cast<float>(kDragonDownHeight), &hitX, &hitY);
 						const bool hitStandingDragon = charge.phase != CHARGE_LEAVE && charge.phase != CHARGE_RUSH && charge.phase != CHARGE_FALL && charge.phase != CHARGE_DOWN &&
-							charge.phase != CHARGE_GETUP && IsSwordHitTarget(*this, kBossIdleDrawX, 0, charge.phase == CHARGE_WARNING && chargePrepTexture >= 0 ? 450.0f : kBossIdleFrameWidth * kBossIdleScaleX, kBossIdleFrameHeight);
+							charge.phase != CHARGE_GETUP && IsSwordHitTarget(*this, kBossIdleDrawX, 0, charge.phase == CHARGE_WARNING && chargePrepTexture >= 0 ? 450.0f : kBossIdleFrameWidth * kBossIdleScaleX, kBossIdleFrameHeight, &hitX, &hitY);
 						if (hitDownDragon || hitStandingDragon) {
 							if (hitDownDragon) {
 								charge.downHitFlash = 12;
@@ -1388,6 +1392,7 @@ namespace DragonDetail {
 							}
 							// ダウン中は通常の3倍のダメージ
 							const int attackDamage = swordComboStage == 3 ? 20 : swordComboStage == 2 ? 15 : 10;
+							HitEffect::Add(hitEffect, hitX, hitY, hitDownDragon ? attackDamage * 3 : attackDamage, hitStopTimer, shakeTimer, shakeTotalFrames, shakeMaxPower);
 							boss.hp -= hitDownDragon ? attackDamage * 3 : attackDamage;
 							if (boss.hp < 0)
 								boss.hp = 0;
@@ -1516,6 +1521,7 @@ namespace DragonDetail {
 								CircleRect(b.x, b.y, radius, kBossIdleDrawX, 0, charge.phase == CHARGE_WARNING && chargePrepTexture >= 0 ? 450.0f : kBossIdleFrameWidth * kBossIdleScaleX, kBossIdleFrameHeight)))) {
 							b.active = false;
 							// 反射の強さに応じてHPを減らす
+							HitEffect::Add(hitEffect, b.x, b.y, b.reflectLevel == 3 ? 100 : b.reflectLevel == 2 ? 50 : 20, hitStopTimer, shakeTimer, shakeTotalFrames, shakeMaxPower);
 							boss.hp -= b.reflectLevel == 3 ? 100 : b.reflectLevel == 2 ? 50 : 20;
 							if (boss.hp < 0)
 								boss.hp = 0;
@@ -1542,7 +1548,7 @@ namespace DragonDetail {
 				}
 				// 龍のHPが0になったらクリア画面へ
 				if (player.hp <= 0) {
-					result = BossB::Result::GameOver;
+					result = Result::GameOver;
 				}
 				else if (boss.hp <= 0) {
 					if (bossPhase == 1) {
@@ -1601,7 +1607,7 @@ namespace DragonDetail {
 				}
 			}
 			// ブレスが発射中かをまとめて確認し、同時発射でも効果音は1回だけ再生する。
-			const bool breathFiring = result == BossB::Result::Fighting &&
+			const bool breathFiring = result == Result::Fighting &&
 				bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 && awakeningTimer <= 0 &&
 				((breath.waitTimer <= 0 && (breath.phase == BREATH_EXTEND || breath.phase == BREATH_HOLD)) ||
 					(breathSecond.waitTimer <= 0 && (breathSecond.phase == BREATH_EXTEND || breathSecond.phase == BREATH_HOLD)) ||
@@ -1617,7 +1623,7 @@ namespace DragonDetail {
 			wasBreathFiring = breathFiring;
 
 			// 突進中だけ効果音を再生し、パリィ成功や戦闘終了時には停止する。
-			const bool dragonRushing = result == BossB::Result::Fighting &&
+			const bool dragonRushing = result == Result::Fighting &&
 				bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 &&
 				awakeningTimer <= 0 && charge.phase == CHARGE_RUSH;
 			if (dragonRushing && !wasDragonRushing && dragonRushSE >= 0) {
@@ -1630,7 +1636,7 @@ namespace DragonDetail {
 			wasDragonRushing = dragonRushing;
 
 			// 薙ぎ払いから拘束・つばぜり合いまで同じ音を一度だけ再生する。
-			const bool dragonBinding = result == BossB::Result::Fighting &&
+			const bool dragonBinding = result == Result::Fighting &&
 				bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 && awakeningTimer <= 0 &&
 				(wire.phase == WIRE_FLYING || wire.phase == WIRE_CLASH || wire.phase == WIRE_BOUND);
 			if (dragonBinding && !wasDragonBinding && dragonBindSE >= 0) {
@@ -1649,6 +1655,12 @@ namespace DragonDetail {
 			for (int voice : {dragonBreathVoice, dragonRushVoice, dragonBindVoice}) if (voice >= 0) Novice::StopAudio(voice);
 		}
 		void Draw() {
+			// 読み込み失敗時は再取得する（成功済みの画像はそのまま使用）。
+			if (bgTexture < 0) bgTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/haikei.png");
+			if (groundTexture < 0) groundTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/jimen.png");
+			if (moonTexture < 0) moonTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/tuki.png");
+			if (bossIdleTexture < 0) bossIdleTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/ryu.png");
+			if (dragonFlyTexture < 0) dragonFlyTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/ryu_toujou.png");
 
 			// 描画位置だけを揺らす。プレイヤー・弾の座標や当たり判定は変更しない。
 			shakeX = 0;
@@ -1828,6 +1840,10 @@ namespace DragonDetail {
 					Novice::DrawSpriteRect(
 						1490 + introX + (bossIntroTimer < kBossIntroFrames ? shakeX : 0), bossIntroTimer < kBossIntroFrames ? shakeY : 0, bossIdleFrame * kBossIdleFrameWidth, 0, kBossIdleFrameWidth,
 						kBossIdleFrameHeight, bossIdleTexture, 0.25f, 1.0f, 0.0f, bossPhase == 2 ? 0xFF9090FFu : 0xFFFFFFFFu); // 切り出した1920x1080を等倍描画
+					if (bossFlash > 0) {
+						HitEffect::DrawSpriteFlash(1490 + introX, 0, bossIdleFrame * kBossIdleFrameWidth,
+							kBossIdleFrameWidth, kBossIdleFrameHeight, bossIdleTexture, 0.25f, 1.0f);
+					}
 				}
 			}
 
@@ -1959,6 +1975,10 @@ namespace DragonDetail {
 						drawX, drawY + kDragonDownHeight, drawX + kDragonDownWidth, drawY + kDragonDownHeight,
 						frame * kDragonDownWidth, 0, kDragonDownWidth, kDragonDownHeight,
 						dragonDownTexture, WithAlpha(0xFFFFFF00u, downAlpha));
+					if (bossFlash > 0 && charge.phase == CHARGE_DOWN) {
+						HitEffect::DrawQuadFlash(drawX, drawY, frame * kDragonDownWidth,
+							kDragonDownWidth, kDragonDownHeight, dragonDownTexture);
+					}
 				}
 				else if (charge.phase != CHARGE_GETUP) {
 					Novice::DrawBox(cx, cy, (int)kChargeWidth, (int)kChargeHeight,
@@ -2166,6 +2186,8 @@ namespace DragonDetail {
 			}
 			// ボスと弾より手前にカウンターの光を描画
 			DrawCounterEffect(counterEffect, shakeX, shakeY);
+			// 命中位置に金色の火花とダメージ数値を表示する。
+			HitEffect::Draw(hitEffect, shakeX, shakeY);
 			// 強化反射弾がボスに当たった際の青白い爆発
 			if (specialImpactTimer > 0) {
 				int elapsed = kDashCounterImpactFrames - specialImpactTimer;
@@ -2237,7 +2259,8 @@ namespace DragonDetail {
 			if (bgTexture < 0 || groundTexture < 0 || moonTexture < 0 || parryTexture < 0 || perfectTexture < 0 || breakTexture < 0 || bossIdleTexture < 0 || chargePrepTexture < 0 || tailTexture < 0 ||
 				tailAttackTexture < 0 || !playerResourcesReady || dragonFlyTexture < 0 || maruTexture < 0 || giantOrbTexture < 0 || breathCircleTexture < 0 || chargeTexture1 < 0 || chargeTexture2 < 0 ||
 				lightningTexture1 < 0 || lightningTexture2 < 0) {
-				Novice::ScreenPrintf(30, 260, "RESOURCE MISSING: Check ./Resources/ and working directory");
+				Novice::ScreenPrintf(30, 260, "RESOURCE MISSING: Check ./Resources/images/Boss_B_Dragon/ and working directory");
+				Novice::ScreenPrintf(30, 285, "BG:%d GROUND:%d MOON:%d DRAGON:%d FLY:%d", bgTexture, groundTexture, moonTexture, bossIdleTexture, dragonFlyTexture);
 			}
 			Novice::ScreenPrintf(30, 30, "A/D : MOVE  SPACE : DOUBLE JUMP  SHIFT : DASH  H / CLICK : ATTACK / COUNTER");
 			Novice::ScreenPrintf(30, 55, "H PRESS : 8F COUNTER WINDOW");
@@ -2313,8 +2336,7 @@ namespace DragonDetail {
 				Novice::ScreenPrintf(30, 80, "SLOW MOTION 25%%");
 		}
 	};
-} // namespace DragonDetail
-} // namespace BossB
+} // namespace BossB::DragonDetail
 
 namespace BossB {
 	State::State() = default;
@@ -2326,9 +2348,58 @@ namespace BossB {
 			Reset(boss);
 		boss.battle->Update(keys, preKeys, leftMousePressed, rightMousePressed);
 	}
-	Result GetResult(const State& boss) { return boss.battle ? boss.battle->result : BossB::Result::Fighting; }
+	Result GetResult(const State& boss) { return boss.battle ? boss.battle->result : Result::Fighting; }
 	void Draw(const State& boss) {
 		if (boss.battle)
 			boss.battle->Draw();
 	}
 } // namespace BossB
+
+namespace BossB::HitEffect {
+	void Add(State& state, float x, float y, int damage, int& hitStopTimer,
+		int& shakeTimer, int& shakeTotalFrames, float& shakeMaxPower) {
+		state.hitPopups[state.hitPopupIndex] = { x, y, damage, 36 };
+		state.hitPopupIndex = (state.hitPopupIndex + 1) % 16;
+		if (hitStopTimer < 3) hitStopTimer = 3;
+		if (shakeTimer < 7) {
+			shakeTimer = shakeTotalFrames = 7;
+			shakeMaxPower = 5.0f;
+		}
+	}
+	void Update(State& state) {
+		for (auto& hit : state.hitPopups) if (hit.timer > 0) --hit.timer;
+	}
+	void Draw(const State& state, int shakeX, int shakeY) {
+		// 命中位置に金色の火花とダメージ数値を表示する。
+		for (const auto& hit : state.hitPopups) {
+			if (hit.timer <= 0) continue;
+			const float age = static_cast<float>(36 - hit.timer);
+			const float x = hit.x + static_cast<float>(shakeX);
+			const float y = hit.y + static_cast<float>(shakeY);
+			if (age < 18.0f) {
+				const int alpha = static_cast<int>(255.0f * (1.0f - age / 18.0f));
+				Novice::SetBlendMode(kBlendModeAdd);
+				for (int i = 0; i < 16; ++i) {
+					const float angle = static_cast<float>(i) * 2.399963f;
+					const float r = 8.0f + age * (3.0f + static_cast<float>(i % 4));
+					Novice::DrawLine(static_cast<int>(x + cosf(angle) * r), static_cast<int>(y + sinf(angle) * r),
+						static_cast<int>(x + cosf(angle) * (r + 18.0f)), static_cast<int>(y + sinf(angle) * (r + 18.0f)), WithAlpha(0xFFCE60FFu, alpha));
+				}
+				Novice::SetBlendMode(kBlendModeNormal);
+			}
+			Novice::ScreenPrintf(static_cast<int>(fmaxf(0.0f, fminf(x - 20.0f, 1840.0f))),
+				static_cast<int>(fmaxf(0.0f, y - 35.0f - age * 1.5f)), "-%d", hit.damage);
+		}
+	}
+	void DrawSpriteFlash(int x, int y, int srcX, int width, int height, int texture, float scaleX, float scaleY) {
+		Novice::SetBlendMode(kBlendModeAdd);
+		Novice::DrawSpriteRect(x, y, srcX, 0, width, height, texture, scaleX, scaleY, 0.0f, WithAlpha(0xFFFFFFFFu, 160));
+		Novice::SetBlendMode(kBlendModeNormal);
+	}
+	void DrawQuadFlash(int x, int y, int srcX, int width, int height, int texture) {
+		Novice::SetBlendMode(kBlendModeAdd);
+		Novice::DrawQuad(x, y, x + width, y, x, y + height, x + width, y + height,
+			srcX, 0, width, height, texture, WithAlpha(0xFFFFFFFFu, 160));
+		Novice::SetBlendMode(kBlendModeNormal);
+	}
+}
