@@ -9,6 +9,9 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 // その他のシーン更新
 void UpdateOtherScene(Scene& currentScene, const char keys[], const char preKeys[]);
 
+// タイトル専用の背景・走行アニメーション描画
+void DrawTitleBackground();
+
 // タイトル描画
 void DrawTitleScene(int titleSelection);
 
@@ -22,7 +25,7 @@ void DrawClearScene();
 void DrawCreditsScene();
 
 // メニューボタン描画
-void DrawMenuButton(int x, int y, const char* label, bool selected);
+void DrawMenuButton(int x, int y, const char* label, bool selected, int labelTexture = -1);
 
 // ボスA / ボスBの選択画面
 void UpdateBossSelectScene(Scene& currentScene, int& selection, const char keys[], const char preKeys[]);
