@@ -37,6 +37,14 @@ namespace ResourceManager {
 	int LoadTexture(const char* path) { return Load(textures, path, false); }
 	int LoadAudio(const char* path) { return Load(audio, path, true); }
 	void Preload() {
+		// Boss A の画像素材
+		const char* oniImages[] = {
+			"./Resources/images/Boss_A_Oni/BossA_BackGround.png",
+		};
+
+		for (const char* path : oniImages) {
+			LoadTexture(path);
+		}
 		// Boss B の画像素材
 		const char* dragonImages[] = {
 			"./Resources/images/Boss_B_Dragon/haikei.png",
