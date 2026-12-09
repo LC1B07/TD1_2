@@ -4,7 +4,6 @@
 #include "../../Controller/Controller.h"
 #include "../../Player/player.h"
 #include "../../ResourceManager/ResourceManager.h"
-#include "../../BGM/BGM.h"
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -100,8 +99,9 @@ namespace BossB::DragonDetail {
 	const float kWireSpeed = 16.0f;       // しっぽが地面から伸びる速度
 	const float kWireAreaWidth = 480.0f;  // 拘束範囲の横幅
 	const float kWireAreaHeight = 240.0f; // 地面からの拘束範囲の高さ
-	const int kClashFrames = 180;         // 鍔迫り合いの制限時間
-	const int kClashGoal = 100;
+	const int kClashFrames = 90;         // 鍔迫り合いの制限時間
+	const int kClashGoal = 8;
+	const float kClashFallSpeed = 22.0f;
 	struct WireAttack {
 		int clashPower;
 		WirePhase phase;
@@ -618,23 +618,23 @@ namespace BossB::DragonDetail {
 	}
 
 	struct Battle : PlayerState {
-		const int dragonRoar = 1;
+		const int dragonRoar = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/UMA_scream.mp3");
 		const float kDragonRoarVolume = 0.8f;
 		// ブレス発射音：複数のブレスで共通の再生ハンドルを使用する。
-		const int dragonBreathSE = 1;
+		const int dragonBreathSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/dragon_breath1.mp3");
 		const float kDragonBreathVolume = 0.7f;
 		int dragonBreathVoice = -1;
 		bool wasBreathFiring = false;
 		// 落雷の瞬間に再生する効果音（ループなし）
-		const int lightningSE = 1;
+		const int lightningSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/small_explosion2.mp3");
 		const float kLightningSEVolume = 0.5f;
 		// 突進開始時に一度だけ再生する効果音。
-		const int dragonRushSE = 1;
+		const int dragonRushSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu_tosin.mp3");
 		const float kDragonRushVolume = 0.6f;
 		int dragonRushVoice = -1;
 		bool wasDragonRushing = false;
 		// しっぽの薙ぎ払い開始時に再生する拘束攻撃音。
-		const int dragonBindSE = 1;
+		const int dragonBindSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu_kousoku.mp3");
 		const float kDragonBindVolume = 0.8f;
 		int dragonBindVoice = -1;
 		bool wasDragonBinding = false;
@@ -1077,7 +1077,7 @@ namespace BossB::DragonDetail {
 						for (int i = 0; i < (bossPhase == 2 ? kRushLightningCount : kPhase1LightningCount); ++i) {
 							if (charge.timer == 1 + i * kRushLightningInterval) {
 								lightningTimer[i] = kRushLightningDuration;
-								if (lightningSE >= 0) BGM::PlaySE(BGM::SE::DRAGON_LIGHTNING, kLightningSEVolume / 0.7f);
+								if (lightningSE >= 0) Novice::PlayAudio(lightningSE, false, kLightningSEVolume);
 							}
 							// 雷は地面付近でのみ当たり判定を持つ。
 							if (lightningTimer[i] > 0 && !lightningHit[i] && dashTimer <= 0 &&
@@ -1301,6 +1301,8 @@ namespace BossB::DragonDetail {
 						wire.timer = 0;
 						wire.clashPower = 0;
 						FreezePlayer(*this);
+						shakeTimer = shakeTotalFrames = 12;
+						shakeMaxPower = 10.0f;
 					}
 					else if (caught && dashTimer > 0) {
 						// ダッシュ中はしっぽを回避、拘束されない。
@@ -1327,16 +1329,24 @@ namespace BossB::DragonDetail {
 					}
 				}
 				else if (wire.phase == WIRE_CLASH) {
-					++wire.timer;
+					// 鬼と同じく空中から地面へ押し下げる。
+					const float floorY = kGroundY - kPlayerHeight;
+					player.y = fmaxf(0.0f, fminf(player.y + kClashFallSpeed, floorY));
+					player.onGround = player.y >= floorY;
+					if (player.onGround)
+						player.jumpCount = 0;
+					player.velocityY = player.onGround ? 0.0f : kClashFallSpeed;
 					// 押した瞬間だけ加算。押しっぱなしでは増えない。
-					if (input.attackPressed) {
-						wire.clashPower += bossPhase == 2 ? 8 : 10;
+					if (input.attackPressed && wire.clashPower < kClashGoal) {
+						++wire.clashPower;
+						shakeTimer = shakeTotalFrames = 4;
+						shakeMaxPower = 5.0f;
 					}
-					if (wire.timer % 15 == 0 && wire.clashPower > 0)
-						--wire.clashPower;
+					if (wire.clashPower < kClashGoal)
+						++wire.timer;
 					wire.x = player.x + kPlayerHalfWidth + player.direction * 30.0f;
 					wire.y = player.y + 10.0f;
-					if (wire.clashPower >= kClashGoal) {
+					if (wire.clashPower >= kClashGoal && player.onGround) {
 						PlayPlayerSE(PlayerSE::Clash);
 						wire.phase = WIRE_RECOVERY;
 						wire.timer = 0;
@@ -1349,10 +1359,10 @@ namespace BossB::DragonDetail {
 						if (boss.hp < 0)
 							boss.hp = 0;
 						bossFlash = 15;
-						shakeTimer = shakeTotalFrames = 12;
-						shakeMaxPower = 14.0f;
+						shakeTimer = shakeTotalFrames = 16;
+						shakeMaxPower = 18.0f;
 					}
-					else if (wire.timer >= kClashFrames) {
+					else if (wire.clashPower < kClashGoal && wire.timer >= kClashFrames) {
 						DamagePlayer(player, kWireDamage[bossPhase - 1], kPlayerInvincibleFrames);
 						wire.phase = WIRE_BOUND;
 						wire.timer = 0;
@@ -1651,7 +1661,7 @@ namespace BossB::DragonDetail {
 					(breathSecond.waitTimer <= 0 && (breathSecond.phase == BREATH_EXTEND || breathSecond.phase == BREATH_HOLD)) ||
 					(breathThird.waitTimer <= 0 && (breathThird.phase == BREATH_EXTEND || breathThird.phase == BREATH_HOLD)));
 			if (breathFiring && !wasBreathFiring && dragonBreathSE >= 0) {
-				dragonBreathVoice = BGM::PlaySE(BGM::SE::DRAGON_BREATH, kDragonBreathVolume / 0.7f);
+				dragonBreathVoice = Novice::PlayAudio(dragonBreathSE, false, kDragonBreathVolume);
 			}
 			// ブレス終了・撃破・ゲームオーバー時は効果音を停止する。
 			if (!breathFiring && dragonBreathVoice >= 0) {
@@ -1665,7 +1675,7 @@ namespace BossB::DragonDetail {
 				bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 &&
 				awakeningTimer <= 0 && charge.phase == CHARGE_RUSH;
 			if (dragonRushing && !wasDragonRushing && dragonRushSE >= 0) {
-				dragonRushVoice = BGM::PlaySE(BGM::SE::DRAGON_DASH, kDragonRushVolume / 0.7f);
+				dragonRushVoice = Novice::PlayAudio(dragonRushSE, false, kDragonRushVolume);
 			}
 			if (!dragonRushing && dragonRushVoice >= 0) {
 				Novice::StopAudio(dragonRushVoice);
@@ -1678,7 +1688,7 @@ namespace BossB::DragonDetail {
 				bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 && awakeningTimer <= 0 &&
 				(wire.phase == WIRE_BOUND);
 			if (dragonBinding && !wasDragonBinding && dragonBindSE >= 0) {
-				dragonBindVoice = BGM::PlaySE(BGM::SE::DRAGON_CHARGE, kDragonBindVolume / 0.7f);
+				dragonBindVoice = Novice::PlayAudio(dragonBindSE, false, kDragonBindVolume);
 			}
 			// 回避・脱出・攻撃終了・戦闘終了時に停止する。
 			if (!dragonBinding && dragonBindVoice >= 0) {
@@ -2255,10 +2265,13 @@ namespace BossB::DragonDetail {
 			// 拘束中は専用画像に円や楕円を重ねない。
 			// 鍔迫り合い中は操作に必要なゲージを表示する。
 			if (wire.phase == WIRE_CLASH) {
-				Novice::DrawBox(760, 400, 400, 24, 0.0f, 0x252535FFu, kFillModeSolid);
-				Novice::DrawBox(760, 400, 400 * wire.clashPower / kClashGoal, 24, 0.0f, 0x55CFFFFFu, kFillModeSolid);
-				Novice::ScreenPrintf(760, 365, "CLASH! CLICK / H / R2 REPEATEDLY");
-				Novice::ScreenPrintf(760, 430, "TIME %.1f", (kClashFrames - wire.timer) / 60.0f);
+				Novice::SetBlendMode(kBlendModeNormal);
+				Novice::ScreenPrintf(kWidth / 2 - 120, 345, "CLASH! CLICK / H / RT!");
+				Novice::DrawBox(kWidth / 2 - 150, 375, 300, 20, 0.0f, 0x333333FFu, kFillModeSolid);
+				Novice::DrawBox(kWidth / 2 - 150, 375, 300 * wire.clashPower / kClashGoal, 20, 0.0f, 0xFFD060FFu, kFillModeSolid);
+				Novice::DrawBox(kWidth / 2 - 150, 405, 300, 8, 0.0f, 0x333333FFu, kFillModeSolid);
+				Novice::DrawBox(kWidth / 2 - 150, 405, 300 * (kClashFrames - wire.timer) / kClashFrames, 8, 0.0f, 0x77CFFFFFu, kFillModeSolid);
+				Novice::ScreenPrintf(kWidth / 2 - 24, 425, "%d / %d", wire.clashPower, kClashGoal);
 			}
 			// F1：プレイヤー・敵弾・拘束・落雷・突進の判定を可視化。
 			if (showHitboxes) {
