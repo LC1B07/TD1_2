@@ -1804,7 +1804,6 @@ namespace BossB::DragonDetail {
 					bossIdleFrame = (bossIdleFrame + 1) % kBossIdleFrameCount;
 				}
 			}
-			DEBUG_SCREEN_PRINTF(870, 60, "BOSS BATTLE");
 			// ジャンプ用の地面を描画する。
 			// 画像の地面部分（896～1080px）を当たり判定の高さkGroundYに合わせる。
 			// 下端まで拡縮し、画面シェイクにも追従させる。
@@ -1963,7 +1962,6 @@ namespace BossB::DragonDetail {
 					int lineOffset = offset * (int)(kChargeHeight * 0.5f);
 					Novice::DrawLine(0, (int)yLeft + lineOffset + shakeY, kWidth, (int)yRight + lineOffset + shakeY, offset == 0 ? WithAlpha(0x42BFFF00u, 80 + pulse * 5) : 0xA0E8FFFFu);
 				}
-				DEBUG_SCREEN_PRINTF(500, 110, "DRAGON CHARGE WARNING!");
 			}
 			if (charge.phase == CHARGE_RUSH) {
 				const float cx = charge.x + kChargeWidth * 0.5f + shakeX;

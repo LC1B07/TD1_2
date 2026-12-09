@@ -867,7 +867,6 @@ namespace BossA {
 			const int y = (int)Clamp(boss.y - 80.0f + sy, 0.0f, kGroundY - 50.0f);
 			const int total = preparing ? GetWindup(boss) : kJumpAirFrames;
 			const int bar = (int)Clamp(boss.stateTimer * 150.0f / total, 0.0f, 150.0f);
-			DEBUG_SCREEN_PRINTF(cx - 70, y, "JUMP! SHOCKWAVE!");
 			Novice::DrawBox(cx - 75, y + 23, 150, 10, 0.0f, 0x363A4DFFu, kFillModeSolid);
 			Novice::DrawBox(cx - 75, y + 23, bar, 10, 0.0f, 0xFFD34DFFu, kFillModeSolid);
 			return;
@@ -899,7 +898,6 @@ namespace BossA {
 
 			const int cx = (int)(boss.x + kOniWidth * 0.5f) + sx;
 			const int y = (int)Clamp(boss.y - 80.0f + sy, 0.0f, kGroundY - 50.0f);
-			DEBUG_SCREEN_PRINTF(cx - 48, y, "%s", label);
 			Novice::DrawBox(cx - 75, y + 23, 150, 10, 0.0f, 0x363A4DFFu, kFillModeSolid);
 			Novice::DrawBox(cx - 75, y + 23, remainingBar, 10, 0.0f, color, kFillModeSolid);
 		}
@@ -1122,7 +1120,6 @@ namespace BossA {
 		Novice::DrawSprite(0, 0, oniImages, 1.0f, 1.0f, 0.0f, WHITE);
 
 		// UI描画
-		DEBUG_SCREEN_PRINTF(30, 24, "BOSS A - ONI");
 
 
 		if (state.boss.isEnraged)
@@ -1195,10 +1192,8 @@ namespace BossA {
 		}
 
 		if (state.swordHitFlashTimer > 0) {
-			DEBUG_SCREEN_PRINTF(30, 177, "ATTACK HIT!");
 		}
 		if (state.counterEffect.timer > 0) {
-			DEBUG_SCREEN_PRINTF(30, 205, "COUNTER SUCCESS!");
 		}
 
 		// 命中位置に固定された数値を上へ浮かせる。複数ヒットも個別表示。

@@ -183,28 +183,25 @@ namespace BossTutorial {
 				groundHandle, 0xFFFFFFFFu);
 		}
 
-		if (tutorial.sandbagVisible) {
-			const int texture = GetAnimationTexture(tutorial.animation);
-			if (texture >= 0) {
-				// 384x256の横並びシートから、128x256の1コマだけを切り出す。
-				// DrawQuadで描画先も128x256に固定し、横方向への引き伸ばしを防ぐ。
-				const int frameWidth = (int)kTutorialSandbagWidth;
-				const int frameHeight = (int)kTutorialSandbagHeight;
-				const int drawX = (int)tutorial.sandbagX + shakeX;
-				const int drawY = (int)tutorial.sandbagY + shakeY;
-				const int sourceX = tutorial.animationFrame * frameWidth;
-				Novice::DrawQuad(
-					drawX, drawY,
-					drawX + frameWidth, drawY,
-					drawX, drawY + frameHeight,
-					drawX + frameWidth, drawY + frameHeight,
-					sourceX, 0, frameWidth, frameHeight,
-					texture, 0xFFFFFFFFu);
-			}
-			DEBUG_SCREEN_PRINTF((int)tutorial.sandbagX + shakeX,
-				(int)tutorial.sandbagY - 35 + shakeY,
-				"HP: %d / %d", tutorial.sandbagHP, kTutorialSandbagMaxHP);
+	if (tutorial.sandbagVisible) {
+		const int texture = GetAnimationTexture(tutorial.animation);
+		if (texture >= 0) {
+			// 384x256の横並びシートから、128x256の1コマだけを切り出す。
+			// DrawQuadで描画先も128x256に固定し、横方向への引き伸ばしを防ぐ。
+			const int frameWidth = (int)kTutorialSandbagWidth;
+			const int frameHeight = (int)kTutorialSandbagHeight;
+			const int drawX = (int)tutorial.sandbagX + shakeX;
+			const int drawY = (int)tutorial.sandbagY + shakeY;
+			const int sourceX = tutorial.animationFrame * frameWidth;
+			Novice::DrawQuad(
+				drawX, drawY,
+				drawX + frameWidth, drawY,
+				drawX, drawY + frameHeight,
+				drawX + frameWidth, drawY + frameHeight,
+				sourceX, 0, frameWidth, frameHeight,
+				texture, 0xFFFFFFFFu);
 		}
+	}
 
 		DrawPlayerDashEffects(gameState, shakeX, shakeY);
 		DrawPlayerKickWave(gameState, shakeX, shakeY);
@@ -212,13 +209,8 @@ namespace BossTutorial {
 			DrawPlayerSprite(gameState, shakeX, shakeY);
 		}
 
-		DEBUG_SCREEN_PRINTF(30, 30, "TUTORIAL");
-		DEBUG_SCREEN_PRINTF(30, 58, "A/D: MOVE  SPACE: JUMP  SHIFT: DASH  H: SWORD");
-		DEBUG_SCREEN_PRINTF(30, 86, tutorial.sandbagVisible ? "Attack the punching bag!" : "PUNCHING BAG DESTROYED!");
-		DEBUG_SCREEN_PRINTF(30, 114, "PLAYER HP : %d", gameState.player.hp);
-		if (!tutorial.sandbagVisible) {
-			DEBUG_SCREEN_PRINTF(690, 900, "ENTER / X : BOSS SELECT");
-		}
+	if (!tutorial.sandbagVisible) {
 	}
+}
 
 } // namespace BossTutorial
