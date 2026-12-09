@@ -5,18 +5,18 @@
 
 // プレイヤー共通SE。ResourceManagerのキャッシュを利用する。
 void PlayPlayerSE(PlayerSE se) {
-    BGM::SE sound = BGM::SE::PLAYER_JUMP;
-    switch (se) {
-    case PlayerSE::Jump: sound = BGM::SE::PLAYER_JUMP; break;
-    case PlayerSE::Attack: sound = BGM::SE::PLAYER_ATTACK; break;
-    case PlayerSE::Kick: sound = BGM::SE::PLAYER_KICK; break;
-    case PlayerSE::Hit: sound = BGM::SE::PLAYER_HIT; break;
-    case PlayerSE::Dash: sound = BGM::SE::PLAYER_DASH; break;
-    case PlayerSE::Parry: sound = BGM::SE::PLAYER_PARRY; break;
-    case PlayerSE::Counter: sound = BGM::SE::PLAYER_COUNTER; break;
-    case PlayerSE::Clash: sound = BGM::SE::PLAYER_CLASH; break;
-    }
-    BGM::PlaySE(sound, se == PlayerSE::Clash ? 0.4f / 0.7f : 0.6f / 0.7f);
+	BGM::SE sound = BGM::SE::PLAYER_JUMP;
+	switch (se) {
+	case PlayerSE::Jump: sound = BGM::SE::PLAYER_JUMP; break;
+	case PlayerSE::Attack: sound = BGM::SE::PLAYER_ATTACK; break;
+	case PlayerSE::Kick: sound = BGM::SE::PLAYER_KICK; break;
+	case PlayerSE::Hit: sound = BGM::SE::PLAYER_HIT; break;
+	case PlayerSE::Dash: sound = BGM::SE::PLAYER_DASH; break;
+	case PlayerSE::Parry: sound = BGM::SE::PLAYER_PARRY; break;
+	case PlayerSE::Counter: sound = BGM::SE::PLAYER_COUNTER; break;
+	case PlayerSE::Clash: sound = BGM::SE::PLAYER_CLASH; break;
+	}
+	BGM::PlaySE(sound, se == PlayerSE::Clash ? 0.4f / 0.7f : 0.6f / 0.7f);
 }
 
 namespace {
@@ -136,11 +136,13 @@ void QueuePlayerInput(PlayerState& state, const PlayerInput& input, PlayerAttack
 		state.swordComboQueued = true;
 	} else if (state.swordRequest && state.normalSwordRequest && state.swordSwingTimer == 0) {
 		state.swordComboQueued = true; // 停止中の二段目入力も保持
-	} else if (!state.swordRequest && state.swordSwingTimer == 0 && (mode != PlayerAttackMode::CombinedCounter || state.counterCooldown == 0)) {
+	}
+	// 通常攻撃はパリィのクールダウンとは独立して受け付ける。
+	else if (!state.swordRequest && state.swordSwingTimer == 0) {
 		state.swordComboStage = 1;
 		state.swordComboQueued = false;
 		state.swordRequest = state.normalSwordRequest = true;
-		if (mode == PlayerAttackMode::CombinedCounter)
+		if (mode == PlayerAttackMode::CombinedCounter && state.counterCooldown == 0)
 			ArmCounter(state);
 	}
 }
