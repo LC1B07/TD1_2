@@ -235,16 +235,81 @@ void DrawTitleScene(int titleSelection) {
 	}
 }
 
-// ゲームオーバー描画
-void DrawGameOverScene() {
-	Novice::ScreenPrintf(540, 330, "GAME OVER");
-	Novice::ScreenPrintf(490, 390, "Press ENTER to change scene");
+// リザルト専用の背景。上部の色から下部の黒へ滑らかに変化させる。
+static void DrawResultBackground(bool clear) {
+	Novice::SetBlendMode(kBlendModeNormal);
+	for (int y = 0; y < 1080; y += 4) {
+		const float t = 1.0f - static_cast<float>(y) / 1080.0f;
+		const float light = t * t;
+		const unsigned int r = static_cast<unsigned int>(9.0f + (clear ? 137.0f : 96.0f) * light);
+		const unsigned int g = static_cast<unsigned int>(9.0f + (clear ? 103.0f : 16.0f) * light);
+		const unsigned int b = static_cast<unsigned int>(9.0f + (clear ? 50.0f : 22.0f) * light);
+		Novice::DrawBox(0, y, 1920, 4, 0.0f, (r << 24) | (g << 16) | (b << 8) | 255u, kFillModeSolid);
+	}
 }
 
+// 選択中の項目だけ明るくする。文字画像は200×100。
+static void DrawResultButton(int x, bool selected, bool clear, int texture, const char* fallback) {
+	const unsigned int edge = clear ? 0xE5C17BFFu : 0xE15C55FFu;
+	Novice::DrawBox(x, 770, 420, 110, 0.0f, selected ? (clear ? 0x49371FFFu : 0x45191FFFu) : 0x101010FFu, kFillModeSolid);
+	Novice::DrawBox(x, 770, 420, 110, 0.0f, selected ? edge : 0x555555FFu, kFillModeWireFrame);
+	if (texture >= 0) Novice::DrawSprite(x + 110, 775, texture, 1.0f, 1.0f, 0.0f, selected ? 0xFFFFFFFFu : 0xBBBBBBFFu);
+	else Novice::ScreenPrintf(x + 130, 815, "%s", fallback);
+}
+
+void UpdateResultScene(Scene& currentScene, int& selection, Scene retryScene, const char keys[], const char preKeys[]) {
+	const bool clear = currentScene == SCENE_CLEAR;
+	const int count = clear ? 2 : 3;
+	if (selection < 0 || selection >= count) selection = 0;
+	const bool left = (keys[DIK_A] && !preKeys[DIK_A]) || Controller::IsPressed(Controller::Button::kPadButton2) || Controller::IsLeftStickLeftPressed();
+	const bool right = (keys[DIK_D] && !preKeys[DIK_D]) || Controller::IsPressed(Controller::Button::kPadButton3) || Controller::IsLeftStickRightPressed();
+	if (left) selection = (selection + count - 1) % count;
+	if (right) selection = (selection + 1) % count;
+	if ((keys[DIK_RETURN] && !preKeys[DIK_RETURN]) || Controller::IsPressed(Controller::Button::kPadButton10)) {
+		BGM::PlaySE(BGM::SE::CLICK);
+		if (!clear && selection == 0) currentScene = retryScene;
+		else if (selection == count - 1) currentScene = SCENE_TITLE;
+		else currentScene = SCENE_BOSS_SELECT;
+	}
+}
+
+static void DrawResultScene(bool clear, int selection) {
+	static const int success = ResourceManager::LoadTexture("./Resources/images/Clear/Seikou.png");
+	static const int failure = ResourceManager::LoadTexture("./Resources/images/GameOver/sipai.png");
+	static const int retry = ResourceManager::LoadTexture("./Resources/images/Result/saicyousen.png");
+	static const int boss = ResourceManager::LoadTexture("./Resources/images/Result/Bosssentaku.png");
+	static const int title = ResourceManager::LoadTexture("./Resources/images/Result/Titlemodori.png");
+	static const int choice = ResourceManager::LoadTexture("./Resources/images/Title/Choice.png");
+	DrawResultBackground(clear);
+	const int logo = clear ? success : failure;
+	// 500×500のロゴを1.5倍で中央に描画する。
+	if (logo >= 0) Novice::DrawSprite(585, 0, logo, 1.5f, 1.5f, 0.0f, 0xFFFFFFFFu);
+	else Novice::ScreenPrintf(860, 330, clear ? "GAME CLEAR" : "GAME OVER");
+	if (clear) {
+		DrawResultButton(510, selection == 0, true, boss, "BOSS SELECT");
+		DrawResultButton(990, selection == 1, true, title, "TITLE");
+	}
+	else {
+		DrawResultButton(270, selection == 0, false, retry, "RETRY");
+		DrawResultButton(750, selection == 1, false, boss, "BOSS SELECT");
+		DrawResultButton(1230, selection == 2, false, title, "TITLE");
+	}
+	if (choice >= 0) Novice::DrawSprite(810, 970, choice, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
+}
+
+// ゲームオーバー描画
+void DrawGameOverScene(int selection) { DrawResultScene(false, selection); }
+
 // クリア描画
-void DrawClearScene() {
-	Novice::ScreenPrintf(540, 330, "GAME CLEAR");
-	Novice::ScreenPrintf(490, 390, "Press ENTER to change scene");
+void DrawClearScene(int selection) { DrawResultScene(true, selection); }
+
+// リザルト全体に黒い矩形を重ね、透明度を徐々に下げる。
+void DrawResultFade(int timer, int duration) {
+	if (duration <= 0 || timer >= duration) return;
+	const int alpha = timer <= 0 ? 255 : 255 - timer * 255 / duration;
+	Novice::SetBlendMode(kBlendModeNormal);
+	Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f,
+		WithAlpha(0x00000000u, alpha), kFillModeSolid);
 }
 
 // クレジット描画
@@ -259,8 +324,8 @@ void DrawCreditsScene() {
 
 // ボス選択（A / D または十字キー、Enter で決定）
 void UpdateBossSelectScene(Scene& currentScene, int& selection, const char keys[], const char preKeys[]) {
-	const bool left = (keys[DIK_A] && !preKeys[DIK_A]) || Controller::IsPressed(Controller::Button::kPadButton2);
-	const bool right = (keys[DIK_D] && !preKeys[DIK_D]) || Controller::IsPressed(Controller::Button::kPadButton3);
+	const bool left = (keys[DIK_A] && !preKeys[DIK_A]) || Controller::IsPressed(Controller::Button::kPadButton2) || Controller::IsLeftStickLeftPressed();
+	const bool right = (keys[DIK_D] && !preKeys[DIK_D]) || Controller::IsPressed(Controller::Button::kPadButton3) || Controller::IsLeftStickRightPressed();
 
 	if (left || right) {
 		selection = 1 - selection;
@@ -275,9 +340,62 @@ void UpdateBossSelectScene(Scene& currentScene, int& selection, const char keys[
 	}
 }
 
+// ボス選択専用のプレビュー。戦闘状態は変更しない。
+static void DrawSelectionOni(int x, int y) {
+	// BossA の基本図形による鬼の外見を選択画面にも使用する。
+	Novice::DrawBox(x - 125, y + 180, 90, 140, 0.0f, 0x553E54FFu, kFillModeSolid);
+	Novice::DrawBox(x + 35, y + 180, 90, 140, 0.0f, 0x553E54FFu, kFillModeSolid);
+	Novice::DrawBox(x - 150, y - 20, 300, 250, 0.0f, 0xAF4A50FFu, kFillModeSolid);
+	Novice::DrawEllipse(x, y - 65, 120, 115, 0.0f, 0xD85A4FFFu, kFillModeSolid);
+	Novice::DrawLine(x - 65, y - 150, x - 125, y - 235, 0xF5E5BCFFu);
+	Novice::DrawLine(x + 65, y - 150, x + 125, y - 235, 0xF5E5BCFFu);
+	Novice::DrawEllipse(x - 43, y - 70, 18, 14, 0.0f, 0xFFECB0FFu, kFillModeSolid);
+	Novice::DrawEllipse(x + 43, y - 70, 18, 14, 0.0f, 0xFFECB0FFu, kFillModeSolid);
+	Novice::DrawBox(x + 170, y - 100, 45, 360, 0.0f, 0x727985FFu, kFillModeSolid);
+}
+
 void DrawBossSelectScene(int selection) {
-	Novice::ScreenPrintf(830, 240, "SELECT BOSS");
-	DrawMenuButton(480, 480, "BOSS A - ONI", selection == 0);
-	DrawMenuButton(1060, 480, "BOSS B - DRAGON", selection == 1);
-	Novice::ScreenPrintf(720, 680, "A / D : SELECT  ENTER : DECIDE  BACKSPACE : TITLE");
+	static const int oniText = ResourceManager::LoadTexture("./Resources/images/Selection/Onitoubatu.png");
+	static const int dragonText = ResourceManager::LoadTexture("./Resources/images/Selection/ryutoubatu.png");
+	static const int back = ResourceManager::LoadTexture("./Resources/images/Selection/BackspaceTitel.png");
+	static const int choice = ResourceManager::LoadTexture("./Resources/images/Title/Choice.png");
+	static const int sky = ResourceManager::LoadTexture("./Resources/images/Title/Background.png");
+	static const int bg = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/haikei.png");
+	static const int moon = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/tuki.png");
+	static const int dragon = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/ryu_toujou.png");
+	static unsigned int timer = 0;
+	++timer;
+	Novice::SetBlendMode(kBlendModeNormal);
+	Novice::DrawBox(0, 0, 960, 1080, 0.0f, 0x35151CFFu, kFillModeSolid);
+	Novice::DrawBox(960, 0, 960, 1080, 0.0f, 0x142A46FFu, kFillModeSolid);
+	if (sky >= 0) Novice::DrawQuad(0, 0, 960, 0, 0, 1080, 960, 1080, 0, 0, 1920, 1080, sky, 0xFF9999FFu);
+	if (bg >= 0) Novice::DrawQuad(960, 0, 1920, 0, 960, 1080, 1920, 1080, 0, 0, 1920, 1080, bg, 0x99BBFFFFu);
+	if (moon >= 0) Novice::DrawSprite(1250, 70, moon, 1.0f, 1.0f, 0.0f, 0xAACCFFFFu);
+	DrawSelectionOni(480, 350 + static_cast<int>(std::sin(timer * 0.05f) * 5.0f));
+	if (dragon >= 0) {
+		const int frame = static_cast<int>((timer / 8u) % 4u);
+		const int y = 210 + static_cast<int>(std::sin(timer * 0.04f) * 15.0f);
+		Novice::DrawQuad(1020, y, 1860, y, 1020, y + 360, 1860, y + 360, frame * 700, 0, 700, 300, dragon, 0xFFFFFFFFu);
+	}
+	// 赤い火の粉と青い魔力粒子。
+	Novice::SetBlendMode(kBlendModeAdd);
+	for (int side = 0;side < 2;++side) {
+		for (unsigned int i = 0;i < 42;++i) {
+			const int x = side * 960 + static_cast<int>((i * 137u + timer * (1u + i % 3u)) % 960u);
+			const int y = 900 - static_cast<int>((i * 83u + timer * (2u + i % 4u)) % 900u);
+			const int r = 2 + static_cast<int>(i % 4u);
+			Novice::DrawEllipse(x, y, r, r, 0.0f, side == 0 ? 0xFF653477u : 0x55CCFF77u, kFillModeSolid);
+		}
+	}
+	Novice::SetBlendMode(kBlendModeNormal);
+	if (oniText >= 0) Novice::DrawSprite(255, 490, oniText, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
+	if (dragonText >= 0) Novice::DrawSprite(1215, 490, dragonText, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
+	// 非選択側を暗くして、選択中の枠を発光させる。
+	Novice::DrawBox(selection == 0 ? 960 : 0, 0, 960, 950, 0.0f, 0x00000099u, kFillModeSolid);
+	const int sx = selection == 0 ? 0 : 960;
+	const unsigned int edge = selection == 0 ? 0xFF8755FFu : 0x75DFFFFFu;
+	for (int i = 0;i < 4;++i) Novice::DrawBox(sx + 12 + i, 12 + i, 936 - i * 2, 926 - i * 2, 0.0f, edge, kFillModeWireFrame);
+	Novice::DrawBox(0, 950, 1920, 130, 0.0f, 0x090D17FFu, kFillModeSolid);
+	if (choice >= 0) Novice::DrawSprite(650, 965, choice, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
+	if (back >= 0) Novice::DrawSprite(970, 965, back, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
 }
