@@ -216,10 +216,10 @@ void Draw(const State& tutorial, const GameState& gameState) {
 	// 元画像は「左半分=未達成 / 右半分=達成済み」の横並び(1400x100)。
 	// 追加分割画像(_Normal/_Check)への依存をなくし、既存のTutorialMenu*.pngを使用する。
 	static const int menuTextures[4] = {
-	ResourceManager::LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu1.png"),
-	ResourceManager::LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu2.png"),
-	ResourceManager::LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu3.png"),
-	ResourceManager::LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu4.png")
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialＭenu1.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialＭenu2.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialＭenu3.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialＭenu4.png")
 	};
 	constexpr int menuX = 24;
 	constexpr int menuY = 82;
