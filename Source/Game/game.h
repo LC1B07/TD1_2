@@ -125,6 +125,7 @@ struct PlayerState {
 	int dashImageIndex = 0;
 	int swordSwingTimer = 0;
 	int swordComboStage = 1;
+	int swordComboRecoveryTimer = 0; // 3段目終了後の共通硬直（実フレーム）
 	bool swordComboQueued = false;
 	bool swordRequest = false;
 	bool normalSwordRequest = false;
