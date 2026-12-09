@@ -28,6 +28,13 @@ struct State {
 	int animationTimer = 0;
 	int shakeX = 0;
 	int shakeY = 0;
+	// 右側の練習用攻撃・鍔迫り合い制御で使用する状態
+	int normalHits = 0;
+	int damageTimer = 0;
+	int retryTimer = 0;
+	int attackCycle = 0;
+	int clashTimer = 0;
+	int clashClicks = 0;
 	int menuStep = 0; // 0:移動、1:ジャンプ、2:攻撃、3:ダッシュ、4:完了
 	int menuFadeTimer = -1; // -1:通常表示、0以上:チェック表示のフェードアウト
 };

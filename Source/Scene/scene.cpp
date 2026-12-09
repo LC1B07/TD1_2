@@ -202,16 +202,6 @@ static void DrawVolumeNumber(int x, int y, int value) {
 	}
 }
 
-// 文字画像を指定領域の中央に、縦横比を維持して描画する。
-static void DrawBGMTextImage(int texture, int width, int height, int x, int y, float maxWidth, float maxHeight) {
-	if (texture < 0)
-		return;
-	const float sx = maxWidth / static_cast<float>(width);
-	const float sy = maxHeight / static_cast<float>(height);
-	const float scale = sx < sy ? sx : sy;
-	Novice::DrawSprite(x + static_cast<int>((maxWidth - width * scale) * 0.5f), y + static_cast<int>((maxHeight - height * scale) * 0.5f), texture, scale, scale, 0.0f, 0xFFFFFFFFu);
-}
-
 void DrawAudioSettingsScene(int selection) {
 	DrawTitleBackground();
 	Novice::SetBlendMode(kBlendModeNormal);

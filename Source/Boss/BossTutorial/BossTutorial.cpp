@@ -1,4 +1,4 @@
-#include "BossTutorial.h"
+﻿#include "BossTutorial.h"
 
 #include "../../Player/player.h"
 #include "../../Effect/effect.h"
@@ -132,6 +132,11 @@ namespace BossTutorial {
 	}
 
 void Update(State& tutorial, GameState& gameState, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed) {
+	// 演出用タイマーは毎フレーム減算する。
+	if (tutorial.damageTimer > 0) --tutorial.damageTimer;
+	if (tutorial.retryTimer > 0) --tutorial.retryTimer;
+	if (tutorial.clashTimer > 0) --tutorial.clashTimer;
+
 	// 4つの操作を順番に案内し、すべて完了したらEnter / Xでボス選択へ進む。
 	if (tutorial.menuStep >= 4) {
 		const bool enter = (preKeys[DIK_RETURN] == 0 && keys[DIK_RETURN] != 0);

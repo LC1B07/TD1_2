@@ -15,6 +15,7 @@
 #include "Source/FullScreen/fullScreen.h"
 #include "Source/Game/game.h"
 #include "Source/Player/player.h"
+#include "Source/Pause/Pause.h"
 #include "Source/ResourceManager/ResourceManager.h"
 #include "Source/Scene/scene.h"
 #include "Source/TimeAttack/TimeAttack.h"
@@ -148,12 +149,14 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	BGM::Play(BGM::Type::TITLE);
 
 	int titleSelection = 0;
+	int audioSettingSelection = 0;
 	int bossSelection = 0;
 	const int resultFadeFrames = 60;
 	int resultFadeTimer = 0;
 	int oniClearMenuTimer = -1;
 	int dragonClearMenuTimer = -1;
 	int resultSelection = 0; // リザルトの選択位置
+	Pause::State pauseState = {};
 	Scene retryScene = SCENE_BOSS_SELECT; // 直前の戦闘シーン
 
 	// シーンごとに状態を分離。既存stateはチュートリアル専用。
@@ -384,9 +387,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_BGM:
 
-			UpdateOtherScene(currentScene, keys, preKeys);
-			Novice::ScreenPrintf(10, 10, "BGM SETTINGS");
-			Novice::ScreenPrintf(10, 50, "Press ENTER to return to TITLE");
+			UpdateAudioSettingsScene(currentScene, audioSettingSelection, keys, preKeys);
+			DrawAudioSettingsScene(audioSettingSelection);
 
 			break;
 
@@ -484,6 +486,11 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		default:
 			break;
 		}
+		}
+
+		// ポーズ対象シーンには操作ガイドを表示し、ポーズ中はメニューを重ねる。
+		Pause::DrawGuide(currentScene);
+		Pause::Draw(pauseState);
 
 		// --------------------------------
 		// 画面揺れ
@@ -507,8 +514,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		Novice::EndFrame();
 
-		// ESCキー
-		if (preKeys[DIK_ESCAPE] == 0 && keys[DIK_ESCAPE] != 0) {
+		// ポーズメニューの「ゲームを終了する」が選択された場合のみ終了。
+		if (Pause::ShouldExit(pauseState)) {
 			break;
 		}
 	}
