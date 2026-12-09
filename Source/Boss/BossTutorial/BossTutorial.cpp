@@ -121,10 +121,9 @@ void Update(State& tutorial, GameState& gameState, Scene& currentScene, const ch
 
 	// 現在表示中の項目だけを達成対象にする。
 	if (tutorial.menuFadeTimer < 0) {
-		if (tutorial.menuStep == 0 && input.moveX != 0.0f) tutorial.menuFadeTimer = 0; // 移動
-		else if (tutorial.menuStep == 1 && input.jumpPressed) tutorial.menuFadeTimer = 0; // ジャンプ
-		// menuStep == 2 はサンドバッグへの攻撃命中時に CheckSandbagHit で達成。
-		else if (tutorial.menuStep == 3 && input.dashPressed) tutorial.menuFadeTimer = 0; // ダッシュ
+		if (tutorial.menuStep == 0 && input.moveX != 0.0f) tutorial.menuFadeTimer = 0;
+		else if (tutorial.menuStep == 1 && input.jumpPressed) tutorial.menuFadeTimer = 0;
+		else if (tutorial.menuStep == 3 && input.dashPressed) tutorial.menuFadeTimer = 0;
 	}
 
 	float gameSpeed = 1.0f;
@@ -214,33 +213,46 @@ void Draw(const State& tutorial, const GameState& gameState) {
 	}
 
 	// ESCのすぐ下に、現在の操作項目を1つだけ表示する。
+	// 画像名はASCIIに統一し、Windows環境での文字コード差による読み込み失敗を防ぐ。
 	static const int menuTextures[4] = {
-		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialＭenu1.png"),
-		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialＭenu2.png"),
-		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialＭenu3.png"),
-		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialＭenu4.png")
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialMenu1.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialMenu2.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialMenu3.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialMenu4.png")
 	};
 	constexpr int menuX = 24;
 	constexpr int menuY = 82;
 	constexpr int menuWidth = 700;
 	constexpr int menuHeight = 50;
-	if (tutorial.menuStep < 4 && menuTextures[tutorial.menuStep] >= 0) {
-		float alpha = 1.0f;
-		int sourceX = 0;
-		if (tutorial.menuFadeTimer >= 0) {
-			sourceX = 700; // 右半分はチェックマーク付き。
-			const float t = static_cast<float>(tutorial.menuFadeTimer) / 36.0f;
-			const float eased = t * t * (3.0f - 2.0f * t); // SmoothStep
-			alpha = 1.0f - eased;
+	if (tutorial.menuStep < 4) {
+		const int texture = menuTextures[tutorial.menuStep];
+		if (texture >= 0) {
+			float alpha = 1.0f;
+			int sourceX = 0;
+			if (tutorial.menuFadeTimer >= 0) {
+				sourceX = 700; // 右半分がチェックマーク付き。
+				const float t = static_cast<float>(tutorial.menuFadeTimer) / 36.0f;
+				const float clampedT = (std::max)(0.0f, (std::min)(1.0f, t));
+				const float eased = clampedT * clampedT * (3.0f - 2.0f * clampedT); // SmoothStep
+				alpha = 1.0f - eased;
+			}
+			const unsigned int opacity = static_cast<unsigned int>(255.0f * alpha);
+			const unsigned int color = 0xFFFFFF00u | opacity;
+			// 素材は1400x100。左/右700x100を700x50で表示する。
+			Novice::DrawQuad(
+				menuX, menuY,
+				menuX + menuWidth, menuY,
+				menuX, menuY + menuHeight,
+				menuX + menuWidth, menuY + menuHeight,
+				sourceX, 0, menuWidth, 100,
+				texture, color);
 		}
-		const unsigned int color = 0xFFFFFF00u | static_cast<unsigned int>(255.0f * alpha);
-		Novice::DrawQuad(menuX, menuY, menuX + menuWidth, menuY,
-			menuX, menuY + menuHeight, menuX + menuWidth, menuY + menuHeight,
-			sourceX, 0, 700, 100, menuTextures[tutorial.menuStep], color);
 	}
-	else if (tutorial.menuStep >= 4) {
+	else {
 		static const int endTexture = ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialEnd.png");
-		if (endTexture >= 0) Novice::DrawSprite(menuX, menuY + menuHeight + 8, endTexture, 0.5f, 0.5f, 0.0f, 0xFFFFFFFFu);
+		if (endTexture >= 0) {
+			Novice::DrawSprite(menuX, menuY, endTexture, 0.5f, 0.5f, 0.0f, 0xFFFFFFFFu);
+		}
 	}
 }
 
