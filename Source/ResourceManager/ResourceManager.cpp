@@ -48,6 +48,7 @@ namespace ResourceManager {
 		// Boss B の画像素材
 		const char* dragonImages[] = {
 			"./Resources/images/Boss_B_Dragon/haikei.png",
+			"./Resources/images/Boss_B_Dragon/ryunamae.png",
 			"./Resources/images/Boss_B_Dragon/jimen.png",
 			"./Resources/images/Boss_B_Dragon/tuki.png",
 			"./Resources/images/Boss_B_Dragon/PARRY.png",

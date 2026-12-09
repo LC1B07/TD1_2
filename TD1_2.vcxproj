@@ -243,6 +243,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Player\player.h" />
     <ClInclude Include="Source\ResourceManager\ResourceManager.h" />
     <ClInclude Include="Source\Scene\scene.h" />
+    <ClInclude Include="Source\TimeAttack\TimeAttack.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

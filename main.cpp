@@ -18,6 +18,7 @@
 #include "Source/Pause/Pause.h"
 #include "Source/ResourceManager/ResourceManager.h"
 #include "Source/Scene/scene.h"
+#include "Source/TimeAttack/TimeAttack.h"
 #include <cstdlib>
 #include <ctime>
 
@@ -35,12 +36,14 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	// 初期化
 	Novice::Initialize(kWindowTitle, kWidth, kHeight);
 	ResourceManager::Preload();
+	TimeAttack::Load(); // 最速記録を読み込む
 	BGM::Initialize();
 	srand(static_cast<unsigned int>(time(nullptr)));
 
 #ifdef USE_IMGUI
 	// ImGuiの配置をファイルに保存・読み込みしない
 	ImGui::GetIO().IniFilename = nullptr;
+	bool showDebug = false; // F3でデバッグ表示切り替え
 #endif
 
 	// コントローラー初期化
@@ -179,32 +182,67 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 #ifdef USE_IMGUI
 #pragma region ImGuiのフレーム開始
-		// ウィンドウの初期サイズを設定
-		// ImGuiCond_Once == 起動後の初回だけ適用（移動・サイズ変更は可能）
-		ImGui::SetNextWindowPos(ImVec2(1450.0f, 60.0f), ImGuiCond_Once);
-		ImGui::SetNextWindowSize(ImVec2(400.0f, 200.0f), ImGuiCond_Once);
-		ImGui::SetNextWindowCollapsed(false, ImGuiCond_Once);
+		if (keys[DIK_F3] && !preKeys[DIK_F3]) showDebug = !showDebug;
+		if (showDebug) {
+			// ウィンドウの初期サイズを設定
+			// ImGuiCond_Once == 起動後の初回だけ適用（移動・サイズ変更は可能）
+			ImGui::SetNextWindowPos(ImVec2(1450.0f, 60.0f), ImGuiCond_Once);
+			ImGui::SetNextWindowSize(ImVec2(400.0f, 200.0f), ImGuiCond_Once);
+			ImGui::SetNextWindowCollapsed(false, ImGuiCond_Once);
 
-		// ImGui::Begin("Debug"); と ImGui::End();　で挟むことで、ImGuiのウィンドウを作成することができる
-		ImGui::Begin("Debug");
+			// ImGui::Begin("Debug"); と ImGui::End();　で挟むことで、ImGuiのウィンドウを作成することができる
+			ImGui::Begin("Debug");
 
-		// 文字を大きくする
-		ImGui::SetWindowFontScale(1.5f);
+			// 文字を大きくする
+			ImGui::SetWindowFontScale(1.5f);
 
-		ImGui::Combo(
-			"currentScene", reinterpret_cast<int*>(&currentScene),
-			"SCENE_TITLE\0SCENE_BGM\0SCENE_CREDITS\0SCENE_TUTORIAL\0SCENE_BOSS_SELECT\0SCENE_BOSS_A\0SCENE_BOSS_B\0SCENE_CLEAR\0SCENE_GAMEOVER\0");
+			ImGui::Combo(
+				"currentScene", reinterpret_cast<int*>(&currentScene),
+				"SCENE_TITLE\0SCENE_BGM\0SCENE_CREDITS\0SCENE_TUTORIAL\0SCENE_BOSS_SELECT\0SCENE_BOSS_A\0SCENE_BOSS_B\0SCENE_CLEAR\0SCENE_GAMEOVER\0");
 
-		// 文字を大きくする
-		ImGui::SetWindowFontScale(2.0f);
+			// 文字を大きくする
+			ImGui::SetWindowFontScale(2.0f);
 
-		// シーン番号を表示
-		ImGui::Text("SCENE : %d", currentScene);
+			// シーン番号を表示
+			ImGui::Text("SCENE : %d", currentScene);
 
-		// コントローラー接続状態
-		ImGui::Text("Pad Connected : %d", Controller::IsConnected());
+			// コントローラー接続状態
+			ImGui::Text("Pad Connected : %d", Controller::IsConnected());
 
-		ImGui::End();
+			// 矢印キーの状態
+			ImGui::Text("Pad Button0 : %d", Controller::IsDown(Controller::Button::kPadButton0)); // 上ボタン
+			ImGui::Text("Pad Button3 : %d", Controller::IsDown(Controller::Button::kPadButton3)); // 右ボタン
+			ImGui::Text("Pad Button1 : %d", Controller::IsDown(Controller::Button::kPadButton1)); // 下ボタン
+			ImGui::Text("Pad Button2 : %d", Controller::IsDown(Controller::Button::kPadButton2)); // 左ボタン
+
+			// ボタンの状態
+			ImGui::Text("Pad Button10 : %d", Controller::IsDown(Controller::Button::kPadButton10)); // Aボタン
+			ImGui::Text("Pad Button11 : %d", Controller::IsDown(Controller::Button::kPadButton11)); // Bボタン
+			ImGui::Text("Pad Button12 : %d", Controller::IsDown(Controller::Button::kPadButton12)); // Xボタン
+			ImGui::Text("Pad Button13 : %d", Controller::IsDown(Controller::Button::kPadButton13)); // Yボタン
+
+			// L1 ボタンの状態
+			ImGui::Text("Pad Button8 : %d", Controller::IsDown(Controller::Button::kPadButton8)); // L1ボタン
+
+			// R1 ボタンの状態
+			ImGui::Text("Pad Button9 : %d", Controller::IsDown(Controller::Button::kPadButton9)); // R1ボタン
+
+			// L2 ボタンの状態
+			ImGui::Text("Pad Button14 : %d", Controller::IsDown(Controller::Button::kPadButton14)); // L2ボタン
+
+			// R2 ボタンの状態
+			ImGui::Text("Pad Button15 : %d", Controller::IsDown(Controller::Button::kPadButton15)); // R2ボタン
+
+			// 左スティック
+			ImGui::Text("Left Stick X : %.2f", Controller::GetLeftStickX());
+			ImGui::Text("Left Stick Y : %.2f", Controller::GetLeftStickY());
+
+			// 右スティック
+			ImGui::Text("Right Stick X : %.2f", Controller::GetRightStickX());
+			ImGui::Text("Right Stick Y : %.2f", Controller::GetRightStickY());
+
+			ImGui::End();
+		}
 #pragma endregion
 #endif
 
@@ -247,15 +285,18 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			switch (currentScene) {
 			case SCENE_TUTORIAL:
 				retryScene = SCENE_TUTORIAL;
+				TimeAttack::Reset(-1);
 				BossTutorial::Reset(tutorialState, state);
 				break;
 			case SCENE_BOSS_A:
 				retryScene = SCENE_BOSS_A;
 				BossA::Reset(oniState);
+				TimeAttack::Reset(0);
 				break;
 			case SCENE_BOSS_B:
 				retryScene = SCENE_BOSS_B;
 				BossB::Reset(dragonState);
+				TimeAttack::Reset(1);
 				break;
 			case SCENE_BOSS_SELECT:
 				bossSelection = 0;
@@ -268,6 +309,13 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			default:
 				break;
 			}
+			// デバッグ等で戦闘から退出した場合も計測を停止する。
+			// 新しい戦闘への遷移時は上のResetで初期化済み。
+			if ((lastScene == SCENE_BOSS_A || lastScene == SCENE_BOSS_B) &&
+				currentScene != SCENE_BOSS_A && currentScene != SCENE_BOSS_B) {
+				TimeAttack::Stop(false);
+			}
+
 			// 龍戦から退出したら状態を破棄し、継続中の効果音を停止する。
 			if (lastScene == SCENE_BOSS_B) {
 				BossB::Release(dragonState);
@@ -346,6 +394,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			break;
 
 		case SCENE_BOSS_A:
+			TimeAttack::Start();
 			BossA::Update(oniState, currentScene, keys, preKeys, leftPressed, rightPressed);
 			// 鬼ボスは描画前に当該フレームの画面揺れを計算する。
 			if (currentScene == SCENE_BOSS_A) {
@@ -359,6 +408,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 					oniState.shakeY = (int)(cosf(step * 3.1f + 0.4f) * power);
 				}
 				BossA::Draw(oniState);
+				TimeAttack::HUD();
+			}
+			else {
+				TimeAttack::Stop(currentScene == SCENE_CLEAR);
 			}
 			break;
 
@@ -368,11 +421,14 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			switch (BossB::GetResult(dragonState)) {
 			case BossB::Result::Fighting:
 				BossB::Draw(dragonState);
+				TimeAttack::HUD();
 				break;
 			case BossB::Result::Cleared:
+				TimeAttack::Stop(true);
 				currentScene = SCENE_CLEAR;
 				break;
 			case BossB::Result::GameOver:
+				TimeAttack::Stop(false);
 				currentScene = SCENE_GAMEOVER;
 				break;
 			}

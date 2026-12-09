@@ -5,18 +5,18 @@
 
 // プレイヤー共通SE。ResourceManagerのキャッシュを利用する。
 void PlayPlayerSE(PlayerSE se) {
-    BGM::SE sound = BGM::SE::PLAYER_JUMP;
-    switch (se) {
-    case PlayerSE::Jump: sound = BGM::SE::PLAYER_JUMP; break;
-    case PlayerSE::Attack: sound = BGM::SE::PLAYER_ATTACK; break;
-    case PlayerSE::Kick: sound = BGM::SE::PLAYER_KICK; break;
-    case PlayerSE::Hit: sound = BGM::SE::PLAYER_HIT; break;
-    case PlayerSE::Dash: sound = BGM::SE::PLAYER_DASH; break;
-    case PlayerSE::Parry: sound = BGM::SE::PLAYER_PARRY; break;
-    case PlayerSE::Counter: sound = BGM::SE::PLAYER_COUNTER; break;
-    case PlayerSE::Clash: sound = BGM::SE::PLAYER_CLASH; break;
-    }
-    BGM::PlaySE(sound, se == PlayerSE::Clash ? 0.4f / 0.7f : 0.6f / 0.7f);
+	BGM::SE sound = BGM::SE::PLAYER_JUMP;
+	switch (se) {
+	case PlayerSE::Jump: sound = BGM::SE::PLAYER_JUMP; break;
+	case PlayerSE::Attack: sound = BGM::SE::PLAYER_ATTACK; break;
+	case PlayerSE::Kick: sound = BGM::SE::PLAYER_KICK; break;
+	case PlayerSE::Hit: sound = BGM::SE::PLAYER_HIT; break;
+	case PlayerSE::Dash: sound = BGM::SE::PLAYER_DASH; break;
+	case PlayerSE::Parry: sound = BGM::SE::PLAYER_PARRY; break;
+	case PlayerSE::Counter: sound = BGM::SE::PLAYER_COUNTER; break;
+	case PlayerSE::Clash: sound = BGM::SE::PLAYER_CLASH; break;
+	}
+	BGM::PlaySE(sound, se == PlayerSE::Clash ? 0.4f / 0.7f : 0.6f / 0.7f);
 }
 
 namespace {
@@ -101,9 +101,9 @@ PlayerInput ReadPlayerInput(const char keys[], const char preKeys[], bool leftMo
 		input.moveX -= 1.0f;
 	if (keys[DIK_D] || (pad && (Controller::IsDown(kPadButton3) || Controller::IsLeftStickRightDown())))
 		input.moveX += 1.0f;
-	if (keys[DIK_W] || (pad && (Controller::IsDown(kPadButton0) || Controller::IsLeftStickUpDown())))
+	if (keys[DIK_W] || (pad && (Controller::IsDown(kPadButton0) || Controller::IsLeftStickDownDown())))
 		input.moveY -= 1.0f;
-	if (keys[DIK_S] || (pad && (Controller::IsDown(kPadButton1) || Controller::IsLeftStickDownDown())))
+	if (keys[DIK_S] || (pad && (Controller::IsDown(kPadButton1) || Controller::IsLeftStickUpDown())))
 		input.moveY += 1.0f;
 	input.jumpPressed = pressed(DIK_SPACE) || Controller::IsPressed(kPadButton10);
 	input.dashPressed = pressed(DIK_LSHIFT) || Controller::IsPressed(kPadButton11) || Controller::IsPressed(kPadButton14);
@@ -136,11 +136,13 @@ void QueuePlayerInput(PlayerState& state, const PlayerInput& input, PlayerAttack
 		state.swordComboQueued = true;
 	} else if (state.swordRequest && state.normalSwordRequest && state.swordSwingTimer == 0) {
 		state.swordComboQueued = true; // 停止中の二段目入力も保持
-	} else if (!state.swordRequest && state.swordSwingTimer == 0 && (mode != PlayerAttackMode::CombinedCounter || state.counterCooldown == 0)) {
+	}
+	// 通常攻撃はパリィのクールダウンとは独立して受け付ける。
+	else if (!state.swordRequest && state.swordSwingTimer == 0) {
 		state.swordComboStage = 1;
 		state.swordComboQueued = false;
 		state.swordRequest = state.normalSwordRequest = true;
-		if (mode == PlayerAttackMode::CombinedCounter)
+		if (mode == PlayerAttackMode::CombinedCounter && state.counterCooldown == 0)
 			ArmCounter(state);
 	}
 }
@@ -519,6 +521,89 @@ void DrawPlayerAttackHitboxes(const PlayerState& state, int shakeX, int shakeY) 
 		const auto b = ToWorldAttackBox(state, list.boxes[i]);
 		Novice::DrawBox((int)b.x + shakeX, (int)b.y + shakeY, (int)b.w, (int)b.h, 0.0f, 0x66EFFFFFu, kFillModeWireFrame);
 	}
+}
+
+// 剣の描画
+void DrawSword(const Player& player, int swingTimer, int shakeX, int shakeY, float length, float handOffset) {
+
+	const float pi = 3.14159265f;
+
+	const float cx = player.x + kPlayerHalfWidth + player.direction * handOffset + shakeX;
+
+	const float cy = player.y + kPlayerHalfHeight + shakeY;
+
+	bool swinging = false;
+
+	if (swingTimer > 0) {
+		swinging = true;
+	}
+
+	float progress = 0.0f;
+
+	if (swinging) {
+		progress = (float)(kSwordSwingFrames - swingTimer) / (float)kSwordSwingFrames;
+	}
+
+	float baseAngle = -pi * 0.22f;
+
+	if (swinging) {
+		baseAngle = -pi * 0.75f + progress * pi;
+	}
+
+	float angle = 0.0f;
+
+	if (player.direction == 1) {
+		angle = baseAngle;
+	}
+	else {
+		angle = pi - baseAngle;
+	}
+
+	// 剣の残像
+	if (swinging) {
+
+		for (int i = 1; i <= 4; ++i) {
+
+			float oldProgress = progress - 0.055f * i;
+
+			if (oldProgress < 0.0f) {
+				continue;
+			}
+
+			float oldBase = -pi * 0.75f + oldProgress * pi;
+
+			float oldAngle = 0.0f;
+
+			if (player.direction == 1) {
+				oldAngle = oldBase;
+			}
+			else {
+				oldAngle = pi - oldBase;
+			}
+
+			float ex = cx + cosf(oldAngle) * length;
+			float ey = cy + sinf(oldAngle) * length;
+
+			Novice::DrawLine((int)cx, (int)cy, (int)ex, (int)ey, WithAlpha(0x63CFFFFFu, 100 - i * 19));
+		}
+	}
+
+	const float dx = cosf(angle);
+	const float dy = sinf(angle);
+
+	const float tipX = cx + dx * length;
+	const float tipY = cy + dy * length;
+
+	// 剣の刃
+	Novice::DrawLine((int)cx, (int)cy, (int)tipX, (int)tipY, 0x52BFFFFFu);
+
+	Novice::DrawLine((int)(cx - dy * 2.0f), (int)(cy + dx * 2.0f), (int)(tipX - dy * 2.0f), (int)(tipY + dx * 2.0f), 0xE5F9FFFFu);
+
+	// 柄
+	Novice::DrawLine((int)(cx - dx * 12.0f), (int)(cy - dy * 12.0f), (int)cx, (int)cy, 0x326E9BFFu);
+
+	// 鍔
+	Novice::DrawLine((int)(cx - dy * 7.0f), (int)(cy + dx * 7.0f), (int)(cx + dy * 7.0f), (int)(cy - dx * 7.0f), 0xFFFFFFFFu);
 }
 
 bool DrawPlayerSprite(const PlayerState& state, int shakeX, int shakeY, bool clashing, unsigned int color, bool allowRun, int clashTimer) {
