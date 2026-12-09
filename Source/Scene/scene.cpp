@@ -7,6 +7,15 @@
 #include "../ResourceManager/ResourceManager.h"
 #include <cmath>
 
+// Debug専用の文字描画。Releaseでは引数も評価せず、描画しない。
+#if defined(_DEBUG)
+#define DEBUG_SCREEN_PRINTF(...) Novice::ScreenPrintf(__VA_ARGS__)
+#else
+// 変数の参照を残し、未使用変数の警告を防ぐ。
+#define DEBUG_SCREEN_PRINTF(...) do { if (false) { Novice::ScreenPrintf(__VA_ARGS__); } } while (false)
+#endif
+
+
 // メニューボタン描画
 void DrawMenuButton(int x, int y, const char* label, bool selected, int labelTexture) {
 
@@ -39,12 +48,12 @@ void DrawMenuButton(int x, int y, const char* label, bool selected, int labelTex
 		Novice::DrawSprite(x + (buttonWidth - 160) / 2, y, labelTexture, 0.8f, 0.8f, 0.0f, 0xFFFFFFFFu);
 	}
 	else {
-		Novice::ScreenPrintf(x + 95, y + 32, "%s", label);
+		DEBUG_SCREEN_PRINTF(x + 95, y + 32, "%s", label);
 	}
 
 	// 選択マーク
 	if (selected) {
-		Novice::ScreenPrintf(x + 25, y + 32, ">");
+		DEBUG_SCREEN_PRINTF(x + 25, y + 32, ">");
 	}
 }
 
@@ -128,28 +137,29 @@ void UpdateOtherScene(Scene& currentScene, const char keys[], const char preKeys
 
 // BGM/SE設定画面。上下で項目選択、左右で音量調整、決定で戻る。
 void UpdateAudioSettingsScene(Scene& currentScene, int& selection, const char keys[], const char preKeys[]) {
-    const bool up = (keys[DIK_W] && !preKeys[DIK_W]) || Controller::IsPressed(Controller::Button::kPadButton0);
-    const bool down = (keys[DIK_S] && !preKeys[DIK_S]) || Controller::IsPressed(Controller::Button::kPadButton1);
-    const bool left = (keys[DIK_A] && !preKeys[DIK_A]) || Controller::IsPressed(Controller::Button::kPadButton2) || Controller::IsLeftStickLeftPressed();
-    const bool right = (keys[DIK_D] && !preKeys[DIK_D]) || Controller::IsPressed(Controller::Button::kPadButton3) || Controller::IsLeftStickRightPressed();
-    const bool back = (keys[DIK_RETURN] && !preKeys[DIK_RETURN]) || Controller::IsPressed(Controller::Button::kPadButton10) || Controller::IsPressed(Controller::Button::kPadButton12);
+	const bool up = (keys[DIK_W] && !preKeys[DIK_W]) || Controller::IsPressed(Controller::Button::kPadButton0);
+	const bool down = (keys[DIK_S] && !preKeys[DIK_S]) || Controller::IsPressed(Controller::Button::kPadButton1);
+	const bool left = (keys[DIK_A] && !preKeys[DIK_A]) || Controller::IsPressed(Controller::Button::kPadButton2) || Controller::IsLeftStickLeftPressed();
+	const bool right = (keys[DIK_D] && !preKeys[DIK_D]) || Controller::IsPressed(Controller::Button::kPadButton3) || Controller::IsLeftStickRightPressed();
+	const bool back = (keys[DIK_RETURN] && !preKeys[DIK_RETURN]) || Controller::IsPressed(Controller::Button::kPadButton10) || Controller::IsPressed(Controller::Button::kPadButton12);
 
-    if (up) selection = 0;
-    if (down) selection = 1;
-    if (left || right) {
-        const float delta = right ? 0.05f : -0.05f;
-        if (selection == 0) {
-            BGM::SetBGMVolume(BGM::GetBGMVolume() + delta);
-        } else {
-            BGM::SetSEVolume(BGM::GetSEVolume() + delta);
-            // SE音量は変更した瞬間にクリック音で確認できる。
-            BGM::PlaySE(BGM::SE::CLICK);
-        }
-    }
-    if (back) {
-        BGM::PlaySE(BGM::SE::CLICK);
-        currentScene = SCENE_TITLE;
-    }
+	if (up) selection = 0;
+	if (down) selection = 1;
+	if (left || right) {
+		const float delta = right ? 0.05f : -0.05f;
+		if (selection == 0) {
+			BGM::SetBGMVolume(BGM::GetBGMVolume() + delta);
+		}
+		else {
+			BGM::SetSEVolume(BGM::GetSEVolume() + delta);
+			// SE音量は変更した瞬間にクリック音で確認できる。
+			BGM::PlaySE(BGM::SE::CLICK);
+		}
+	}
+	if (back) {
+		BGM::PlaySE(BGM::SE::CLICK);
+		currentScene = SCENE_TITLE;
+	}
 }
 
 static void DrawVolumeBar(int x, int y, float volume, bool selected) {
@@ -208,18 +218,19 @@ void DrawAudioSettingsScene(int selection) {
 	if (selection == 0) {
 		Novice::DrawBox(390, 285, 1120, 105, 0.0f, 0x29476566u, kFillModeSolid);
 		Novice::DrawBox(390, 285, 1120, 105, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
-	} else {
+	}
+	else {
 		Novice::DrawBox(390, 425, 1120, 105, 0.0f, 0x29476566u, kFillModeSolid);
 		Novice::DrawBox(390, 425, 1120, 105, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
 	}
 
 	DrawBGMTextImage(bgmLabelTexture, 300, 100, 420, 290, 360.0f, 95.0f);
 	DrawVolumeBar(850, 322, BGM::GetBGMVolume(), selection == 0);
-	Novice::ScreenPrintf(1380, 330, "%d%%", static_cast<int>(BGM::GetBGMVolume() * 100.0f + 0.5f));
+	DEBUG_SCREEN_PRINTF(1380, 330, "%d%%", static_cast<int>(BGM::GetBGMVolume() * 100.0f + 0.5f));
 
 	DrawBGMTextImage(seLabelTexture, 200, 100, 420, 430, 360.0f, 95.0f);
 	DrawVolumeBar(850, 462, BGM::GetSEVolume(), selection == 1);
-	Novice::ScreenPrintf(1380, 470, "%d%%", static_cast<int>(BGM::GetSEVolume() * 100.0f + 0.5f));
+	DEBUG_SCREEN_PRINTF(1380, 470, "%d%%", static_cast<int>(BGM::GetSEVolume() * 100.0f + 0.5f));
 
 	// 操作説明も画像化された文字を使用し、全て同じ倍率で潰れないように表示。
 	DrawBGMTextImage(keyboardSwitchTexture, 600, 100, 430, 555, 1060.0f, 62.0f);
@@ -332,13 +343,21 @@ void DrawTitleScene(int titleSelection) {
 		Novice::DrawSprite(810, 970, choiceTexture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
 	}
 	else {
-		Novice::ScreenPrintf(380, 980, "A / D : SELECT    ENTER : GO");
+		DEBUG_SCREEN_PRINTF(380, 980, "A / D : SELECT    ENTER : GO");
 	}
 }
 
 // リザルト専用の背景。上部の色から下部の黒へ滑らかに変化させる。
 static void DrawResultBackground(bool clear) {
 	Novice::SetBlendMode(kBlendModeNormal);
+	static const int clearBg = ResourceManager::LoadTexture("./Resources/images/Clear/ResultGradient.png");
+	static const int failBg = ResourceManager::LoadTexture("./Resources/images/GameOver/ResultGradient.png");
+	const int texture = clear ? clearBg : failBg;
+	if (texture >= 0) {
+		Novice::DrawSprite(0, 0, texture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
+		return;
+	}
+	// 読み込み失敗時は従来の描画を使用する。
 	for (int y = 0; y < 1080; y += 4) {
 		const float t = 1.0f - static_cast<float>(y) / 1080.0f;
 		const float light = t * t;
@@ -355,7 +374,7 @@ static void DrawResultButton(int x, bool selected, bool clear, int texture, cons
 	Novice::DrawBox(x, 770, 420, 110, 0.0f, selected ? (clear ? 0x49371FFFu : 0x45191FFFu) : 0x101010FFu, kFillModeSolid);
 	Novice::DrawBox(x, 770, 420, 110, 0.0f, selected ? edge : 0x555555FFu, kFillModeWireFrame);
 	if (texture >= 0) Novice::DrawSprite(x + 110, 775, texture, 1.0f, 1.0f, 0.0f, selected ? 0xFFFFFFFFu : 0xBBBBBBFFu);
-	else Novice::ScreenPrintf(x + 130, 815, "%s", fallback);
+	else DEBUG_SCREEN_PRINTF(x + 130, 815, "%s", fallback);
 }
 
 void UpdateResultScene(Scene& currentScene, int& selection, Scene retryScene, const char keys[], const char preKeys[]) {
@@ -385,7 +404,7 @@ static void DrawResultScene(bool clear, int selection) {
 	const int logo = clear ? success : failure;
 	// 500×500のロゴを1.5倍で中央に描画する。
 	if (logo >= 0) Novice::DrawSprite(585, 0, logo, 1.5f, 1.5f, 0.0f, 0xFFFFFFFFu);
-	else Novice::ScreenPrintf(860, 330, clear ? "GAME CLEAR" : "GAME OVER");
+	else DEBUG_SCREEN_PRINTF(860, 330, clear ? "GAME CLEAR" : "GAME OVER");
 	if (clear) {
 		DrawResultButton(270, selection == 0, true, retry, "RETRY");
 		DrawResultButton(750, selection == 1, true, boss, "BOSS SELECT");
@@ -427,9 +446,9 @@ void DrawCreditsScene() {
 	Novice::DrawBox(560, 250, 800, 520, 0.0f, 0x101827D8u, kFillModeSolid);
 	Novice::DrawBox(560, 250, 800, 520, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
 
-	Novice::ScreenPrintf(920, 330, "CREDITS");
-	Novice::ScreenPrintf(820, 470, "Created by: (your name)");
-	Novice::ScreenPrintf(790, 680, "PRESS ENTER / X TO RETURN");
+	DEBUG_SCREEN_PRINTF(920, 330, "CREDITS");
+	DEBUG_SCREEN_PRINTF(820, 470, "Created by: (your name)");
+	DEBUG_SCREEN_PRINTF(790, 680, "PRESS ENTER / X TO RETURN");
 }
 
 // ボス選択（A / D または十字キー、Enter で決定）
