@@ -315,8 +315,13 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		case SCENE_BGM:
 
 			UpdateOtherScene(currentScene, keys, preKeys);
-			Novice::ScreenPrintf(10, 10, "BGM SETTINGS");
-			Novice::ScreenPrintf(10, 50, "Press ENTER to return to TITLE");
+			DrawTitleBackground();
+			Novice::SetBlendMode(kBlendModeNormal);
+			Novice::DrawBox(560, 300, 800, 420, 0.0f, 0x101827D8u, kFillModeSolid);
+			Novice::DrawBox(560, 300, 800, 420, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
+			Novice::ScreenPrintf(900, 390, "BGM SETTINGS");
+			Novice::ScreenPrintf(820, 540, "BGM VOLUME SETTINGS - COMING SOON");
+			Novice::ScreenPrintf(800, 650, "PRESS ENTER / X TO RETURN");
 
 			break;
 

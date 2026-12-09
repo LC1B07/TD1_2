@@ -308,12 +308,16 @@ void DrawResultFade(int timer, int duration) {
 
 // クレジット描画
 void DrawCreditsScene() {
+	// タイトル・BGM画面と同じ背景を使用して画面全体の統一感を出す。
+	DrawTitleBackground();
 
-	Novice::ScreenPrintf(590, 220, "CREDITS");
+	Novice::SetBlendMode(kBlendModeNormal);
+	Novice::DrawBox(560, 250, 800, 520, 0.0f, 0x101827D8u, kFillModeSolid);
+	Novice::DrawBox(560, 250, 800, 520, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
 
-	Novice::ScreenPrintf(490, 350, "Created by: (your name)");
-
-	Novice::ScreenPrintf(480, 470, "ENTER を 押して タイトル に 戻る");
+	Novice::ScreenPrintf(920, 330, "CREDITS");
+	Novice::ScreenPrintf(820, 470, "Created by: (your name)");
+	Novice::ScreenPrintf(790, 680, "PRESS ENTER / X TO RETURN");
 }
 
 // ボス選択（A / D または十字キー、Enter で決定）
