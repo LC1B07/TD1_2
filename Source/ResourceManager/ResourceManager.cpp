@@ -45,24 +45,41 @@ void Preload() {
 	    "./Resources/images/Boss_A_Oni/Oni_Clash.png",        "./Resources/images/Boss_A_Oni/Oni_Down.png",      "./Resources/images/Boss_A_Oni/Oni_Rage.png",
 	};
 
-	for (const char* path : oniImages) {
-		LoadTexture(path);
-	}
-	// Boss B の画像素材
-	const char* dragonImages[] = {
-	    "./Resources/images/Boss_B_Dragon/haikei.png",    "./Resources/images/Boss_B_Dragon/jimen.png",       "./Resources/images/Boss_B_Dragon/tuki.png",
-	    "./Resources/images/Boss_B_Dragon/PARRY.png",     "./Resources/images/Boss_B_Dragon/PERFECT.png",     "./Resources/images/Boss_B_Dragon/BREAK.png",
-	    "./Resources/images/Boss_B_Dragon/ryu.png",       "./Resources/images/Boss_B_Dragon/tosinmae.png",    "./Resources/images/Boss_B_Dragon/sipo.png",
-	    "./Resources/images/Boss_B_Dragon/sipo2.png",     "./Resources/images/Boss_B_Dragon/ryu_kousoku.png", "./Resources/images/Boss_B_Dragon/ryu_toujou.png",
-	    "./Resources/images/Boss_B_Dragon/maru.png",      "./Resources/images/Boss_B_Dragon/kougeki1.png",    "./Resources/images/Boss_B_Dragon/maru2.png",
-	    "./Resources/images/Boss_B_Dragon/tosin1.png",    "./Resources/images/Boss_B_Dragon/tosin2.png",      "./Resources/images/Boss_B_Dragon/kaminari1.png",
-	    "./Resources/images/Boss_B_Dragon/kaminari2.png", "./Resources/images/Boss_B_Dragon/ryu_down.png",
-	};
-	for (const char* path : dragonImages)
-		LoadTexture(path);
+		for (const char* path : oniImages) {
+			LoadTexture(path);
+		}
+		// Boss B の画像素材
+		const char* dragonImages[] = {
+			"./Resources/images/Boss_B_Dragon/haikei.png",
+			"./Resources/images/Boss_B_Dragon/ryunamae.png",
+			"./Resources/images/Boss_B_Dragon/jimen.png",
+			"./Resources/images/Boss_B_Dragon/tuki.png",
+			"./Resources/images/Boss_B_Dragon/PARRY.png",
+			"./Resources/images/Boss_B_Dragon/PERFECT.png",
+			"./Resources/images/Boss_B_Dragon/BREAK.png",
+			"./Resources/images/Boss_B_Dragon/ryu.png",
+			"./Resources/images/Boss_B_Dragon/tosinmae.png",
+			"./Resources/images/Boss_B_Dragon/sipo.png",
+			"./Resources/images/Boss_B_Dragon/sipo2.png",
+			"./Resources/images/Boss_B_Dragon/ryu_kousoku.png",
+			"./Resources/images/Boss_B_Dragon/ryu_toujou.png",
+			"./Resources/images/Boss_B_Dragon/maru.png",
+			"./Resources/images/Boss_B_Dragon/kougeki1.png",
+			"./Resources/images/Boss_B_Dragon/maru2.png",
+			"./Resources/images/Boss_B_Dragon/tosin1.png",
+			"./Resources/images/Boss_B_Dragon/tosin2.png",
+			"./Resources/images/Boss_B_Dragon/kaminari1.png",
+			"./Resources/images/Boss_B_Dragon/kaminari2.png",
+			"./Resources/images/Boss_B_Dragon/ryu_down.png",
+		};
+		for (const char* path : dragonImages) LoadTexture(path);
 
-	// チュートリアル画像
-	LoadTexture("./Resources/images/Tutorial/PunchingBag.png");
+		// チュートリアル画像（背景・地面・サンドバッグの各アニメーション）
+		LoadTexture("./Resources/images/Tutorial/haikei_Tutorial.png");
+		LoadTexture("./Resources/images/Tutorial/jimen_Tutorial.png");
+		LoadTexture("./Resources/images/Tutorial/PunchingBag.png");
+		LoadTexture("./Resources/images/Tutorial/PunchingBagBreak.png");
+		LoadTexture("./Resources/images/Tutorial/PunchingBagDamages.png");
 
 	// プレイヤー画像
 	const char* playerImages[] = {"./Resources/images/Player/player_attck2L.png", "./Resources/images/Player/player_attck2R.png", "./Resources/images/Player/player_attckL.png",

@@ -1,10 +1,20 @@
 
 #include "../Scene/scene.h"
+#include "../TimeAttack/TimeAttack.h"
 
 #include "../Controller/Controller.h"
 #include "../BGM/BGM.h"
 #include "../ResourceManager/ResourceManager.h"
 #include <cmath>
+
+// Debug専用の文字描画。Releaseでは引数も評価せず、描画しない。
+#if defined(_DEBUG)
+#define DEBUG_SCREEN_PRINTF(...) Novice::ScreenPrintf(__VA_ARGS__)
+#else
+// 変数の参照を残し、未使用変数の警告を防ぐ。
+#define DEBUG_SCREEN_PRINTF(...) do { if (false) { Novice::ScreenPrintf(__VA_ARGS__); } } while (false)
+#endif
+
 
 // メニューボタン描画
 void DrawMenuButton(int x, int y, const char* label, bool selected, int labelTexture) {
@@ -38,12 +48,12 @@ void DrawMenuButton(int x, int y, const char* label, bool selected, int labelTex
 		Novice::DrawSprite(x + (buttonWidth - 160) / 2, y, labelTexture, 0.8f, 0.8f, 0.0f, 0xFFFFFFFFu);
 	}
 	else {
-		Novice::ScreenPrintf(x + 95, y + 32, "%s", label);
+		DEBUG_SCREEN_PRINTF(x + 95, y + 32, "%s", label);
 	}
 
 	// 選択マーク
 	if (selected) {
-		Novice::ScreenPrintf(x + 25, y + 32, ">");
+		DEBUG_SCREEN_PRINTF(x + 25, y + 32, ">");
 	}
 }
 
@@ -79,7 +89,7 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 
 		// 一番左から左に移動したら一番右へ
 		if (titleSelection < 0) {
-			titleSelection = 3;
+			titleSelection = 2;
 		}
 	}
 
@@ -89,7 +99,7 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 		titleSelection++;
 
 		// 一番右から右に移動したら一番左へ
-		if (titleSelection > 3) {
+		if (titleSelection > 2) {
 			titleSelection = 0;
 		}
 	}
@@ -100,18 +110,15 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 		switch (titleSelection) {
 
 		case 0:
+			// PLAYを選ぶと、まずチュートリアルへ進む。
 			currentScene = SCENE_TUTORIAL;
 			break;
 
 		case 1:
-			currentScene = SCENE_BOSS_SELECT;
-			break;
-
-		case 2:
 			currentScene = SCENE_BGM;
 			break;
 
-		case 3:
+		case 2:
 			currentScene = SCENE_CREDITS;
 			break;
 		}
@@ -128,8 +135,120 @@ void UpdateOtherScene(Scene& currentScene, const char keys[], const char preKeys
 	}
 }
 
+// BGM/SE設定画面。上下で項目選択、左右で音量調整、決定で戻る。
+void UpdateAudioSettingsScene(Scene& currentScene, int& selection, const char keys[], const char preKeys[]) {
+	const bool up = (keys[DIK_W] && !preKeys[DIK_W]) || Controller::IsPressed(Controller::Button::kPadButton0);
+	const bool down = (keys[DIK_S] && !preKeys[DIK_S]) || Controller::IsPressed(Controller::Button::kPadButton1);
+	const bool left = (keys[DIK_A] && !preKeys[DIK_A]) || Controller::IsPressed(Controller::Button::kPadButton2) || Controller::IsLeftStickLeftPressed();
+	const bool right = (keys[DIK_D] && !preKeys[DIK_D]) || Controller::IsPressed(Controller::Button::kPadButton3) || Controller::IsLeftStickRightPressed();
+	const bool back = (keys[DIK_RETURN] && !preKeys[DIK_RETURN]) || Controller::IsPressed(Controller::Button::kPadButton10) || Controller::IsPressed(Controller::Button::kPadButton12);
+
+	if (up) selection = 0;
+	if (down) selection = 1;
+	if (left || right) {
+		const float delta = right ? 0.05f : -0.05f;
+		if (selection == 0) {
+			BGM::SetBGMVolume(BGM::GetBGMVolume() + delta);
+		}
+		else {
+			BGM::SetSEVolume(BGM::GetSEVolume() + delta);
+			// SE音量は変更した瞬間にクリック音で確認できる。
+			BGM::PlaySE(BGM::SE::CLICK);
+		}
+	}
+	if (back) {
+		BGM::PlaySE(BGM::SE::CLICK);
+		currentScene = SCENE_TITLE;
+	}
+}
+
+static void DrawVolumeBar(int x, int y, float volume, bool selected) {
+	const int width = 500;
+	Novice::DrawBox(x, y, width, 30, 0.0f, 0x182235FFu, kFillModeSolid);
+	Novice::DrawBox(x, y, static_cast<int>(width * volume), 30, 0.0f,
+		selected ? 0x69BFFFFFu : 0x5596C8FFu, kFillModeSolid);
+	Novice::DrawBox(x, y, width, 30, 0.0f, selected ? 0xB8E5FFFFu : 0x64748BFFu, kFillModeWireFrame);
+}
+
+// Resources/images/BGM/DamageNumber.png (320x32) の数字スプライトを使って音量を表示する。
+static void DrawVolumeNumber(int x, int y, int value) {
+	const int numberTexture = ResourceManager::LoadTexture("./Resources/images/BGM/DamageNumber.png");
+	if (numberTexture < 0) return;
+
+	if (value < 0) value = 0;
+	if (value > 100) value = 100;
+
+	const int digitWidth = 32;
+	const int digitHeight = 32;
+	const int drawWidth = 24;
+	const int drawHeight = 24;
+	const int digits = (value >= 100) ? 3 : (value >= 10 ? 2 : 1);
+	int divisor = (digits == 3) ? 100 : (digits == 2 ? 10 : 1);
+	const int startX = x + (3 - digits) * drawWidth; // 3桁分の右端をそろえる。
+
+	for (int i = 0; i < digits; ++i) {
+		const int digit = (value / divisor) % 10;
+		const int drawX = startX + i * drawWidth;
+		Novice::DrawQuad(
+			drawX, y,
+			drawX + drawWidth, y,
+			drawX, y + drawHeight,
+			drawX + drawWidth, y + drawHeight,
+			digit * digitWidth, 0, digitWidth, digitHeight, numberTexture, 0xFFFFFFFFu);
+		divisor /= 10;
+	}
+}
+
+// 文字画像を指定領域の中央に、縦横比を維持して描画する。
+static void DrawBGMTextImage(int texture, int width, int height, int x, int y, float maxWidth, float maxHeight) {
+	if (texture < 0) return;
+	const float sx = maxWidth / static_cast<float>(width);
+	const float sy = maxHeight / static_cast<float>(height);
+	const float scale = sx < sy ? sx : sy;
+	Novice::DrawSprite(x + static_cast<int>((maxWidth - width * scale) * 0.5f),
+		y + static_cast<int>((maxHeight - height * scale) * 0.5f), texture, scale, scale, 0.0f, 0xFFFFFFFFu);
+}
+
+void DrawAudioSettingsScene(int selection) {
+	DrawTitleBackground();
+	Novice::SetBlendMode(kBlendModeNormal);
+	// BGM画面用の文字画像を読み込む。
+	static const int titleTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM1.png");
+	static const int bgmLabelTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM2.png");
+	static const int seLabelTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM3.png");
+	static const int keyboardSwitchTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM4.png");
+	static const int keyboardVolumeTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM5.png");
+	static const int controllerSwitchTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM6.png");
+	static const int controllerVolumeTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM7.png");
+	static const int returnInputTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM8.png");
+	static const int returnTextTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM9.png");
+
+
+	// 設定パネルと選択枠
+	Novice::DrawBox(250, 105, 1420, 870, 0.0f, 0x101827E8u, kFillModeSolid);
+	Novice::DrawBox(250, 105, 1420, 870, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
+	DrawBGMTextImage(titleTexture, 200, 100, 860, 125, 200.0f, 90.0f);
+	const int selectedY = selection == 0 ? 285 : 425;
+	Novice::DrawBox(390, selectedY, 1120, 105, 0.0f, 0x29476566u, kFillModeSolid);
+	Novice::DrawBox(390, selectedY, 1120, 105, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
+	// BGM / SE の項目名、音量バー、数字画像
+	DrawBGMTextImage(bgmLabelTexture, 300, 100, 420, 290, 360.0f, 95.0f);
+	DrawVolumeBar(850, 322, BGM::GetBGMVolume(), selection == 0);
+	DrawVolumeNumber(1370, 325, static_cast<int>(BGM::GetBGMVolume() * 100.0f + 0.5f));
+	DrawBGMTextImage(seLabelTexture, 200, 100, 420, 430, 360.0f, 95.0f);
+	DrawVolumeBar(850, 462, BGM::GetSEVolume(), selection == 1);
+	DrawVolumeNumber(1370, 465, static_cast<int>(BGM::GetSEVolume() * 100.0f + 0.5f));
+	// 操作説明画像は下部に2列で配置する。
+	DrawBGMTextImage(keyboardSwitchTexture, 600, 100, 350, 580, 600.0f, 85.0f);
+	DrawBGMTextImage(keyboardVolumeTexture, 600, 100, 970, 580, 600.0f, 85.0f);
+	DrawBGMTextImage(controllerSwitchTexture, 700, 100, 350, 680, 600.0f, 85.0f);
+	DrawBGMTextImage(controllerVolumeTexture, 700, 100, 970, 680, 600.0f, 85.0f);
+	DrawBGMTextImage(returnInputTexture, 700, 100, 350, 780, 600.0f, 85.0f);
+	DrawBGMTextImage(returnTextTexture, 700, 100, 970, 780, 600.0f, 85.0f);
+}
+
 // タイトル専用の背景。戦闘中のプレイヤー状態には触れない。
-void DrawTitleBackground() {
+static void DrawTitleBackgroundImpl(bool titleClash) {
 	static const int textures[] = {
 		ResourceManager::LoadTexture("./Resources/images/Title/Background.png"),
 		ResourceManager::LoadTexture("./Resources/images/Title/Background2.png"),
@@ -143,6 +262,13 @@ void DrawTitleBackground() {
 	static const int dragonTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/ryu_toujou.png");
 	static float scroll[6] = {};
 	static unsigned int runTimer = 0;
+	static unsigned int encounterTimer = 0;
+	const unsigned int encounter = encounterTimer % 720u;
+	const bool clashing = titleClash && encounter >= 372u && encounter < 480u;
+	if (titleClash) ++encounterTimer;
+	static const int oniRush = ResourceManager::LoadTexture("./Resources/images/Boss_A_Oni/Oni_Rush.png");
+	static const int oniClash = ResourceManager::LoadTexture("./Resources/images/Boss_A_Oni/Oni_Clash.png");
+	static const int playerClash = ResourceManager::LoadTexture("./Resources/images/Player/player_tubazeri.png");
 	const int backgroundOffsetY = -180; // 背景とプレイヤーを上へ移動
 	const float speeds[6] = { 0.0f, 0.0f, 0.3f, 1.2f, 3.0f, 5.0f };
 	Novice::SetBlendMode(kBlendModeNormal);
@@ -169,26 +295,83 @@ void DrawTitleBackground() {
 		if (speeds[i] > 0.0f) {
 			// 2枚並べて画面端から途切れないようにする。
 			Novice::DrawSprite(x + 1920, backgroundOffsetY, textures[i], 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
-			scroll[i] = std::fmod(scroll[i] + speeds[i], 1920.0f);
+			if (!clashing) scroll[i] = std::fmod(scroll[i] + speeds[i], 1920.0f);
 		}
 	}
 	// 上へ移動した地面の下端から画面下端まで、地面の色で埋める。
 	Novice::DrawBox(0, 1080 + backgroundOffsetY, 1920, -backgroundOffsetY, 0.0f, 0x020516FFu, kFillModeSolid);
 	// プレイヤーの足元も地面と同じ量だけ移動する。
-	if (runTexture >= 0) {
+	if (runTexture >= 0 && (!clashing || playerClash < 0)) {
 		const int frame = static_cast<int>((runTimer / 6u) % 3u);
 		const int size = 140;
-		const int x = 925 - size / 2, y = 928 - size + backgroundOffsetY;
+		const int footPixels[3] = { 122, 126, 125 };
+		const int x = 925 - size / 2, y = 928 + backgroundOffsetY - footPixels[frame] * size / 128;
 		Novice::DrawQuad(x, y, x + size, y, x, y + size, x + size, y + size,
 			frame * 128, 0, 128, 128, runTexture, 0xFFFFFFFFu);
 	}
+	// タイトル専用の演出。戦闘状態や入力には影響させない。
+	if (titleClash && encounter >= 300u && encounter < 540u) {
+		constexpr int feet = 748;
+		constexpr int contactOniX = 1090;
+		int center = contactOniX;
+		if (encounter < 372u) center += static_cast<int>((372u - encounter) * 15u);
+		const bool knockback = encounter >= 480u;
+		const float flyTime = knockback ? static_cast<float>(encounter - 480u) : 0.0f;
+		if (knockback) center += static_cast<int>(flyTime * 26.0f);
+		const int shake = clashing ? ((encounter / 2u) % 2u ? 3 : -3) : 0;
+		if (clashing && playerClash >= 0) {
+			// 256×128の鍔迫り合い画像は1枚として使用する。
+			const int x = 785 - shake;
+			Novice::DrawQuad(x, feet - 140, x + 280, feet - 140,
+				x, feet, x + 280, feet, 0, 0, 256, 128, playerClash, 0xFFFFFFFFu);
+		}
+		if ((clashing || knockback) && oniClash >= 0) {
+			const int frame = knockback ? 1 : static_cast<int>(((encounter - 372u) / 8u) % 2u);
+			const float scale = 0.8f; // 鍔迫り合い画像だけ縮小
+			const int size = static_cast<int>(887 * scale);
+			const int anchor = frame == 0 ? 392 : 356;
+			const int right = center + static_cast<int>(anchor * scale) + shake;
+			const int footPixels[2] = { 752, 752 }; // ほぼ透明な画素を除いた実際の足元
+			// 吹き飛び中は放物線を描いて右上へ移動する。
+			const int lift = knockback ? static_cast<int>(std::fmax(0.0f, 15.0f * flyTime - 0.24f * flyTime * flyTime)) : 0;
+			const int top = feet - footPixels[frame] * size / 887 - lift;
+			Novice::DrawQuad(right, top, right - size, top, right, top + size,
+				right - size, top + size, frame * 887, 0, 887, 887, oniClash, 0xFFFFFFFFu);
+		}
+		else if (oniRush >= 0) {
+			const int frame = static_cast<int>((encounter / 5u) % 4u);
+			const int size = 768; // 鬼の走り画像を等倍で描画
+			const int left = center - size / 2;
+			const int right = left + size;
+			const int footPixels[4] = { 641, 641, 640, 641 }; // ほぼ透明な画素を除いた実際の足元
+			const int top = feet - footPixels[frame] * size / 768;
+			const bool retreat = encounter >= 480u;
+			const int x0 = retreat ? left : right;
+			const int x1 = retreat ? right : left;
+			Novice::DrawQuad(x0, top, x1, top, x0, top + size, x1, top + size,
+				frame * 768, 0, 768, 768, oniRush, 0xFFFFFFFFu);
+		}
+		if ((clashing && encounter % 8u < 3u) || (knockback && flyTime < 6.0f)) {
+			// 少数の線だけで接触時の火花を表現する。
+			for (int i = 0; i < 6; ++i) {
+				const float angle = i * 1.0471976f + static_cast<float>(encounter) * 0.1f;
+				const int dx = static_cast<int>(std::cos(angle) * (knockback ? 48.0f : 22.0f));
+				const int dy = static_cast<int>(std::sin(angle) * (knockback ? 48.0f : 22.0f));
+				Novice::DrawLine(1010, 665, 1010 + dx, 665 + dy, 0xFFE6A0FFu);
+			}
+		}
+	}
 	++runTimer;
+}
+
+void DrawTitleBackground() {
+	DrawTitleBackgroundImpl(false);
 }
 
 // タイトル描画
 void DrawTitleScene(int titleSelection) {
 
-	DrawTitleBackground();
+	DrawTitleBackgroundImpl(true);
 
 	// タイトルロゴを3枚の画像で描画する。
 	static const int logo = ResourceManager::LoadTexture("./Resources/images/Title/Kiryuutoubatu.png");
@@ -212,32 +395,37 @@ void DrawTitleScene(int titleSelection) {
 		}
 	}
 	if (subtitle >= 0) Novice::DrawSprite(logoX, logoY, subtitle, 1.0f, 1.0f, 0.0f, WithAlpha(0xFFFFFF00u, subAlpha));
-	static const int tutorialTexture = ResourceManager::LoadTexture("./Resources/images/Title/Tutorial.png");
 	static const int playTexture = ResourceManager::LoadTexture("./Resources/images/Title/Play.png");
 	static const int audioTexture = ResourceManager::LoadTexture("./Resources/images/Title/Audio.png");
 	static const int creditTexture = ResourceManager::LoadTexture("./Resources/images/Title/Credit.png");
 	static const int choiceTexture = ResourceManager::LoadTexture("./Resources/images/Title/Choice.png");
 
-	DrawMenuButton(100, 780, "TUTORIAL", titleSelection == 0, tutorialTexture);
+	DrawMenuButton(320, 780, "PLAY", titleSelection == 0, playTexture);
 
-	DrawMenuButton(530, 780, "PLAY", titleSelection == 1, playTexture);
+	DrawMenuButton(785, 780, "BGM", titleSelection == 1, audioTexture);
 
-	DrawMenuButton(960, 780, "BGM", titleSelection == 2, audioTexture);
-
-	DrawMenuButton(1460, 780, "CREDIT", titleSelection == 3, creditTexture);
+	DrawMenuButton(1250, 780, "CREDIT", titleSelection == 2, creditTexture);
 
 	// 操作説明画像（300×100）を画面下部の中央に描画する。
 	if (choiceTexture >= 0) {
 		Novice::DrawSprite(810, 970, choiceTexture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
 	}
 	else {
-		Novice::ScreenPrintf(380, 980, "A / D : SELECT    ENTER : GO");
+		DEBUG_SCREEN_PRINTF(380, 980, "A / D : SELECT    ENTER : GO");
 	}
 }
 
 // リザルト専用の背景。上部の色から下部の黒へ滑らかに変化させる。
 static void DrawResultBackground(bool clear) {
 	Novice::SetBlendMode(kBlendModeNormal);
+	static const int clearBg = ResourceManager::LoadTexture("./Resources/images/Clear/ResultGradient.png");
+	static const int failBg = ResourceManager::LoadTexture("./Resources/images/GameOver/ResultGradient.png");
+	const int texture = clear ? clearBg : failBg;
+	if (texture >= 0) {
+		Novice::DrawSprite(0, 0, texture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
+		return;
+	}
+	// 読み込み失敗時は従来の描画を使用する。
 	for (int y = 0; y < 1080; y += 4) {
 		const float t = 1.0f - static_cast<float>(y) / 1080.0f;
 		const float light = t * t;
@@ -254,12 +442,12 @@ static void DrawResultButton(int x, bool selected, bool clear, int texture, cons
 	Novice::DrawBox(x, 770, 420, 110, 0.0f, selected ? (clear ? 0x49371FFFu : 0x45191FFFu) : 0x101010FFu, kFillModeSolid);
 	Novice::DrawBox(x, 770, 420, 110, 0.0f, selected ? edge : 0x555555FFu, kFillModeWireFrame);
 	if (texture >= 0) Novice::DrawSprite(x + 110, 775, texture, 1.0f, 1.0f, 0.0f, selected ? 0xFFFFFFFFu : 0xBBBBBBFFu);
-	else Novice::ScreenPrintf(x + 130, 815, "%s", fallback);
+	else DEBUG_SCREEN_PRINTF(x + 130, 815, "%s", fallback);
 }
 
 void UpdateResultScene(Scene& currentScene, int& selection, Scene retryScene, const char keys[], const char preKeys[]) {
-	const bool clear = currentScene == SCENE_CLEAR;
-	const int count = clear ? 2 : 3;
+
+	const int count = 3;
 	if (selection < 0 || selection >= count) selection = 0;
 	const bool left = (keys[DIK_A] && !preKeys[DIK_A]) || Controller::IsPressed(Controller::Button::kPadButton2) || Controller::IsLeftStickLeftPressed();
 	const bool right = (keys[DIK_D] && !preKeys[DIK_D]) || Controller::IsPressed(Controller::Button::kPadButton3) || Controller::IsLeftStickRightPressed();
@@ -267,7 +455,7 @@ void UpdateResultScene(Scene& currentScene, int& selection, Scene retryScene, co
 	if (right) selection = (selection + 1) % count;
 	if ((keys[DIK_RETURN] && !preKeys[DIK_RETURN]) || Controller::IsPressed(Controller::Button::kPadButton10)) {
 		BGM::PlaySE(BGM::SE::CLICK);
-		if (!clear && selection == 0) currentScene = retryScene;
+		if (selection == 0) currentScene = retryScene;
 		else if (selection == count - 1) currentScene = SCENE_TITLE;
 		else currentScene = SCENE_BOSS_SELECT;
 	}
@@ -284,10 +472,15 @@ static void DrawResultScene(bool clear, int selection) {
 	const int logo = clear ? success : failure;
 	// 500×500のロゴを1.5倍で中央に描画する。
 	if (logo >= 0) Novice::DrawSprite(585, 0, logo, 1.5f, 1.5f, 0.0f, 0xFFFFFFFFu);
-	else Novice::ScreenPrintf(860, 330, clear ? "GAME CLEAR" : "GAME OVER");
+	else DEBUG_SCREEN_PRINTF(860, 330, clear ? "GAME CLEAR" : "GAME OVER");
 	if (clear) {
-		DrawResultButton(510, selection == 0, true, boss, "BOSS SELECT");
-		DrawResultButton(990, selection == 1, true, title, "TITLE");
+		DrawResultButton(270, selection == 0, true, retry, "RETRY");
+		DrawResultButton(750, selection == 1, true, boss, "BOSS SELECT");
+		DrawResultButton(1230, selection == 2, true, title, "TITLE");
+		if (TimeAttack::Get().boss >= 0 && TimeAttack::Get().finished) {
+			TimeAttack::DrawTime(TimeAttack::Now(), 960, 610, 72, TimeAttack::Get().record ? 0xFFD060FFu : 0xFFFFFFFFu);
+			TimeAttack::DrawTime(TimeAttack::Get().best[TimeAttack::Get().boss], 960, 690, 40, 0xE5C17BFFu);
+		}
 	}
 	else {
 		DrawResultButton(270, selection == 0, false, retry, "RETRY");
@@ -314,12 +507,16 @@ void DrawResultFade(int timer, int duration) {
 
 // クレジット描画
 void DrawCreditsScene() {
+	// タイトル・BGM画面と同じ背景を使用して画面全体の統一感を出す。
+	DrawTitleBackground();
 
-	Novice::ScreenPrintf(590, 220, "CREDITS");
+	Novice::SetBlendMode(kBlendModeNormal);
+	Novice::DrawBox(560, 250, 800, 520, 0.0f, 0x101827D8u, kFillModeSolid);
+	Novice::DrawBox(560, 250, 800, 520, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
 
-	Novice::ScreenPrintf(490, 350, "Created by: (your name)");
-
-	Novice::ScreenPrintf(480, 470, "ENTER を 押して タイトル に 戻る");
+	DEBUG_SCREEN_PRINTF(920, 330, "CREDITS");
+	DEBUG_SCREEN_PRINTF(820, 470, "Created by: (your name)");
+	DEBUG_SCREEN_PRINTF(790, 680, "PRESS ENTER / X TO RETURN");
 }
 
 // ボス選択（A / D または十字キー、Enter で決定）
@@ -341,22 +538,23 @@ void UpdateBossSelectScene(Scene& currentScene, int& selection, const char keys[
 }
 
 // ボス選択専用のプレビュー。戦闘状態は変更しない。
-static void DrawSelectionOni(int x, int y) {
-	// BossA の基本図形による鬼の外見を選択画面にも使用する。
-	Novice::DrawBox(x - 125, y + 180, 90, 140, 0.0f, 0x553E54FFu, kFillModeSolid);
-	Novice::DrawBox(x + 35, y + 180, 90, 140, 0.0f, 0x553E54FFu, kFillModeSolid);
-	Novice::DrawBox(x - 150, y - 20, 300, 250, 0.0f, 0xAF4A50FFu, kFillModeSolid);
-	Novice::DrawEllipse(x, y - 65, 120, 115, 0.0f, 0xD85A4FFFu, kFillModeSolid);
-	Novice::DrawLine(x - 65, y - 150, x - 125, y - 235, 0xF5E5BCFFu);
-	Novice::DrawLine(x + 65, y - 150, x + 125, y - 235, 0xF5E5BCFFu);
-	Novice::DrawEllipse(x - 43, y - 70, 18, 14, 0.0f, 0xFFECB0FFu, kFillModeSolid);
-	Novice::DrawEllipse(x + 43, y - 70, 18, 14, 0.0f, 0xFFECB0FFu, kFillModeSolid);
-	Novice::DrawBox(x + 170, y - 100, 45, 360, 0.0f, 0x727985FFu, kFillModeSolid);
+static void DrawSelectionOni(unsigned int timer) {
+	static const int texture = ResourceManager::LoadTexture("./Resources/images/Boss_A_Oni/Oni_Idle.png");
+	if (texture < 0) return;
+	// 768×768 の待機画像を横4コマ、8フレームごとに切り替える。
+	const int frame = static_cast<int>((timer / 8u) % 4u);
+	// 透明余白を考慮し、鬼本体を左側パネルの中央に配置する。
+	constexpr int size = 1152;
+	constexpr int x = -130;
+	constexpr int y = -420;
+	Novice::DrawQuad(x, y, x + size, y, x, y + size, x + size, y + size,
+		frame * 768, 0, 768, 768, texture, 0xFFFFFFFFu);
 }
 
 void DrawBossSelectScene(int selection) {
 	static const int oniText = ResourceManager::LoadTexture("./Resources/images/Selection/Onitoubatu.png");
 	static const int dragonText = ResourceManager::LoadTexture("./Resources/images/Selection/ryutoubatu.png");
+	static const int dragonGuide = ResourceManager::LoadTexture("./Resources/images/Selection/setumei.png");
 	static const int back = ResourceManager::LoadTexture("./Resources/images/Selection/BackspaceTitel.png");
 	static const int choice = ResourceManager::LoadTexture("./Resources/images/Title/Choice.png");
 	static const int sky = ResourceManager::LoadTexture("./Resources/images/Title/Background.png");
@@ -371,7 +569,7 @@ void DrawBossSelectScene(int selection) {
 	if (sky >= 0) Novice::DrawQuad(0, 0, 960, 0, 0, 1080, 960, 1080, 0, 0, 1920, 1080, sky, 0xFF9999FFu);
 	if (bg >= 0) Novice::DrawQuad(960, 0, 1920, 0, 960, 1080, 1920, 1080, 0, 0, 1920, 1080, bg, 0x99BBFFFFu);
 	if (moon >= 0) Novice::DrawSprite(1250, 70, moon, 1.0f, 1.0f, 0.0f, 0xAACCFFFFu);
-	DrawSelectionOni(480, 350 + static_cast<int>(std::sin(timer * 0.05f) * 5.0f));
+	DrawSelectionOni(timer);
 	if (dragon >= 0) {
 		const int frame = static_cast<int>((timer / 8u) % 4u);
 		const int y = 210 + static_cast<int>(std::sin(timer * 0.04f) * 15.0f);
@@ -390,6 +588,10 @@ void DrawBossSelectScene(int selection) {
 	Novice::SetBlendMode(kBlendModeNormal);
 	if (oniText >= 0) Novice::DrawSprite(255, 490, oniText, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
 	if (dragonText >= 0) Novice::DrawSprite(1215, 490, dragonText, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
+	// 龍の攻略説明を選択画面の右上に表示する。
+	if (dragonGuide >= 0) Novice::DrawSprite(1380, 30, dragonGuide, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
+	TimeAttack::DrawTime(TimeAttack::Get().best[0], 480, 910, 32);
+	TimeAttack::DrawTime(TimeAttack::Get().best[1], 1440, 910, 32);
 	// 非選択側を暗くして、選択中の枠を発光させる。
 	Novice::DrawBox(selection == 0 ? 960 : 0, 0, 960, 950, 0.0f, 0x00000099u, kFillModeSolid);
 	const int sx = selection == 0 ? 0 : 960;

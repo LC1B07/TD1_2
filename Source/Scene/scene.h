@@ -6,6 +6,10 @@
 // タイトル更新
 void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[], const char preKeys[]);
 
+// BGM・SE音量設定画面
+void UpdateAudioSettingsScene(Scene& currentScene, int& selection, const char keys[], const char preKeys[]);
+void DrawAudioSettingsScene(int selection);
+
 // その他のシーン更新
 void UpdateOtherScene(Scene& currentScene, const char keys[], const char preKeys[]);
 

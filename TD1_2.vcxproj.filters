@@ -186,5 +186,8 @@
     <ClInclude Include="Source\BGM\BGM.h">
       <Filter>KamataEngine\ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\TimeAttack\TimeAttack.h">
+      <Filter>KamataEngine\ヘッダー ファイル</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>
