@@ -1,9 +1,10 @@
-#include "BossTutorial.h"
+﻿#include "BossTutorial.h"
 
 #include "../../Player/player.h"
 #include "../../Effect/effect.h"
 #include "../../ResourceManager/ResourceManager.h"
 #include "../../Controller/Controller.h"
+#include <algorithm>
 
 namespace BossTutorial {
 namespace {
@@ -78,6 +79,7 @@ void CheckSandbagHit(State& tutorial, GameState& gameState) {
 
 	gameState.swordHitBoss = true;
 	gameState.swordHitFlashTimer = 8;
+	if (tutorial.menuStep == 2 && tutorial.menuFadeTimer < 0) tutorial.menuFadeTimer = 0;
 
 	if (tutorial.sandbagHP == 0) {
 		StartAnimation(tutorial, SandbagAnimation::Damages);
@@ -103,13 +105,11 @@ void Reset(State& tutorial, GameState& gameState) {
 }
 
 void Update(State& tutorial, GameState& gameState, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed) {
-	// サンドバック破壊後は、Enter またはコントローラのXでボス選択へ進む。
-	if (!tutorial.sandbagVisible) {
+	// 4つの操作を順番に案内し、すべて完了したらEnter / Xでボス選択へ進む。
+	if (tutorial.menuStep >= 4) {
 		const bool enter = (preKeys[DIK_RETURN] == 0 && keys[DIK_RETURN] != 0);
 		const bool controllerX = Controller::IsPressed(Controller::Button::kPadButton12);
-		if (enter || controllerX) {
-			currentScene = SCENE_BOSS_SELECT;
-		}
+		if (enter || controllerX) currentScene = SCENE_BOSS_SELECT;
 		return;
 	}
 
@@ -118,6 +118,13 @@ void Update(State& tutorial, GameState& gameState, Scene& currentScene, const ch
 	const PlayerInput input = ReadPlayerInput(
 		keys, preKeys, leftMousePressed, rightMousePressed, PlayerAttackMode::Normal);
 	QueuePlayerInput(gameState, input, PlayerAttackMode::Normal);
+
+	// 現在表示中の項目だけを達成対象にする。
+	if (tutorial.menuFadeTimer < 0) {
+		if (tutorial.menuStep == 0 && input.moveX != 0.0f) tutorial.menuFadeTimer = 0;
+		else if (tutorial.menuStep == 1 && input.jumpPressed) tutorial.menuFadeTimer = 0;
+		else if (tutorial.menuStep == 3 && input.dashPressed) tutorial.menuFadeTimer = 0;
+	}
 
 	float gameSpeed = 1.0f;
 	if (gameState.hitStopTimer > 0) {
@@ -129,6 +136,14 @@ void Update(State& tutorial, GameState& gameState, Scene& currentScene, const ch
 	}
 
 	gameState.gameFrameAccumulator += gameSpeed;
+	if (tutorial.menuFadeTimer >= 0) {
+		++tutorial.menuFadeTimer;
+		if (tutorial.menuFadeTimer >= 36) {
+			++tutorial.menuStep;
+			tutorial.menuFadeTimer = -1;
+		}
+	}
+
 	if (gameState.gameFrameAccumulator >= 1.0f) {
 		gameState.gameFrameAccumulator -= 1.0f;
 
@@ -197,7 +212,34 @@ void Draw(const State& tutorial, const GameState& gameState) {
 		DrawPlayerSprite(gameState, shakeX, shakeY);
 	}
 
-	if (!tutorial.sandbagVisible) {
+	// ESCのすぐ下に、現在の操作項目を1つだけ表示する。
+	static const int menuTextures[4] = {
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu1.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu2.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu3.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu4.png")
+	};
+	constexpr int menuX = 24;
+	constexpr int menuY = 82;
+	constexpr int menuWidth = 700;
+	constexpr int menuHeight = 50;
+	if (tutorial.menuStep < 4 && menuTextures[tutorial.menuStep] >= 0) {
+		float alpha = 1.0f;
+		int sourceX = 0;
+		if (tutorial.menuFadeTimer >= 0) {
+			sourceX = 700; // 右半分はチェックマーク付き。
+			const float t = static_cast<float>(tutorial.menuFadeTimer) / 36.0f;
+			const float eased = t * t * (3.0f - 2.0f * t); // SmoothStep
+			alpha = 1.0f - eased;
+		}
+		const unsigned int color = 0xFFFFFF00u | static_cast<unsigned int>(255.0f * alpha);
+		Novice::DrawQuad(menuX, menuY, menuX + menuWidth, menuY,
+			menuX, menuY + menuHeight, menuX + menuWidth, menuY + menuHeight,
+			sourceX, 0, 700, 100, menuTextures[tutorial.menuStep], color);
+	}
+	else if (tutorial.menuStep >= 4) {
+		static const int endTexture = ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialEnd.png");
+		if (endTexture >= 0) Novice::DrawSprite(menuX, menuY, endTexture, 0.5f, 0.5f, 0.0f, 0xFFFFFFFFu);
 	}
 }
 

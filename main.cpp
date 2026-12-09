@@ -29,6 +29,22 @@
 
 const char kWindowTitle[] = "TD1_2_Develop";
 
+// ボス撃破時のチェック付きメニュー。右半分のチェック画像を表示してからイージングで消す。
+static void DrawBossDefeatMenu(const char* texturePath, int timer) {
+	const int texture = ResourceManager::LoadTexture(texturePath);
+	if (texture < 0 || timer < 0 || timer >= 45) return;
+	float alpha = 1.0f;
+	if (timer >= 20) {
+		const float t = static_cast<float>(timer - 20) / 25.0f;
+		const float eased = t * t * (3.0f - 2.0f * t); // SmoothStep
+		alpha = 1.0f - eased;
+	}
+	const unsigned int color = 0xFFFFFF00u | static_cast<unsigned int>(255.0f * alpha);
+	Novice::DrawQuad(24, 82, 724, 82, 24, 132, 724, 132,
+		700, 0, 700, 100, texture, color);
+}
+
+
 // Windowsアプリのエントリーポイント
 int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
@@ -134,6 +150,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	int bossSelection = 0;
 	const int resultFadeFrames = 60;
 	int resultFadeTimer = 0;
+	int oniClearMenuTimer = -1;
+	int dragonClearMenuTimer = -1;
 	int resultSelection = 0; // リザルトの選択位置
 	Pause::State pauseState = {};
 	Scene retryScene = SCENE_BOSS_SELECT; // 直前の戦闘シーン
@@ -251,10 +269,12 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 				break;
 			case SCENE_BOSS_A:
 				retryScene = SCENE_BOSS_A;
+				oniClearMenuTimer = -1;
 				BossA::Reset(oniState);
 				break;
 			case SCENE_BOSS_B:
 				retryScene = SCENE_BOSS_B;
+				dragonClearMenuTimer = -1;
 				BossB::Reset(dragonState);
 				break;
 			case SCENE_BOSS_SELECT:
@@ -291,9 +311,11 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 				break;
 			case SCENE_BOSS_A:
 				BossA::Draw(oniState);
+				if (oniClearMenuTimer >= 0) DrawBossDefeatMenu("./Resources/images/Boss_A_Oni/OniMenu.png", oniClearMenuTimer);
 				break;
 			case SCENE_BOSS_B:
 				BossB::Draw(dragonState);
+				if (dragonClearMenuTimer >= 0) DrawBossDefeatMenu("./Resources/images/Boss_B_Dragon/DragonMenu.png", dragonClearMenuTimer);
 				break;
 			case SCENE_CLEAR:
 				DrawClearScene(resultSelection);
@@ -346,9 +368,19 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			break;
 
 		case SCENE_BOSS_A:
-			BossA::Update(oniState, currentScene, keys, preKeys, leftPressed, rightPressed);
-			// 鬼ボスは描画前に当該フレームの画面揺れを計算する。
-			if (currentScene == SCENE_BOSS_A) {
+			// 撃破後は戦闘更新を止め、チェック表示を見せてからクリアへ進む。
+			if (oniClearMenuTimer < 0) {
+				BossA::Update(oniState, currentScene, keys, preKeys, leftPressed, rightPressed);
+				if (currentScene == SCENE_CLEAR && oniState.boss.hp <= 0) {
+					currentScene = SCENE_BOSS_A;
+					oniClearMenuTimer = 0;
+				}
+			}
+			if (oniClearMenuTimer >= 0) {
+				BossA::Draw(oniState);
+				DrawBossDefeatMenu("./Resources/images/Boss_A_Oni/OniMenu.png", oniClearMenuTimer);
+				if (++oniClearMenuTimer >= 45) currentScene = SCENE_CLEAR;
+			} else if (currentScene == SCENE_BOSS_A) {
 				oniState.shakeX = 0;
 				oniState.shakeY = 0;
 				if (oniState.shakeTimer > 0 && oniState.shakeTotalFrames > 0) {
@@ -364,13 +396,16 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_BOSS_B:
 			BossB::Update(dragonState, keys, preKeys, leftPressed, rightPressed);
-			// 龍戦の結果を受け取り、シーン切り替えはメイン側で行う。
+			// 龍の撃破演出が完了したら、チェック表示を経由してクリアへ進む。
 			switch (BossB::GetResult(dragonState)) {
 			case BossB::Result::Fighting:
 				BossB::Draw(dragonState);
 				break;
 			case BossB::Result::Cleared:
-				currentScene = SCENE_CLEAR;
+				if (dragonClearMenuTimer < 0) dragonClearMenuTimer = 0;
+				BossB::Draw(dragonState);
+				DrawBossDefeatMenu("./Resources/images/Boss_B_Dragon/DragonMenu.png", dragonClearMenuTimer);
+				if (++dragonClearMenuTimer >= 45) currentScene = SCENE_CLEAR;
 				break;
 			case BossB::Result::GameOver:
 				currentScene = SCENE_GAMEOVER;

@@ -167,9 +167,8 @@ namespace Pause {
 
         const int escTexture = ResourceManager::LoadTexture("./Resources/images/Esc/ESC.png");
         if (escTexture >= 0) {
-            // ESC.pngは300x100。縦横比を維持して左上に表示する。
-            // 元の0.42fから縦横4倍（1.68f）に拡大する。
-            Novice::DrawSprite(24, 18, escTexture, 1.68f, 1.68f, 0.0f, 0xFFFFFFFFu);
+            // ESC.pngを元画像の半分の大きさで左上に表示する。
+            Novice::DrawSprite(24, 18, escTexture, 0.5f, 0.5f, 0.0f, 0xFFFFFFFFu);
         }
     }
 

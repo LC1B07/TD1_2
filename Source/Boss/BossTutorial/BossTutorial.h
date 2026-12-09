@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "../../Game/game.h"
 
@@ -28,6 +28,8 @@ struct State {
 	int animationTimer = 0;
 	int shakeX = 0;
 	int shakeY = 0;
+	int menuStep = 0; // 0:移動、1:ジャンプ、2:攻撃、3:ダッシュ、4:完了
+	int menuFadeTimer = -1; // -1:通常表示、0以上:チェック表示のフェードアウト
 };
 
 void Reset(State& tutorial, GameState& gameState);
