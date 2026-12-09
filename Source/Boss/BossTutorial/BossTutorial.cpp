@@ -1,4 +1,4 @@
-#include "BossTutorial.h"
+﻿#include "BossTutorial.h"
 
 #include "../../Player/player.h"
 #include "../../Effect/effect.h"
@@ -59,8 +59,9 @@ void CheckSandbagHit(State& tutorial, GameState& gameState) {
 		return;
 	}
 
-	if (!IsSwordHitTarget(gameState, tutorial.sandbagX, tutorial.sandbagY,
-		tutorial.sandbagWidth, tutorial.sandbagHeight)) {
+	if (!IsSwordHitTarget(static_cast<const PlayerState&>(gameState),
+		tutorial.sandbagX, tutorial.sandbagY,
+		kTutorialSandbagWidth, kTutorialSandbagHeight)) {
 		return;
 	}
 
