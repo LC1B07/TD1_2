@@ -97,8 +97,8 @@ struct Player {
 
 // ダッシュ残像
 struct DashAfterimage {
-	float x, y;
-	int timer;
+	float x = 0.0f, y = 0.0f;
+	int timer = 0;
 	int texture = -1; // 記録時の向き・姿勢の画像
 	int frame = 0;
 	int sourceWidth = 128;
@@ -124,7 +124,8 @@ struct PlayerState {
 	DashAfterimage dashImages[kDashAfterimageCount] = {};
 	int dashImageIndex = 0;
 	int swordSwingTimer = 0;
-	int swordComboStage = 1;
+	int swordComboStage = 1;		// 剣のコンボ段階
+	int swordComboRecoveryTimer = 0; // 三段目終了後の硬直時間
 	bool swordComboQueued = false;
 	bool swordRequest = false;
 	bool normalSwordRequest = false;
@@ -172,6 +173,7 @@ struct Boss {
 	OniState state = OniState::Idle;
 	OniAttack attack = OniAttack::Smash;
 	int stateTimer = 0;
+	int oniAnimTimer = 0; // 鬼のアニメーション経過時間
 	int attackCount = 0;
 	bool hasHit = false;
 	int clashClicks = 0;
