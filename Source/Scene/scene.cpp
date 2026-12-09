@@ -486,6 +486,7 @@ static void DrawSelectionOni(unsigned int timer) {
 void DrawBossSelectScene(int selection) {
 	static const int oniText = ResourceManager::LoadTexture("./Resources/images/Selection/Onitoubatu.png");
 	static const int dragonText = ResourceManager::LoadTexture("./Resources/images/Selection/ryutoubatu.png");
+	static const int dragonGuide = ResourceManager::LoadTexture("./Resources/images/Selection/setumei.png");
 	static const int back = ResourceManager::LoadTexture("./Resources/images/Selection/BackspaceTitel.png");
 	static const int choice = ResourceManager::LoadTexture("./Resources/images/Title/Choice.png");
 	static const int sky = ResourceManager::LoadTexture("./Resources/images/Title/Background.png");
@@ -519,6 +520,8 @@ void DrawBossSelectScene(int selection) {
 	Novice::SetBlendMode(kBlendModeNormal);
 	if (oniText >= 0) Novice::DrawSprite(255, 490, oniText, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
 	if (dragonText >= 0) Novice::DrawSprite(1215, 490, dragonText, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
+	// 龍の攻略説明を選択画面の右上に表示する。
+	if (dragonGuide >= 0) Novice::DrawSprite(1380, 30, dragonGuide, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
 	TimeAttack::DrawTime(TimeAttack::Get().best[0], 480, 910, 32);
 	TimeAttack::DrawTime(TimeAttack::Get().best[1], 1440, 910, 32);
 	// 非選択側を暗くして、選択中の枠を発光させる。
