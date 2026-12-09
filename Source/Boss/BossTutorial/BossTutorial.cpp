@@ -144,18 +144,34 @@ void Draw(const State& tutorial, const GameState& gameState) {
 		Novice::DrawSprite(0, 0, backgroundHandle, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 	}
 	if (groundHandle >= 0) {
-		Novice::DrawSprite(0, 0, groundHandle, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+		// BossBと同じ方式：画像の地面部分(896～1080px)だけを切り出し、
+		// ゲーム内の接地判定 kGroundY に上端を合わせて描画する。
+		Novice::DrawQuad(
+			0, (int)kGroundY + shakeY,
+			kWidth, (int)kGroundY + shakeY,
+			0, kHeight + shakeY,
+			kWidth, kHeight + shakeY,
+			0, 896, 1920, 184,
+			groundHandle, 0xFFFFFFFFu);
 	}
 
 	if (tutorial.sandbagVisible) {
 		const int texture = GetAnimationTexture(tutorial.animation);
 		if (texture >= 0) {
-			Novice::DrawSpriteRect(
-				(int)tutorial.sandbagX + shakeX,
-				(int)tutorial.sandbagY + shakeY,
-				tutorial.animationFrame * (int)kTutorialSandbagWidth, 0,
-				(int)kTutorialSandbagWidth, (int)kTutorialSandbagHeight,
-				texture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+			// 384x256の横並びシートから、128x256の1コマだけを切り出す。
+			// DrawQuadで描画先も128x256に固定し、横方向への引き伸ばしを防ぐ。
+			const int frameWidth = (int)kTutorialSandbagWidth;
+			const int frameHeight = (int)kTutorialSandbagHeight;
+			const int drawX = (int)tutorial.sandbagX + shakeX;
+			const int drawY = (int)tutorial.sandbagY + shakeY;
+			const int sourceX = tutorial.animationFrame * frameWidth;
+			Novice::DrawQuad(
+				drawX, drawY,
+				drawX + frameWidth, drawY,
+				drawX, drawY + frameHeight,
+				drawX + frameWidth, drawY + frameHeight,
+				sourceX, 0, frameWidth, frameHeight,
+				texture, 0xFFFFFFFFu);
 		}
 		Novice::ScreenPrintf((int)tutorial.sandbagX + shakeX,
 			(int)tutorial.sandbagY - 35 + shakeY,
