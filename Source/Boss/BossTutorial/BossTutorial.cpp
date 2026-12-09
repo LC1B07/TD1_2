@@ -90,7 +90,7 @@ void CheckSandbagHit(State& tutorial, GameState& gameState) {
 void Reset(State& tutorial, GameState& gameState) {
 	tutorial = {};
 	tutorial.sandbagX = kTutorialSandbagX;
-	tutorial.sandbagY = kGroundY - kTutorialSandbagHeight;
+	tutorial.sandbagY = kGroundY - kTutorialSandbagHeight + 90.0f;
 	tutorial.sandbagHP = kTutorialSandbagMaxHP;
 	tutorial.sandbagVisible = true;
 	tutorial.animation = SandbagAnimation::Normal;
