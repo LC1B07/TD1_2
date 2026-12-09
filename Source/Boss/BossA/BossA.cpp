@@ -982,22 +982,6 @@ namespace BossA {
 			WHITE
 		);
 
-		// UI描画
-		Novice::ScreenPrintf(30, 24, "BOSS A - ONI");
-		Novice::ScreenPrintf(30, 50, "PLAYER HP : %d / %d", state.player.hp, kPlayerMaxHp);
-		Novice::ScreenPrintf(30, 76, "ONI HP    : %d / %d", state.boss.hp, kOniMaxHp);
-
-		Novice::DrawBox(30, 100, 400, 14, 0.0f, 0x333333FFu, kFillModeSolid);
-		Novice::DrawBox(30, 100, 400 * state.boss.hp / kOniMaxHp, 14, 0.0f, 0xC94444FFu, kFillModeSolid);
-
-		if (state.boss.isEnraged)
-			Novice::ScreenPrintf(460, 76, "ENRAGED");
-		if (state.boss.state == OniState::Down)
-			Novice::ScreenPrintf(170, 120, "DOWN: %.1fs / DAMAGE 350", state.boss.stateTimer / 60.0f);
-		if (state.boss.isEnraged && state.boss.attack == OniAttack::Charge && (state.boss.state == OniState::Telegraph || state.boss.state == OniState::Attack))
-			Novice::ScreenPrintf(460, 100, "CHARGE %d / 3", state.boss.chargeCount);
-		if (state.boss.attack == OniAttack::JumpSlam && (state.boss.state == OniState::Telegraph || state.boss.state == OniState::Attack))
-			Novice::ScreenPrintf(460, 100, "JUMP SLAM %d / %d", state.boss.jumpCount, state.boss.isEnraged ? 3 : 1);
 
 		// 地面
 		Novice::DrawBox(0, (int)kGroundY + sy, kWidth, 6, 0.0f, 0x53627CFFu, kFillModeSolid);
@@ -1078,6 +1062,28 @@ namespace BossA {
 		if (state.specialFlashTimer > 0) {
 			Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0xD8FAFF00u, 150 * state.specialFlashTimer / kDashCounterFlashFrames), kFillModeSolid);
 		}
+		// UI描画：名前画像とHPバーを戦闘描画より手前に表示する。
+		Novice::SetBlendMode(kBlendModeNormal);
+		const int nameTexture = ResourceManager::LoadTexture("./Resources/images/Boss_A_Oni/oninamae.png");
+		if (nameTexture >= 0) {
+			Novice::DrawSprite(702, 12, nameTexture, 1.2f, 1.2f, 0.0f, 0xFFFFFFFFu);
+		}
+		Novice::ScreenPrintf(30, 24, "PLAYER HP : %d / %d", state.player.hp, kPlayerMaxHp);
+		Novice::ScreenPrintf(890, 272, "ONI HP    : %d / %d", state.boss.hp, kOniMaxHp);
+
+		Novice::DrawBox(560, 255, 800, 12, 0.0f, 0x333333FFu, kFillModeSolid);
+		Novice::DrawBox(560, 255, 800 * state.boss.hp / kOniMaxHp, 12, 0.0f, 0xC94444FFu, kFillModeSolid);
+
+		if (state.boss.isEnraged)
+			Novice::ScreenPrintf(560, 294, "ENRAGED");
+		if (state.boss.state == OniState::Down)
+			Novice::ScreenPrintf(820, 294, "DOWN: %.1fs / DAMAGE 350", state.boss.stateTimer / 60.0f);
+		if (state.boss.isEnraged && state.boss.attack == OniAttack::Charge && (state.boss.state == OniState::Telegraph || state.boss.state == OniState::Attack))
+			Novice::ScreenPrintf(1120, 294, "CHARGE %d / 3", state.boss.chargeCount);
+		if (state.boss.attack == OniAttack::JumpSlam && (state.boss.state == OniState::Telegraph || state.boss.state == OniState::Attack))
+			Novice::ScreenPrintf(1120, 294, "JUMP SLAM %d / %d", state.boss.jumpCount, state.boss.isEnraged ? 3 : 1);
+
+
 	}
 
 } // namespace BossA

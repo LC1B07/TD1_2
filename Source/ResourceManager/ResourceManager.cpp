@@ -40,6 +40,7 @@ namespace ResourceManager {
 		// Boss A の画像素材
 		const char* oniImages[] = {
 			"./Resources/images/Boss_A_Oni/BossA_BackGround.png",
+			"./Resources/images/Boss_A_Oni/oninamae.png",
 		};
 
 		for (const char* path : oniImages) {
@@ -48,6 +49,7 @@ namespace ResourceManager {
 		// Boss B の画像素材
 		const char* dragonImages[] = {
 			"./Resources/images/Boss_B_Dragon/haikei.png",
+			"./Resources/images/Boss_B_Dragon/ryunamae.png",
 			"./Resources/images/Boss_B_Dragon/jimen.png",
 			"./Resources/images/Boss_B_Dragon/tuki.png",
 			"./Resources/images/Boss_B_Dragon/PARRY.png",

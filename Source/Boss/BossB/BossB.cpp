@@ -2317,9 +2317,15 @@ namespace BossB::DragonDetail {
 			// ボスHPゲージ：画面上部に固定し、画面シェイクの影響を受けない。
 			if (bossIntroTimer >= kBossIntroMoveEnd && defeatTimer < 0) {
 				const int hpBarX = 560;
-				const int hpBarY = 22;
+				const int hpBarY = 255;
 				const int hpBarWidth = 800;
-				const int hpBarHeight = 24;
+				const int hpBarHeight = 12;
+				// 名前画像をHPバーの中央上に固定する。
+				Novice::SetBlendMode(kBlendModeNormal);
+				const int nameTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/ryunamae.png");
+				if (nameTexture >= 0) {
+					Novice::DrawSprite(806, 12, nameTexture, 1.3f, 1.3f, 0.0f, 0xFFFFFFFFu);
+				}
 				float introHp = (float)(bossIntroTimer - kBossIntroMoveEnd) / (float)(kBossIntroFrames - kBossIntroMoveEnd);
 				if (introHp > 1.0f)
 					introHp = 1.0f;
@@ -2330,8 +2336,8 @@ namespace BossB::DragonDetail {
 				if (boss.hp > 0) {
 					Novice::DrawBox(hpBarX, hpBarY, (int)(hpBarWidth * hpRatio), hpBarHeight, 0.0f, 0xD83C52FFu, kFillModeSolid);
 				}
-				Novice::ScreenPrintf(hpBarX + 330, hpBarY + 4, "HP %d / %d", boss.hp, maxHP);
-				Novice::ScreenPrintf(hpBarX, hpBarY + 32, "PHASE %d / 2", bossPhase);
+				Novice::ScreenPrintf(hpBarX + 330, hpBarY + 17, "HP %d / %d", boss.hp, maxHP);
+				Novice::ScreenPrintf(hpBarX, hpBarY + 39, "PHASE %d / 2", bossPhase);
 			} // 登場後にHPゲージを表示
 
 			if (defeatTimer >= 0) {

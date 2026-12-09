@@ -259,7 +259,7 @@ static void DrawResultButton(int x, bool selected, bool clear, int texture, cons
 }
 
 void UpdateResultScene(Scene& currentScene, int& selection, Scene retryScene, const char keys[], const char preKeys[]) {
-	
+
 	const int count = 3;
 	if (selection < 0 || selection >= count) selection = 0;
 	const bool left = (keys[DIK_A] && !preKeys[DIK_A]) || Controller::IsPressed(Controller::Button::kPadButton2) || Controller::IsLeftStickLeftPressed();
@@ -396,8 +396,8 @@ void DrawBossSelectScene(int selection) {
 	Novice::SetBlendMode(kBlendModeNormal);
 	if (oniText >= 0) Novice::DrawSprite(255, 490, oniText, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
 	if (dragonText >= 0) Novice::DrawSprite(1215, 490, dragonText, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
-	TimeAttack::DrawTime(TimeAttack::Get().best[0], 480, 760, 48);
-	TimeAttack::DrawTime(TimeAttack::Get().best[1], 1440, 760, 48);
+	TimeAttack::DrawTime(TimeAttack::Get().best[0], 480, 910, 32);
+	TimeAttack::DrawTime(TimeAttack::Get().best[1], 1440, 910, 32);
 	// 非選択側を暗くして、選択中の枠を発光させる。
 	Novice::DrawBox(selection == 0 ? 960 : 0, 0, 960, 950, 0.0f, 0x00000099u, kFillModeSolid);
 	const int sx = selection == 0 ? 0 : 960;
