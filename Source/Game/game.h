@@ -185,7 +185,6 @@ struct Boss {
 	float roarStartX = 0.0f, roarStartY = 0.0f, roarTargetX = 0.0f;
 	int jumpCount = 0;
 	OniShockwave shockwaves[3] = {};
-	int oniAnimTimer = 0; // 鬼の待機・歩行アニメーション用
 };
 
 // 弾の残像
