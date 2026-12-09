@@ -1,4 +1,5 @@
 ﻿#include "BossB.h"
+#include "../../TimeAttack/TimeAttack.h"
 #include "../../Effect/effect.h"
 #include "../../Controller/Controller.h"
 #include "../../Player/player.h"
@@ -796,6 +797,7 @@ namespace BossB::DragonDetail {
 			if (bossIntroTimer < kBossIntroFrames) {
 				// 登場中は戦闘更新を行わない。背景と待機アニメーションは描画側で進む。
 				++bossIntroTimer;
+				if (bossIntroTimer == kBossIntroFrames) TimeAttack::Start();
 				if (bossIntroTimer == kDragonFlyFrames && dragonRoar >= 0) Novice::PlayAudio(dragonRoar, false, kDragonRoarVolume);
 			}
 			else if (defeatTimer >= 0) {
@@ -1618,6 +1620,7 @@ namespace BossB::DragonDetail {
 						ResetPlayer(player, 210.0f, savedHp);
 					}
 					else {
+						TimeAttack::Stop(true);
 						defeatTimer = 0;
 						boss.hp = 0;
 						defeatCharge = charge;

@@ -1,5 +1,6 @@
 
 #include "../Scene/scene.h"
+#include "../TimeAttack/TimeAttack.h"
 
 #include "../Controller/Controller.h"
 #include "../BGM/BGM.h"
@@ -258,8 +259,8 @@ static void DrawResultButton(int x, bool selected, bool clear, int texture, cons
 }
 
 void UpdateResultScene(Scene& currentScene, int& selection, Scene retryScene, const char keys[], const char preKeys[]) {
-	const bool clear = currentScene == SCENE_CLEAR;
-	const int count = clear ? 2 : 3;
+	
+	const int count = 3;
 	if (selection < 0 || selection >= count) selection = 0;
 	const bool left = (keys[DIK_A] && !preKeys[DIK_A]) || Controller::IsPressed(Controller::Button::kPadButton2) || Controller::IsLeftStickLeftPressed();
 	const bool right = (keys[DIK_D] && !preKeys[DIK_D]) || Controller::IsPressed(Controller::Button::kPadButton3) || Controller::IsLeftStickRightPressed();
@@ -267,7 +268,7 @@ void UpdateResultScene(Scene& currentScene, int& selection, Scene retryScene, co
 	if (right) selection = (selection + 1) % count;
 	if ((keys[DIK_RETURN] && !preKeys[DIK_RETURN]) || Controller::IsPressed(Controller::Button::kPadButton10)) {
 		BGM::PlaySE(BGM::SE::CLICK);
-		if (!clear && selection == 0) currentScene = retryScene;
+		if (selection == 0) currentScene = retryScene;
 		else if (selection == count - 1) currentScene = SCENE_TITLE;
 		else currentScene = SCENE_BOSS_SELECT;
 	}
@@ -286,8 +287,13 @@ static void DrawResultScene(bool clear, int selection) {
 	if (logo >= 0) Novice::DrawSprite(585, 0, logo, 1.5f, 1.5f, 0.0f, 0xFFFFFFFFu);
 	else Novice::ScreenPrintf(860, 330, clear ? "GAME CLEAR" : "GAME OVER");
 	if (clear) {
-		DrawResultButton(510, selection == 0, true, boss, "BOSS SELECT");
-		DrawResultButton(990, selection == 1, true, title, "TITLE");
+		DrawResultButton(270, selection == 0, true, retry, "RETRY");
+		DrawResultButton(750, selection == 1, true, boss, "BOSS SELECT");
+		DrawResultButton(1230, selection == 2, true, title, "TITLE");
+		if (TimeAttack::Get().boss >= 0 && TimeAttack::Get().finished) {
+			TimeAttack::DrawTime(TimeAttack::Now(), 960, 610, 72, TimeAttack::Get().record ? 0xFFD060FFu : 0xFFFFFFFFu);
+			TimeAttack::DrawTime(TimeAttack::Get().best[TimeAttack::Get().boss], 960, 690, 40, 0xE5C17BFFu);
+		}
 	}
 	else {
 		DrawResultButton(270, selection == 0, false, retry, "RETRY");
@@ -390,6 +396,8 @@ void DrawBossSelectScene(int selection) {
 	Novice::SetBlendMode(kBlendModeNormal);
 	if (oniText >= 0) Novice::DrawSprite(255, 490, oniText, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
 	if (dragonText >= 0) Novice::DrawSprite(1215, 490, dragonText, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
+	TimeAttack::DrawTime(TimeAttack::Get().best[0], 480, 760, 48);
+	TimeAttack::DrawTime(TimeAttack::Get().best[1], 1440, 760, 48);
 	// 非選択側を暗くして、選択中の枠を発光させる。
 	Novice::DrawBox(selection == 0 ? 960 : 0, 0, 960, 950, 0.0f, 0x00000099u, kFillModeSolid);
 	const int sx = selection == 0 ? 0 : 960;

@@ -17,6 +17,7 @@
 #include "Source/Player/player.h"
 #include "Source/ResourceManager/ResourceManager.h"
 #include "Source/Scene/scene.h"
+#include "Source/TimeAttack/TimeAttack.h"
 #include <cstdlib>
 #include <ctime>
 
@@ -34,6 +35,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	// 初期化
 	Novice::Initialize(kWindowTitle, kWidth, kHeight);
 	ResourceManager::Preload();
+	TimeAttack::Load(); // 最速記録を読み込む
 	BGM::Initialize();
 	srand(static_cast<unsigned int>(time(nullptr)));
 
@@ -274,15 +276,18 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			switch (currentScene) {
 			case SCENE_TUTORIAL:
 				retryScene = SCENE_TUTORIAL;
+				TimeAttack::Reset(-1);
 				BossTutorial::Reset(tutorialState, state);
 				break;
 			case SCENE_BOSS_A:
 				retryScene = SCENE_BOSS_A;
 				BossA::Reset(oniState);
+				TimeAttack::Reset(0);
 				break;
 			case SCENE_BOSS_B:
 				retryScene = SCENE_BOSS_B;
 				BossB::Reset(dragonState);
+				TimeAttack::Reset(1);
 				break;
 			case SCENE_BOSS_SELECT:
 				bossSelection = 0;
@@ -295,6 +300,13 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			default:
 				break;
 			}
+			// デバッグ等で戦闘から退出した場合も計測を停止する。
+			// 新しい戦闘への遷移時は上のResetで初期化済み。
+			if ((lastScene == SCENE_BOSS_A || lastScene == SCENE_BOSS_B) &&
+				currentScene != SCENE_BOSS_A && currentScene != SCENE_BOSS_B) {
+				TimeAttack::Stop(false);
+			}
+
 			// 龍戦から退出したら状態を破棄し、継続中の効果音を停止する。
 			if (lastScene == SCENE_BOSS_B) {
 				BossB::Release(dragonState);
@@ -342,6 +354,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			break;
 
 		case SCENE_BOSS_A:
+			TimeAttack::Start();
 			BossA::Update(oniState, currentScene, keys, preKeys, leftPressed, rightPressed);
 			// 鬼ボスは描画前に当該フレームの画面揺れを計算する。
 			if (currentScene == SCENE_BOSS_A) {
@@ -355,6 +368,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 					oniState.shakeY = (int)(cosf(step * 3.1f + 0.4f) * power);
 				}
 				BossA::Draw(oniState);
+				TimeAttack::HUD();
+			}
+			else {
+				TimeAttack::Stop(currentScene == SCENE_CLEAR);
 			}
 			break;
 
@@ -364,11 +381,14 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			switch (BossB::GetResult(dragonState)) {
 			case BossB::Result::Fighting:
 				BossB::Draw(dragonState);
+				TimeAttack::HUD();
 				break;
 			case BossB::Result::Cleared:
+				TimeAttack::Stop(true);
 				currentScene = SCENE_CLEAR;
 				break;
 			case BossB::Result::GameOver:
+				TimeAttack::Stop(false);
 				currentScene = SCENE_GAMEOVER;
 				break;
 			}
