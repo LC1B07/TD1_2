@@ -1,6 +1,7 @@
 #include "Pause.h"
 
 #include "../Controller/Controller.h"
+#include "../ResourceManager/ResourceManager.h"
 #include <Novice.h>
 
 namespace Pause {
@@ -13,13 +14,6 @@ namespace Pause {
         constexpr int kMenuHeight = 76;
         constexpr int kMenuGap = 18;
 
-        const char* kMenuLabels[static_cast<int>(MenuItem::Count)] = {
-            "TITLE",
-            "BOSS SELECT",
-            "RETRY",
-            "RESUME",
-            "QUIT GAME"
-        };
 
         bool Pressed(const char keys[], const char preKeys[], int key) {
             return keys[key] != 0 && preKeys[key] == 0;
@@ -28,6 +22,22 @@ namespace Pause {
         bool PauseButtonPressed() {
             // PadButton7は一般的なゲームパッドのSTART / MENU位置。
             return Controller::IsPressed(Controller::Button::kPadButton7);
+        }
+
+        int GetMenuTexture(int index) {
+            // 既存の日本語メニュー画像を使用する。
+            switch (static_cast<MenuItem>(index)) {
+            case MenuItem::Title:
+                return ResourceManager::LoadTexture("./Resources/images/Esc/Titlemodori.png");
+            case MenuItem::BossSelect:
+                return ResourceManager::LoadTexture("./Resources/images/Esc/Bosssentaku.png");
+            case MenuItem::Retry:
+                return ResourceManager::LoadTexture("./Resources/images/Result/saicyousen.png");
+            case MenuItem::Exit:
+                return ResourceManager::LoadTexture("./Resources/images/Esc/GameEnd.png");
+            default:
+                return -1;
+            }
         }
 
         void DrawMenuItem(int index, bool selected) {
@@ -45,9 +55,19 @@ namespace Pause {
             if (selected) {
                 Novice::DrawBox(kMenuX + 4, y + 4, 8, kMenuHeight - 8,
                     0.0f, 0xA8D8FFFFu, kFillModeSolid);
-                Novice::ScreenPrintf(kMenuX + 42, y + 29, ">  %s", kMenuLabels[index]);
+            }
+
+            const int texture = GetMenuTexture(index);
+            if (texture >= 0) {
+                // 元画像は横長(200x100または400x100)。縦横比を維持して高さ70pxに収める。
+                const float scale = 0.70f;
+                const int imageWidth = (index == static_cast<int>(MenuItem::Exit)) ? 280 : 140;
+                const int imageX = kMenuX + (kMenuWidth - imageWidth) / 2 + (selected ? 8 : 0);
+                Novice::DrawSprite(imageX, y + 3, texture, scale, scale, 0.0f,
+                    selected ? 0xFFFFFFFFu : 0xD0D0D0FFu);
             } else {
-                Novice::ScreenPrintf(kMenuX + 58, y + 29, "%s", kMenuLabels[index]);
+                // 「閉じる」専用画像は素材にないため、この項目のみ文字で表示する。
+                Novice::ScreenPrintf(kMenuX + 215 + (selected ? 8 : 0), y + 29, "RESUME");
             }
         }
     }
@@ -143,11 +163,11 @@ namespace Pause {
     void DrawGuide(Scene scene) {
         if (!IsEnabled(scene)) return;
 
-        // このプロジェクトの今回のZIPにはESC.pngが含まれていないため、
-        // 先にキーキャップ風のガイドを図形と文字で描画する。
-        Novice::DrawBox(24, 22, 112, 48, 0.0f, 0x101827D8u, kFillModeSolid);
-        Novice::DrawBox(24, 22, 112, 48, 0.0f, 0xA8D8FFFFu, kFillModeWireFrame);
-        Novice::ScreenPrintf(48, 39, "ESC  /  MENU");
+        const int escTexture = ResourceManager::LoadTexture("./Resources/images/Esc/ESC.png");
+        if (escTexture >= 0) {
+            // ESC.pngは300x100。縦横比を維持して左上に表示する。
+            Novice::DrawSprite(24, 18, escTexture, 0.42f, 0.42f, 0.0f, 0xFFFFFFFFu);
+        }
     }
 
     void Draw(const State& state) {

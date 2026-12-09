@@ -159,6 +159,35 @@ static void DrawVolumeBar(int x, int y, float volume, bool selected) {
     Novice::DrawBox(x, y, width, 30, 0.0f, selected ? 0xB8E5FFFFu : 0x64748BFFu, kFillModeWireFrame);
 }
 
+// Resources/images/BGM/DamageNumber.png (320x32) の数字スプライトを使って音量を表示する。
+static void DrawVolumeNumber(int x, int y, int value) {
+    const int numberTexture = ResourceManager::LoadTexture("./Resources/images/BGM/DamageNumber.png");
+    if (numberTexture < 0) return;
+
+    if (value < 0) value = 0;
+    if (value > 100) value = 100;
+
+    const int digitWidth = 32;
+    const int digitHeight = 32;
+    const int drawWidth = 24;
+    const int drawHeight = 24;
+    const int digits = (value >= 100) ? 3 : (value >= 10 ? 2 : 1);
+    int divisor = (digits == 3) ? 100 : (digits == 2 ? 10 : 1);
+    const int startX = x + (3 - digits) * drawWidth; // 3桁分の右端をそろえる。
+
+    for (int i = 0; i < digits; ++i) {
+        const int digit = (value / divisor) % 10;
+        const int drawX = startX + i * drawWidth;
+        Novice::DrawQuad(
+            drawX, y,
+            drawX + drawWidth, y,
+            drawX, y + drawHeight,
+            drawX + drawWidth, y + drawHeight,
+            digit * digitWidth, 0, digitWidth, digitHeight, numberTexture, 0xFFFFFFFFu);
+        divisor /= 10;
+    }
+}
+
 void DrawAudioSettingsScene(int selection) {
     DrawTitleBackground();
     Novice::SetBlendMode(kBlendModeNormal);
@@ -167,10 +196,10 @@ void DrawAudioSettingsScene(int selection) {
     Novice::ScreenPrintf(875, 315, "AUDIO SETTINGS");
     Novice::ScreenPrintf(650, 440, "%s BGM VOLUME", selection == 0 ? ">" : " ");
     DrawVolumeBar(850, 435, BGM::GetBGMVolume(), selection == 0);
-    Novice::ScreenPrintf(1370, 443, "%d%%", static_cast<int>(BGM::GetBGMVolume() * 100.0f + 0.5f));
+    DrawVolumeNumber(1330, 438, static_cast<int>(BGM::GetBGMVolume() * 100.0f + 0.5f));
     Novice::ScreenPrintf(650, 570, "%s SE VOLUME", selection == 1 ? ">" : " ");
     DrawVolumeBar(850, 565, BGM::GetSEVolume(), selection == 1);
-    Novice::ScreenPrintf(1370, 573, "%d%%", static_cast<int>(BGM::GetSEVolume() * 100.0f + 0.5f));
+    DrawVolumeNumber(1330, 568, static_cast<int>(BGM::GetSEVolume() * 100.0f + 0.5f));
     Novice::ScreenPrintf(650, 700, "W / S : SELECT    A / D : VOLUME");
     Novice::ScreenPrintf(650, 750, "ENTER / X : RETURN");
 }
