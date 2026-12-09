@@ -372,36 +372,35 @@ void DrawDragonFireBreath(const DragonBreath& breath, int breathCircleTexture, i
 	if (breath.phase == BREATH_WARNING)
 		DrawAttackFocus(sx + shakeX, sy + shakeY, 40.0f, false, breath.timer);
 
-	if (breath.phase == BREATH_WARNING) {
-		// 既存の攻撃範囲の予告線を残す。
-		const float ex = sx + dx * kBreathLength;
-		const float ey = sy + dy * kBreathLength;
-		const int alpha = 65 + (breath.timer % 16) * 8;
-		for (int side = -1; side <= 1; ++side) {
-			float offset = side * kBreathRadius;
-			Novice::DrawLine((int)(sx + nx * offset) + shakeX, (int)(sy + ny * offset) + shakeY, (int)(ex + nx * offset) + shakeX, (int)(ey + ny * offset) + shakeY, WithAlpha(0xFFD737FFu, alpha));
+		if (breath.phase == BREATH_WARNING) {
+			// 既存の攻撃範囲の予告線を残す。
+			const float ex = sx + dx * kBreathLength;
+			const float ey = sy + dy * kBreathLength;
+			const int alpha = 65 + (breath.timer % 16) * 8;
+			for (int side = -1; side <= 1; ++side) {
+				float offset = side * kBreathRadius;
+				Novice::DrawLine((int)(sx + nx * offset) + shakeX, (int)(sy + ny * offset) + shakeY, (int)(ex + nx * offset) + shakeX, (int)(ey + ny * offset) + shakeY, WithAlpha(0xFFD737FFu, alpha));
+			}
+			// 口元に炎の粒が吸い込まれる。予告後半ほど密集し、明るくなる。
+			const float charge = (float)breath.timer / (float)kBreathWarningFrames;
+			for (int i = 0; i < 20; ++i) {
+				unsigned int seed = FireHash((unsigned int)i * 971u + 19u);
+				float angle = (float)(seed % 628u) * 0.01f;
+				float phase = fmodf(charge * (1.7f + (i % 4) * 0.13f) + (float)(i % 17) / 17.0f, 1.0f);
+				float radius = (1.0f - phase) * (90.0f + (float)(seed % 65u));
+				float px = sx + cosf(angle) * radius;
+				float py = sy + sinf(angle) * radius;
+				int size = 2 + (int)(phase * 5.0f);
+				unsigned int color = (i % 3 == 0) ? 0xFFFAC4FFu : ((i % 3 == 1) ? 0xFFE85AFFu : 0xFFBB1DFFu);
+				Novice::DrawEllipse((int)px + shakeX, (int)py + shakeY, size, size, 0.0f, color, kFillModeSolid);
+			}
+			int mouthRadius = 9 + (int)(charge * 20.0f) + (breath.timer % 5);
+			// 予告中の口元の円も maru2.png で表示する。
+			DrawBreathCircleSprite(breathCircleTexture, sx + shakeX, sy + shakeY, (float)(mouthRadius + 12), WithAlpha(0xFFA81A00u, 75 + (int)(charge * 65)));
+			DrawBreathCircleSprite(breathCircleTexture, sx + shakeX, sy + shakeY, (float)mouthRadius, 0xFFD738FFu);
+			DrawBreathCircleSprite(breathCircleTexture, sx + shakeX, sy + shakeY, (float)(mouthRadius / 2), 0xFFFAC5FFu);
+			return;
 		}
-		// 口元に炎の粒が吸い込まれる。予告後半ほど密集し、明るくなる。
-		const float charge = (float)breath.timer / (float)kBreathWarningFrames;
-		for (int i = 0; i < 20; ++i) {
-			unsigned int seed = FireHash((unsigned int)i * 971u + 19u);
-			float angle = (float)(seed % 628u) * 0.01f;
-			float phase = fmodf(charge * (1.7f + (i % 4) * 0.13f) + (float)(i % 17) / 17.0f, 1.0f);
-			float radius = (1.0f - phase) * (90.0f + (float)(seed % 65u));
-			float px = sx + cosf(angle) * radius;
-			float py = sy + sinf(angle) * radius;
-			int size = 2 + (int)(phase * 5.0f);
-			unsigned int color = (i % 3 == 0) ? 0xFFFAC4FFu : ((i % 3 == 1) ? 0xFFE85AFFu : 0xFFBB1DFFu);
-			Novice::DrawEllipse((int)px + shakeX, (int)py + shakeY, size, size, 0.0f, color, kFillModeSolid);
-		}
-		int mouthRadius = 9 + (int)(charge * 20.0f) + (breath.timer % 5);
-		// 予告中の口元の円も maru2.png で表示する。
-		DrawBreathCircleSprite(breathCircleTexture, sx + shakeX, sy + shakeY, (float)(mouthRadius + 12), WithAlpha(0xFFA81A00u, 75 + (int)(charge * 65)));
-		DrawBreathCircleSprite(breathCircleTexture, sx + shakeX, sy + shakeY, (float)mouthRadius, 0xFFD738FFu);
-		DrawBreathCircleSprite(breathCircleTexture, sx + shakeX, sy + shakeY, (float)(mouthRadius / 2), 0xFFFAC5FFu);
-		Novice::ScreenPrintf(430, 105, "DRAGON BREATH WARNING!");
-		return;
-	}
 
 	// 画面外へ延びる炎は描画せず、衝突判定には一切影響させない。
 	float length = breath.length;
@@ -452,29 +451,28 @@ void DrawDragonFireBreath(const DragonBreath& breath, int breathCircleTexture, i
 		Novice::DrawEllipse((int)px + shakeX, (int)py + shakeY, r, r, 0.0f, color, kFillModeSolid);
 	}
 
-	// 地面(kGroundY)と炎の中心線が交差する位置に着弾炎を描画。
-	if (dy > 0.001f) {
-		float impactDistance = (kGroundY - sy) / dy;
-		if (impactDistance >= 0.0f && impactDistance <= length) {
-			float ix = sx + dx * impactDistance;
-			int iy = (int)kGroundY;
-			for (int i = 0; i < 12; ++i) {
-				float angle = pi + pi * (float)i / 11.0f;
-				float burst = 16.0f + (float)((i * 37 + breath.timer * 11) % 95);
-				float px = ix + cosf(angle) * burst;
-				float py = (float)iy + sinf(angle) * burst * 0.7f;
-				int r = 3 + (i % 5);
-				unsigned int color = i % 2 ? 0xFFDC36E0u : 0xFFF28EF0u;
-				Novice::DrawEllipse((int)px + shakeX, (int)py + shakeY, r, r, 0.0f, color, kFillModeSolid);
-			}
-			for (int i = 0; i < 3; ++i) {
-				int rx = 18 + i * 17 + (breath.timer % 8);
-				Novice::DrawEllipse((int)ix + shakeX, iy + shakeY, rx, 8 + i * 3, 0.0f, WithAlpha(0xFFB92000u, 130 - i * 20), kFillModeWireFrame);
+		// 地面(kGroundY)と炎の中心線が交差する位置に着弾炎を描画。
+		if (dy > 0.001f) {
+			float impactDistance = (kGroundY - sy) / dy;
+			if (impactDistance >= 0.0f && impactDistance <= length) {
+				float ix = sx + dx * impactDistance;
+				int iy = (int)kGroundY;
+				for (int i = 0; i < 12; ++i) {
+					float angle = pi + pi * (float)i / 11.0f;
+					float burst = 16.0f + (float)((i * 37 + breath.timer * 11) % 95);
+					float px = ix + cosf(angle) * burst;
+					float py = (float)iy + sinf(angle) * burst * 0.7f;
+					int r = 3 + (i % 5);
+					unsigned int color = i % 2 ? 0xFFDC36E0u : 0xFFF28EF0u;
+					Novice::DrawEllipse((int)px + shakeX, (int)py + shakeY, r, r, 0.0f, color, kFillModeSolid);
+				}
+				for (int i = 0; i < 3; ++i) {
+					int rx = 18 + i * 17 + (breath.timer % 8);
+					Novice::DrawEllipse((int)ix + shakeX, iy + shakeY, rx, 8 + i * 3, 0.0f, WithAlpha(0xFFB92000u, 130 - i * 20), kFillModeWireFrame);
+				}
 			}
 		}
 	}
-	Novice::ScreenPrintf(510, 105, "DRAGON BREATH!");
-}
 
 // maru.png (64x64) を加算合成で重ねるブレス専用の発光演出。
 // 当たり判定や攻撃タイマーは変更せず、描画だけを追加する。
@@ -1755,109 +1753,115 @@ void DrawChargeImage(int texture, float cx, float cy, float angle, unsigned int 
 			}
 		}
 
-		// ボスの待機アニメーションを毎フレーム進める。
-		// 攻撃中の処理や当たり判定とは独立した描画用タイマー。
-		{
-			++bossIdleTimer;
-			if (bossIdleTimer >= kBossIdleFrameDuration) {
-				bossIdleTimer = 0;
-				bossIdleFrame = (bossIdleFrame + 1) % kBossIdleFrameCount;
+			// ボスの待機アニメーションを毎フレーム進める。
+			// 攻撃中の処理や当たり判定とは独立した描画用タイマー。
+			{
+				++bossIdleTimer;
+				if (bossIdleTimer >= kBossIdleFrameDuration) {
+					bossIdleTimer = 0;
+					bossIdleFrame = (bossIdleFrame + 1) % kBossIdleFrameCount;
+				}
 			}
-		}
-		Novice::ScreenPrintf(870, 60, "BOSS BATTLE");
-		// ジャンプ用の地面を描画する。
-		// 画像の地面部分（896～1080px）を当たり判定の高さkGroundYに合わせる。
-		// 下端まで拡縮し、画面シェイクにも追従させる。
-		if (groundTexture >= 0) {
-			Novice::DrawQuad(0, (int)kGroundY + shakeY, kWidth, (int)kGroundY + shakeY, 0, kHeight + shakeY, kWidth, kHeight + shakeY, 0, 896, 1920, 184, groundTexture, 0xFFFFFFFFu);
-		} else {
-			Novice::DrawBox(0, (int)kGroundY + shakeY, kWidth, kHeight - (int)kGroundY, 0.0f, 0x333C50FFu, kFillModeSolid);
-		}
-		// 背景の光は地面の上、プレイヤーや攻撃より後ろに描画する。
-		DrawBackgroundParticles(giantGlowFrame);
-		// 登場前の龍の影：4コマを繰り返しながら上空を左から右へ横断する。
-		if (bossIntroTimer < kDragonFlyFrames && dragonFlyTexture >= 0) {
-			const float t = (float)bossIntroTimer / (float)(kDragonFlyFrames - 1);
-			const float width = kDragonFlyFrameWidth * kDragonFlyScale;
-			const int x = (int)(-width + (kWidth + width) * t);
-			const int y = kDragonFlyY + (int)(sinf(t * 6.2831853f) * 20.0f);
-			const int frame = (bossIntroTimer / kDragonFlyFrameDuration) % 4;
-			// 1コマの元サイズ（700x300）を描画先にも指定し、横伸びを防ぐ。
-			const int drawWidth = (int)(kDragonFlyFrameWidth * kDragonFlyScale);
-			const int drawHeight = (int)(kDragonFlyFrameHeight * kDragonFlyScale);
-			Novice::DrawQuad(
-			    x, y, x + drawWidth, y, x, y + drawHeight, x + drawWidth, y + drawHeight, frame * kDragonFlyFrameWidth, 0, kDragonFlyFrameWidth, kDragonFlyFrameHeight, dragonFlyTexture, 0xFFFFFFFFu);
-		}
-		DrawPlayerDashEffects(*this, shakeX, shakeY);
-		//////////////////////////////////////////////////////////////////////
-		//////////////////////////////////////////////////////////////////////////
-		////bossの描画↓
-		// 奥側のレイヤー：ボス本体を先に描画する。
-		// 突進の移動・落下・ダウン・起き上がり中以外は待機アニメーションを表示。
-		if (defeatTimer >= 0) {
-			// 60～180Fで龍の透明度を滑らかに下げる。
-			float t = fmaxf(0.0f, fminf(1.0f, (defeatTimer - 60) / 120.0f));
-			float fade = 1.0f - t * t * (3.0f - 2.0f * t);
-			int alpha = (int)(255.0f * fade);
-			float cx = defeatRushImage ? defeatCharge.x + kChargeWidth * 0.5f : 1710.0f;
-			float cy = defeatRushImage ? defeatCharge.y + kChargeHeight * 0.5f : 390.0f;
-			if (alpha > 0) {
-				if (defeatCharge.phase == CHARGE_DOWN && dragonDownTexture >= 0) {
-					const int frame = (defeatCharge.timer / kDragonDownFrameDuration) % kDragonDownFrames;
-					const int x = (kWidth - kDragonDownWidth) / 2;
-					const int y = (int)kGroundY - kDragonDownHeight - kDragonDownGroundOffset;
-					Novice::DrawQuad(
-					    x, y, x + kDragonDownWidth, y, x, y + kDragonDownHeight, x + kDragonDownWidth, y + kDragonDownHeight, frame * kDragonDownWidth, 0, kDragonDownWidth, kDragonDownHeight,
-					    dragonDownTexture, WithAlpha(0xFFFFFFFFu, alpha));
-				} else if (defeatRushImage) {
-					DrawChargeImage(chargeTexture1, cx, cy, defeatCharge.angle, WithAlpha(0xFF9090FFu, alpha));
-				} else if (bossIdleTexture >= 0) {
+			// ジャンプ用の地面を描画する。
+			// 画像の地面部分（896～1080px）を当たり判定の高さkGroundYに合わせる。
+			// 下端まで拡縮し、画面シェイクにも追従させる。
+			if (groundTexture >= 0) {
+				Novice::DrawQuad(0, (int)kGroundY + shakeY, kWidth, (int)kGroundY + shakeY, 0, kHeight + shakeY, kWidth, kHeight + shakeY, 0, 896, 1920, 184, groundTexture, 0xFFFFFFFFu);
+			}
+			else {
+				Novice::DrawBox(0, (int)kGroundY + shakeY, kWidth, kHeight - (int)kGroundY, 0.0f, 0x333C50FFu, kFillModeSolid);
+			}
+			// 背景の光は地面の上、プレイヤーや攻撃より後ろに描画する。
+			DrawBackgroundParticles(giantGlowFrame);
+			// 登場前の龍の影：4コマを繰り返しながら上空を左から右へ横断する。
+			if (bossIntroTimer < kDragonFlyFrames && dragonFlyTexture >= 0) {
+				const float t = (float)bossIntroTimer / (float)(kDragonFlyFrames - 1);
+				const float width = kDragonFlyFrameWidth * kDragonFlyScale;
+				const int x = (int)(-width + (kWidth + width) * t);
+				const int y = kDragonFlyY + (int)(sinf(t * 6.2831853f) * 20.0f);
+				const int frame = (bossIntroTimer / kDragonFlyFrameDuration) % 4;
+				// 1コマの元サイズ（700x300）を描画先にも指定し、横伸びを防ぐ。
+				const int drawWidth = (int)(kDragonFlyFrameWidth * kDragonFlyScale);
+				const int drawHeight = (int)(kDragonFlyFrameHeight * kDragonFlyScale);
+				Novice::DrawQuad(
+					x, y, x + drawWidth, y, x, y + drawHeight, x + drawWidth, y + drawHeight, frame * kDragonFlyFrameWidth, 0, kDragonFlyFrameWidth, kDragonFlyFrameHeight, dragonFlyTexture, 0xFFFFFFFFu);
+			}
+			DrawPlayerDashEffects(*this, shakeX, shakeY);
+			//////////////////////////////////////////////////////////////////////
+			//////////////////////////////////////////////////////////////////////////
+			////bossの描画↓
+			// 奥側のレイヤー：ボス本体を先に描画する。
+			// 突進の移動・落下・ダウン・起き上がり中以外は待機アニメーションを表示。
+			if (defeatTimer >= 0) {
+				// 60～180Fで龍の透明度を滑らかに下げる。
+				float t = fmaxf(0.0f, fminf(1.0f, (defeatTimer - 60) / 120.0f));
+				float fade = 1.0f - t * t * (3.0f - 2.0f * t);
+				int alpha = (int)(255.0f * fade);
+				float cx = defeatRushImage ? defeatCharge.x + kChargeWidth * 0.5f : 1710.0f;
+				float cy = defeatRushImage ? defeatCharge.y + kChargeHeight * 0.5f : 390.0f;
+				if (alpha > 0) {
+					if (defeatCharge.phase == CHARGE_DOWN && dragonDownTexture >= 0) {
+						const int frame = (defeatCharge.timer / kDragonDownFrameDuration) % kDragonDownFrames;
+						const int x = (kWidth - kDragonDownWidth) / 2;
+						const int y = (int)kGroundY - kDragonDownHeight - kDragonDownGroundOffset;
+						Novice::DrawQuad(x, y, x + kDragonDownWidth, y,
+							x, y + kDragonDownHeight, x + kDragonDownWidth, y + kDragonDownHeight,
+							frame * kDragonDownWidth, 0, kDragonDownWidth, kDragonDownHeight,
+							dragonDownTexture, WithAlpha(0xFFFFFFFFu, alpha));
+					}
+					else if (defeatRushImage) {
+						DrawChargeImage(chargeTexture1, cx, cy, defeatCharge.angle,
+							WithAlpha(0xFF9090FFu, alpha));
+					}
+					else if (bossIdleTexture >= 0) {
+						Novice::DrawSpriteRect((int)kBossIdleDrawX, 0, bossIdleFrame * kBossIdleFrameWidth, 0,
+							kBossIdleFrameWidth, kBossIdleFrameHeight, bossIdleTexture,
+							kBossIdleScaleX, 1.0f, 0.0f, WithAlpha(0xFF9090FFu, alpha));
+					}
+				}
+				// 金色の光の粒を最大96個、時間差で放出する。描画専用乱数で位置を固定。
+				Novice::SetBlendMode(kBlendModeAdd);
+				for (int i = 0; i < 96; ++i) {
+					unsigned int seed = FireHash((unsigned int)i * 971u + 31u);
+					int age = defeatTimer - 18 - i * 142 / 96;
+					if (age < 0 || age >= 90) continue;
+					float u = age / 90.0f;
+					float ox = ((int)(seed % 401u) - 200) * (defeatRushImage ? 0.5f : 1.0f);
+					float oy = ((int)((seed >> 10) % 701u) - 350) * (defeatRushImage ? 0.13f : 1.0f);
+					if (defeatCharge.phase == CHARGE_DOWN && dragonDownTexture >= 0) {
+						ox = (float)(seed % (unsigned int)kWidth) - cx;
+						oy = kGroundY - kDragonDownGroundOffset - 40.0f - (float)((seed >> 10) % 160u) - cy;
+					}
+					float x = cx + ox + sinf(i * 2.4f) * age * 0.7f;
+					float y = cy + oy - age * (1.5f + (i % 5) * 0.4f);
+					int a = (int)(220.0f * fminf(1.0f, age / 8.0f) * (1.0f - u));
+					DrawBreathCircleSprite(maruTexture, x, y, (3.0f + i % 7) * (1.0f - u * 0.6f),
+						WithAlpha(0xFFE29AFFu, a));
+				}
+				Novice::SetBlendMode(kBlendModeNormal);
+			}
+			else 		if (charge.phase != CHARGE_LEAVE && charge.phase != CHARGE_RUSH && charge.phase != CHARGE_FALL && charge.phase != CHARGE_DOWN && charge.phase != CHARGE_GETUP) {
+				// 7680x1080の横長画像から1920x1080を切り出す。
+				// 0, 1920, 3840, 5760 の順で表示してループする。
+				// ※ 0.25fでは480px幅になるため、1920px表示には1.0fを使う。
+				if (bossIdleTexture >= 0 && bossIntroTimer >= kDragonFlyFrames && !(charge.phase == CHARGE_WARNING && chargePrepTexture >= 0)) {
+					// 画面右外からイーズアウトで登場する（当たり判定は変更しない）。
+					float introT = (float)(bossIntroTimer - kBossIntroDelay) / (float)(kBossIntroMoveEnd - kBossIntroDelay);
+					if (introT < 0.0f)
+						introT = 0.0f;
+					if (introT > 1.0f)
+						introT = 1.0f;
+					float remaining = 1.0f - introT;
+					int introX = (int)(450.0f * remaining * remaining * remaining);
 					Novice::DrawSpriteRect(
-					    (int)kBossIdleDrawX, 0, bossIdleFrame * kBossIdleFrameWidth, 0, kBossIdleFrameWidth, kBossIdleFrameHeight, bossIdleTexture, kBossIdleScaleX, 1.0f, 0.0f,
-					    WithAlpha(0xFF9090FFu, alpha));
+						1490 + introX + (bossIntroTimer < kBossIntroFrames ? shakeX : 0), bossIntroTimer < kBossIntroFrames ? shakeY : 0, bossIdleFrame * kBossIdleFrameWidth, 0, kBossIdleFrameWidth,
+						kBossIdleFrameHeight, bossIdleTexture, 0.25f, 1.0f, 0.0f, bossPhase == 2 ? 0xFF9090FFu : 0xFFFFFFFFu); // 切り出した1920x1080を等倍描画
+					if (bossFlash > 0) {
+						HitEffect::DrawSpriteFlash(1490 + introX, 0, bossIdleFrame * kBossIdleFrameWidth,
+							kBossIdleFrameWidth, kBossIdleFrameHeight, bossIdleTexture, 0.25f, 1.0f);
+					}
 				}
 			}
-			// 金色の光の粒を最大96個、時間差で放出する。描画専用乱数で位置を固定。
-			Novice::SetBlendMode(kBlendModeAdd);
-			for (int i = 0; i < 96; ++i) {
-				unsigned int seed = FireHash((unsigned int)i * 971u + 31u);
-				int age = defeatTimer - 18 - i * 142 / 96;
-				if (age < 0 || age >= 90)
-					continue;
-				float u = age / 90.0f;
-				float ox = ((int)(seed % 401u) - 200) * (defeatRushImage ? 0.5f : 1.0f);
-				float oy = ((int)((seed >> 10) % 701u) - 350) * (defeatRushImage ? 0.13f : 1.0f);
-				if (defeatCharge.phase == CHARGE_DOWN && dragonDownTexture >= 0) {
-					ox = (float)(seed % (unsigned int)kWidth) - cx;
-					oy = kGroundY - kDragonDownGroundOffset - 40.0f - (float)((seed >> 10) % 160u) - cy;
-				}
-				float x = cx + ox + sinf(i * 2.4f) * age * 0.7f;
-				float y = cy + oy - age * (1.5f + (i % 5) * 0.4f);
-				int a = (int)(220.0f * fminf(1.0f, age / 8.0f) * (1.0f - u));
-				DrawBreathCircleSprite(maruTexture, x, y, (3.0f + i % 7) * (1.0f - u * 0.6f), WithAlpha(0xFFE29AFFu, a));
-			}
-			Novice::SetBlendMode(kBlendModeNormal);
-		} else if (charge.phase != CHARGE_LEAVE && charge.phase != CHARGE_RUSH && charge.phase != CHARGE_FALL && charge.phase != CHARGE_DOWN && charge.phase != CHARGE_GETUP) {
-			// 7680x1080の横長画像から1920x1080を切り出す。
-			// 0, 1920, 3840, 5760 の順で表示してループする。
-			// ※ 0.25fでは480px幅になるため、1920px表示には1.0fを使う。
-			if (bossIdleTexture >= 0 && bossIntroTimer >= kDragonFlyFrames && !(charge.phase == CHARGE_WARNING && chargePrepTexture >= 0)) {
-				// 画面右外からイーズアウトで登場する（当たり判定は変更しない）。
-				float introT = (float)(bossIntroTimer - kBossIntroDelay) / (float)(kBossIntroMoveEnd - kBossIntroDelay);
-				if (introT < 0.0f)
-					introT = 0.0f;
-				if (introT > 1.0f)
-					introT = 1.0f;
-				float remaining = 1.0f - introT;
-				int introX = (int)(450.0f * remaining * remaining * remaining);
-				Novice::DrawSpriteRect(
-				    1490 + introX + (bossIntroTimer < kBossIntroFrames ? shakeX : 0), bossIntroTimer < kBossIntroFrames ? shakeY : 0, bossIdleFrame * kBossIdleFrameWidth, 0, kBossIdleFrameWidth,
-				    kBossIdleFrameHeight, bossIdleTexture, 0.25f, 1.0f, 0.0f, bossPhase == 2 ? 0xFF9090FFu : 0xFFFFFFFFu); // 切り出した1920x1080を等倍描画
-				if (bossFlash > 0) {
-					HitEffect::DrawSpriteFlash(1490 + introX, 0, bossIdleFrame * kBossIdleFrameWidth, kBossIdleFrameWidth, kBossIdleFrameHeight, bossIdleTexture, 0.25f, 1.0f);
-				}
-			}
-		}
 
 		// 突進予告中に龍の姿が消え、青い炎が右側の一点に集まる。
 		if (charge.phase == CHARGE_WARNING || charge.phase == CHARGE_LEAVE) {
@@ -1894,440 +1898,414 @@ void DrawChargeImage(int texture, float cx, float cy, float angle, unsigned int 
 			Novice::SetBlendMode(kBlendModeNormal);
 		}
 
-		// 第二形態の赤いオーラ（既存の発光素材を使用）。
-		if (defeatTimer < 0 && bossPhase == 2 && charge.phase == CHARGE_IDLE && maruTexture >= 0) {
-			Novice::SetBlendMode(kBlendModeAdd);
-			for (int i = 0; i < 5; ++i) {
-				float pulse = 1.0f + 0.12f * sinf(giantGlowFrame * 0.08f + i);
-				float size = 260.0f * pulse;
-				Novice::DrawSprite((int)(boss.x + 180 - size * 0.5f), (int)(i * 210 + 80 - size * 0.5f), maruTexture, size / 64.0f, size / 64.0f, 0.0f, 0xFF302044u);
-			}
-			Novice::SetBlendMode(kBlendModeNormal);
-		}
-		// 突進中の龍はボスの代わりに横長のシルエットとして画面を横断する。
-		if (charge.phase == CHARGE_WARNING || charge.phase == CHARGE_LEAVE) {
-			// 突進方向と一致する斜めの予告帯。
-			float slope = charge.vy / charge.vx;
-			float startCenterY = charge.y + kChargeHeight * 0.5f;
-			float yLeft = startCenterY + (0.0f - charge.x) * slope;
-			float yRight = startCenterY + ((float)kWidth - charge.x) * slope;
-			int pulse = charge.timer % 16;
-			for (int offset = -1; offset <= 1; ++offset) {
-				int lineOffset = offset * (int)(kChargeHeight * 0.5f);
-				Novice::DrawLine(0, (int)yLeft + lineOffset + shakeY, kWidth, (int)yRight + lineOffset + shakeY, offset == 0 ? WithAlpha(0x42BFFF00u, 80 + pulse * 5) : 0xA0E8FFFFu);
-			}
-			Novice::ScreenPrintf(500, 110, "DRAGON CHARGE WARNING!");
-		}
-		if (charge.phase == CHARGE_RUSH) {
-			const float cx = charge.x + kChargeWidth * 0.5f + shakeX;
-			const float cy = charge.y + kChargeHeight * 0.5f + shakeY;
-			DrawAttackFocus(cx, cy, 120.0f, true, giantGlowFrame);
-			// 速度感のある残像（少数の画像で2000描画制限に配慮）。
-			Novice::SetBlendMode(kBlendModeAdd);
-			for (int i = 3; i >= 1; --i) {
-				DrawChargeImage(chargeTexture2, cx - charge.vx / kChargeSpeed * i * 40.0f, cy - charge.vy / kChargeSpeed * i * 40.0f, charge.angle, WithAlpha(0xFFFFFF00u, 110 - i * 25));
-			}
-			// 本体は通常合成、発光画像は加算合成で同じ位置に重ねる。
-			Novice::SetBlendMode(kBlendModeNormal);
-			if (chargeTexture1 >= 0) {
-				DrawChargeImage(chargeTexture1, cx, cy, charge.angle, 0xFFFFFFFFu);
-			} else {
-				Novice::DrawBox((int)charge.x + shakeX, (int)charge.y + shakeY, (int)kChargeWidth, (int)kChargeHeight, charge.angle, 0x5FCDE4FFu, kFillModeSolid);
-			}
-			Novice::SetBlendMode(kBlendModeAdd);
-			DrawChargeImage(chargeTexture2, cx, cy, charge.angle, 0xFFFFFFFFu);
-			Novice::SetBlendMode(kBlendModeNormal);
-		}
-		// パリィ後の龍：回転落下 → 地面で240Fダウン → 起き上がり。
-		if (charge.phase == CHARGE_FALL || charge.phase == CHARGE_DOWN || charge.phase == CHARGE_GETUP) {
-			const int cx = (int)charge.x + shakeX;
-			const int cy = (int)charge.y + shakeY;
-			float rotation = charge.phase == CHARGE_FALL ? charge.fallSpin : 0.0f;
-			if (charge.phase == CHARGE_GETUP) {
-				// 起き上がるにつれて龍の姿が上へ持ち上がる。
-				rotation = 0.06f * sinf((float)charge.timer * 0.35f);
-			}
-			unsigned int dragonColor = (charge.downHitFlash > 0 || charge.hitFlash > 0) ? 0xFFFFFFFFu : 0xAD3D4EFFu;
-			if (charge.phase == CHARGE_FALL && maruTexture >= 0) {
-				// 墜落中の赤い矩形を青白い発光画像に置き換える。
-				const float lightX = cx + kChargeWidth * 0.5f;
-				const float lightY = cy + kChargeHeight * 0.5f;
-				const float kFallGlowSize = 220.0f;
-				const float pulse = 1.0f + 0.08f * sinf(charge.timer * 0.5f);
+			// 第二形態の赤いオーラ（既存の発光素材を使用）。
+			if (defeatTimer < 0 && bossPhase == 2 && charge.phase == CHARGE_IDLE && maruTexture >= 0) {
 				Novice::SetBlendMode(kBlendModeAdd);
-				// maru.png は32x32。中心を揃えて3層の光を描画する。
-				const float sizes[3] = {kFallGlowSize, kFallGlowSize * 0.65f, kFallGlowSize * 0.32f};
-				const unsigned int colors[3] = {0x187BFF80u, 0x54CFFFF0u, 0xE8FAFFFFu};
-				for (int i = 0; i < 3; ++i) {
-					const float size = sizes[i] * pulse;
-					Novice::DrawSprite((int)(lightX - size * 0.5f), (int)(lightY - size * 0.5f), maruTexture, size / 32.0f, size / 32.0f, 0.0f, colors[i]);
-				}
-				// 既存の回転角度を使い、中心の周囲に青い光の粒を旋回させる。
-				for (int i = 0; i < 12; ++i) {
-					const float angle = charge.fallSpin * 2.0f + i * 6.2831853f / 12.0f;
-					const float radius = 48.0f + (i % 3) * 15.0f;
-					const float size = 18.0f + (i % 4) * 5.0f;
-					const float x = lightX + cosf(angle) * radius;
-					const float y = lightY + sinf(angle) * radius;
-					Novice::DrawSprite((int)(x - size * 0.5f), (int)(y - size * 0.5f), maruTexture, size / 32.0f, size / 32.0f, 0.0f, 0x65CFFFBBu);
+				for (int i = 0; i < 5; ++i) {
+					float pulse = 1.0f + 0.12f * sinf(giantGlowFrame * 0.08f + i);
+					float size = 260.0f * pulse;
+					Novice::DrawSprite((int)(boss.x + 180 - size * 0.5f), (int)(i * 210 + 80 - size * 0.5f), maruTexture, size / 64.0f, size / 64.0f, 0.0f, 0xFF302044u);
 				}
 				Novice::SetBlendMode(kBlendModeNormal);
-			} else if ((charge.phase == CHARGE_DOWN || charge.phase == CHARGE_GETUP) && dragonDownTexture >= 0) {
-				// 全画面幅のダウン画像をプレイヤーと同じ地面に固定する。
-				const int frame = (charge.timer / kDragonDownFrameDuration) % kDragonDownFrames;
-				const int drawX = dragonDownX + shakeX;
-				const float recoveryT = charge.phase == CHARGE_GETUP ? (float)charge.timer / kChargeGetupFrames : 0.0f;
-				const int downAlpha = (int)(255.0f * fmaxf(0.0f, 1.0f - recoveryT * 2.0f));
-				const int drawY = dragonDownY + shakeY;
-				Novice::DrawQuad(
-				    drawX, drawY, drawX + kDragonDownWidth, drawY, drawX, drawY + kDragonDownHeight, drawX + kDragonDownWidth, drawY + kDragonDownHeight, frame * kDragonDownWidth, 0, kDragonDownWidth,
-				    kDragonDownHeight, dragonDownTexture, WithAlpha(0xFFFFFF00u, downAlpha));
-				if (bossFlash > 0 && charge.phase == CHARGE_DOWN) {
-					HitEffect::DrawQuadFlash(drawX, drawY, frame * kDragonDownWidth, kDragonDownWidth, kDragonDownHeight, dragonDownTexture);
-				}
-			} else if (charge.phase != CHARGE_GETUP) {
-				Novice::DrawBox(cx, cy, (int)kChargeWidth, (int)kChargeHeight, rotation, dragonColor, kFillModeSolid);
-				Novice::DrawBox(cx + 12, cy + 14, (int)kChargeWidth - 24, (int)kChargeHeight - 28, rotation, 0xED7780FFu, kFillModeSolid);
-				if (charge.phase == CHARGE_DOWN) {
-					Novice::ScreenPrintf(cx + 65, cy - 28, "DOWN! %d", (kChargeDownFrames - charge.timer + 59) / 60);
+			}
+			// 突進中の龍はボスの代わりに横長のシルエットとして画面を横断する。
+			if (charge.phase == CHARGE_WARNING || charge.phase == CHARGE_LEAVE) {
+				// 突進方向と一致する斜めの予告帯。
+				float slope = charge.vy / charge.vx;
+				float startCenterY = charge.y + kChargeHeight * 0.5f;
+				float yLeft = startCenterY + (0.0f - charge.x) * slope;
+				float yRight = startCenterY + ((float)kWidth - charge.x) * slope;
+				int pulse = charge.timer % 16;
+				for (int offset = -1; offset <= 1; ++offset) {
+					int lineOffset = offset * (int)(kChargeHeight * 0.5f);
+					Novice::DrawLine(0, (int)yLeft + lineOffset + shakeY, kWidth, (int)yRight + lineOffset + shakeY, offset == 0 ? WithAlpha(0x42BFFF00u, 80 + pulse * 5) : 0xA0E8FFFFu);
 				}
 			}
-			// 着地の土煙：最大16個の楕円だけで描画負荷を抑える。
-			if (charge.dustTimer > 0) {
-				float elapsed = (float)(36 - charge.dustTimer);
-				for (int i = 0; i < 16; ++i) {
-					float side = (i % 2 == 0 ? -1.0f : 1.0f);
-					float px = charge.x + kChargeWidth * 0.5f + side * (20.0f + elapsed * (2.0f + (i % 5)));
-					float py = kGroundY - 12.0f - sinf((float)i * 1.7f) * 13.0f - elapsed * (0.5f + (i % 3) * 0.3f);
-					int radius = 7 + i % 6 + (int)(elapsed * 0.3f);
-					Novice::DrawEllipse((int)px + shakeX, (int)py + shakeY, radius, radius / 2 + 3, 0.0f, WithAlpha(0xB6A69A00u, charge.dustTimer * 5), kFillModeSolid);
-				}
-			}
-		}
-		if (charge.hitFlash > 0)
-			Novice::ScreenPrintf(490, 235, "CHARGE HIT! (TEST INVINCIBLE)");
-		if (swordHitFlashTimer > 0)
-			Novice::ScreenPrintf(560, 190, "SWORD HIT!");
-
-		// 龍のしっぽ：画像のみ描画。拘束中はプレイヤー側の専用画像を使用する。
-		if (wire.phase == WIRE_WARNING) {
-			int gx = (int)wire.groundX + shakeX;
-			int gy = (int)kGroundY + shakeY;
-			// 実際の拘束判定と同じ矩形を予告表示する。
-			int areaX = (int)(wire.groundX - kWireAreaWidth * 0.5f) + shakeX;
-			int areaY = (int)(kGroundY - kWireAreaHeight) + shakeY;
-			Novice::DrawBox(areaX, areaY, (int)kWireAreaWidth, (int)kWireAreaHeight, 0.0f, WithAlpha(0xFFD34A00u, 35 + wire.timer * 65 / kWireWarningFrames), kFillModeSolid);
-			Novice::DrawBox(areaX, areaY, (int)kWireAreaWidth, (int)kWireAreaHeight, 0.0f, 0xFFD34AFFu, kFillModeWireFrame);
-			DrawAttackFocus((float)gx, (float)gy - kWireAreaHeight * 0.5f, 85.0f, true, wire.timer);
-			int pulse = (wire.timer % 12) * 2;
-			Novice::DrawEllipse(gx, gy, 30 + pulse, 10 + pulse / 3, 0.0f, WithAlpha(0xFF9CD8FFu, 140), kFillModeSolid);
-			Novice::DrawEllipse(gx, gy, 40 + pulse, 16 + pulse / 3, 0.0f, 0xFFCBD8FFu, kFillModeWireFrame);
-			Novice::ScreenPrintf(540, 125, "TAIL WARNING!");
-		}
-		if (wire.phase == WIRE_WARNING || wire.phase == WIRE_FLYING || wire.phase == WIRE_CLASH) {
-			int ax = (int)wire.groundX + shakeX;
-			int ay = (int)wire.groundY + shakeY;
-			// 予告開始から4コマを一度だけ再生し、伸びきった状態を維持する。
-			// 捕獲判定後に状態が変わっても、攻撃画像を最後まで再生する。
-			int tailAttackElapsed = wire.phase == WIRE_FLYING ? wire.timer : wire.timer + kTailGrabFrame;
-			if (tailAttackTexture >= 0 && wire.phase != WIRE_WARNING && (wire.phase == WIRE_FLYING || wire.phase == WIRE_CLASH)) {
-				int frame = tailAttackElapsed / kTailAttackFrameDuration;
-				if (frame >= kTailAttackFrames)
-					frame = kTailAttackFrames - 1;
-				// 根元を地面に固定。元画像は左へ振るため、右側の相手には左右反転する。
-				const bool flip = tailAttackFlip;
-				int left = ax - (flip ? kTailAttackWidth - 274 : 274);
-				int right = left + kTailAttackWidth;
-				int top = ay - kTailAttackHeight;
-				Novice::DrawQuad(
-				    flip ? right : left, top, flip ? left : right, top, flip ? right : left, ay, flip ? left : right, ay, frame * kTailAttackWidth, 0, kTailAttackWidth, kTailAttackHeight,
-				    tailAttackTexture, 0xFFFFFFFFu);
-			} else if (tailTexture >= 0 && (wire.phase == WIRE_WARNING || wire.phase == WIRE_FLYING)) {
-				int frame = wire.phase == WIRE_WARNING ? wire.timer / kTailSpriteFrameDuration : kTailSpriteFrames - 1;
-				if (frame >= kTailSpriteFrames)
-					frame = kTailSpriteFrames - 1;
-				// 各コマの下端を地面に固定する。描画倍率は1.0。
-				int left = ax - kTailSpriteSize / 2;
-				int top = ay - kTailSpriteSize;
-				Novice::DrawQuad(left, top, left + kTailSpriteSize, top, left, ay, left + kTailSpriteSize, ay, frame * kTailSpriteSize, 0, kTailSpriteSize, kTailSpriteSize, tailTexture, 0xFFFFFFFFu);
-			}
-		}
-		if (wireEscapeEffect > 0) {
-			int cx = (int)(player.x + kPlayerHalfWidth) + shakeX;
-			int cy = (int)(player.y + kPlayerHalfHeight) + shakeY;
-			int elapsed = 30 - wireEscapeEffect;
-			int radius = 20 + elapsed * 9;
-			Novice::DrawEllipse(cx, cy, radius, radius, 0.0f, WithAlpha(0x9CEFFFFFu, wireEscapeEffect * 8), kFillModeWireFrame);
-			Novice::ScreenPrintf(530, 200, "CLASH WIN!");
-		}
-		// 突進予告中と落雷前は着弾地点に金色の予告リングを表示する。
-		if (rushLightningReady && (charge.phase == CHARGE_WARNING || charge.phase == CHARGE_LEAVE || charge.phase == CHARGE_RUSH)) {
-			for (int i = 0; i < (bossPhase == 2 ? kRushLightningCount : kPhase1LightningCount); ++i) {
-				const bool pending = charge.phase != CHARGE_RUSH || charge.timer < 1 + i * kRushLightningInterval;
-				if (pending) {
-					int cx = (int)lightningX[i] + shakeX;
-					int cy = (int)kGroundY + shakeY;
-					int alpha = 110 + (int)(65.0f * sinf((float)charge.timer * 0.2f));
-					Novice::DrawEllipse(cx, cy, 48, 12, 0.0f, WithAlpha(0xFF9CD800u, alpha), kFillModeWireFrame);
-				}
-			}
-		}
-		// 2枚の画像を通常合成＋加算合成で重ね、最大4本の雷を描画する。
-		for (int i = 0; i < kRushLightningCount; ++i) {
-			DrawImageLightning(lightningTexture1, lightningTexture2, lightningX[i] + shakeX, kGroundY + shakeY, lightningTimer[i]);
-		}
-
-		// 龍のブレス：予告時は口元に炎を集め、発射中はうねる炎・火の粉・着弾炎を描画。
-		// 見た目だけを変更。DragonBreathの長さ、方向、当たり判定には触れない。
-		DrawDragonFireBreath(breath, breathCircleTexture, shakeX, shakeY, bossPhase == 2);
-		DrawDragonFireBreath(breathSecond, breathCircleTexture, shakeX, shakeY, bossPhase == 2);
-		DrawDragonFireBreath(breathThird, breathCircleTexture, shakeX, shakeY, bossPhase == 2);
-		// maru.pngを加算合成で重ねて、炎に光の層を追加する。
-		DrawBreathGlow(breath, maruTexture, shakeX, shakeY, bossPhase == 2);
-		DrawBreathGlow(breathSecond, maruTexture, shakeX, shakeY, bossPhase == 2);
-		DrawBreathGlow(breathThird, maruTexture, shakeX, shakeY, bossPhase == 2);
-		if (breath.hitFlash > 0 || breathSecond.hitFlash > 0 || breathThird.hitFlash > 0) {
-			Novice::ScreenPrintf(475, 215, "BREATH HIT! (TEST INVINCIBLE)");
-		}
-
-		if (dashDodgeEffect > 0) {
-			Novice::ScreenPrintf(520, 240, "DASH DODGE!");
-			Novice::DrawEllipse(
-			    (int)(player.x + kPlayerHalfWidth) + shakeX, (int)(player.y + kPlayerHalfHeight) + shakeY, 40, 48, 0.0f, WithAlpha(0x78EFFFFFu, dashDodgeEffect * 11), kFillModeWireFrame);
-		}
-
-		// 反射弾の残像を弾本体より先に描く（青い光の軌跡）。
-		// 新しい残像ほど大きく明るく、古い残像ほど小さく透明にする。
-		for (int i = 0; i < kMaxBullets; ++i) {
-			const Bullet& b = bullets[i];
-			if (!b.active || !b.reflected)
-				continue;
-			for (int j = b.trailCount - 1; j >= 0; --j) {
-				float fade = (float)(kTrailLength - j) / (float)kTrailLength;
-				int radius = 2 + (int)((b.dashReflected ? 8.0f : 5.0f) * fade);
-				int alpha = (int)((b.dashReflected ? 235.0f : 160.0f) * fade);
-				int x = (int)b.trail[j].x + shakeX;
-				int y = (int)b.trail[j].y + shakeY;
-				// 外側の淡い光と中心の明るい光を重ねる
-				Novice::DrawEllipse(x, y, radius + 3, radius + 3, 0.0f, WithAlpha(b.dashReflected ? 0xB2F5FF00u : 0x379BFF00u, alpha / 3), kFillModeSolid);
-				Novice::DrawEllipse(x, y, radius, radius, 0.0f, WithAlpha(b.dashReflected ? 0xE5FFFFFFu : 0x86E9FF00u, alpha), kFillModeSolid);
-			}
-		}
-		// 巨大魔力球のチャージ中は、龍の口元に金色の光が集まる。
-		if (giantChargeTimer > 0) {
-			float t = (float)giantChargeTimer / (float)kGiantChargeFrames;
-			float cx = boss.x + kDragonMouthOffsetX + shakeX;
-			float cy = boss.y + kDragonMouthY + shakeY;
-			int r = (int)(16.0f + 52.0f * t);
-			DrawAttackFocus(cx, cy, (float)r, true, giantGlowFrame);
-			Novice::SetBlendMode(kBlendModeAdd);
-			// チャージ中も maru.png の光が徐々に大きくなる。
-			DrawGiantOrbGlow(cx, cy, (float)r, maruTexture, (float)giantChargeTimer, false);
-			if (giantOrbTexture >= 0) {
-				const float size = (float)r * 2.0f;
-				Novice::DrawSprite((int)(cx - r), (int)(cy - r), giantOrbTexture, size / 256.0f, size / 256.0f, 0.0f, WithAlpha(0xFFD34AFFu, 205));
-			} else {
-				Novice::DrawEllipse((int)cx, (int)cy, r, r, 0.0f, WithAlpha(0xFFD34AFFu, 185), kFillModeSolid);
-			}
-			Novice::SetBlendMode(kBlendModeNormal);
-			Novice::ScreenPrintf(850, 120, "GIANT MAGIC CHARGE!");
-		}
-		// ボスの弾（巨大魔力球は金色、反射後は青い加算発光）
-		for (int i = 0; i < kMaxBullets; ++i) {
-			if (bullets[i].active && bullets[i].giant) {
-				const Bullet& b = bullets[i];
-				int x = (int)b.x + shakeX, y = (int)b.y + shakeY;
-				unsigned int outerColor = b.reflected ? (b.reflectLevel == 3 ? 0xB2F5FF00u : 0x247DFF00u) : 0xFFAA2200u;
-				// 出現時は小さく、24Fで一回転しながら元のサイズまで大きくなる。
-				// 位置・追尾速度は変更せず、当たり判定は本体の拡大に合わせる。
-				float appearT = (float)b.appearanceTimer / (float)kGiantAppearFrames;
-				if (appearT > 1.0f)
-					appearT = 1.0f;
-				const float easedT = appearT * appearT * (3.0f - 2.0f * appearT);
-				const float appearScale = 0.15f + 0.85f * easedT;
-				const float spinAngle = (1.0f - easedT) * -6.2831853f + (float)giantGlowFrame * 0.018f; // 登場後もゆっくり回転
-				const float visibleRadius = kGiantRadius * appearScale;
-				if (!b.reflected)
-					DrawAttackFocus((float)x, (float)y, visibleRadius, true, giantGlowFrame);
+			if (charge.phase == CHARGE_RUSH) {
+				const float cx = charge.x + kChargeWidth * 0.5f + shakeX;
+				const float cy = charge.y + kChargeHeight * 0.5f + shakeY;
+				DrawAttackFocus(cx, cy, 120.0f, true, giantGlowFrame);
+				// 速度感のある残像（少数の画像で2000描画制限に配慮）。
 				Novice::SetBlendMode(kBlendModeAdd);
-				// ブレス用 maru.png の発光も本体の拡大に合わせる。
-				DrawGiantOrbGlow((float)x, (float)y, visibleRadius, maruTexture, (float)giantGlowFrame + (float)i * 3.0f, b.reflectLevel >= 2, b.reflected);
-				Novice::DrawEllipse(x, y, (int)(90.0f * appearScale), (int)(90.0f * appearScale), 0.0f, WithAlpha(outerColor, 35), kFillModeSolid);
-				// kougeki1.png を中心基準で回転・拡大描画する。
-				if (giantOrbTexture >= 0) {
-					const float drawSize = visibleRadius * 2.0f;
-					const unsigned int orbColor = b.reflectLevel == 3 ? 0xE5FFFFFFu : (b.reflectLevel == 2 ? 0xB2F5FFFFu : (b.reflected ? 0x6FDFFFFFu : 0xFFD34AFFu));
-					// DrawSpriteの回転基準による位置ずれを防ぐため、
-					// 魔法陣の4頂点を弾の中心座標を基準に回転させて描画する。
-					const float half = drawSize * 0.5f;
-					const float cs = cosf(spinAngle);
-					const float sn = sinf(spinAngle);
-					const float centerX = b.x + (float)shakeX;
-					const float centerY = b.y + (float)shakeY;
-					const float localX[4] = {-half, half, -half, half};
-					const float localY[4] = {-half, -half, half, half};
-					int px[4], py[4];
-					for (int v = 0; v < 4; ++v) {
-						px[v] = (int)roundf(centerX + localX[v] * cs - localY[v] * sn);
-						py[v] = (int)roundf(centerY + localX[v] * sn + localY[v] * cs);
+				for (int i = 3; i >= 1; --i) {
+					DrawChargeImage(chargeTexture2, cx - charge.vx / kChargeSpeed * i * 40.0f, cy - charge.vy / kChargeSpeed * i * 40.0f, charge.angle, WithAlpha(0xFFFFFF00u, 110 - i * 25));
+				}
+				// 本体は通常合成、発光画像は加算合成で同じ位置に重ねる。
+				Novice::SetBlendMode(kBlendModeNormal);
+				if (chargeTexture1 >= 0) {
+					DrawChargeImage(chargeTexture1, cx, cy, charge.angle, 0xFFFFFFFFu);
+				}
+				else {
+					Novice::DrawBox((int)charge.x + shakeX, (int)charge.y + shakeY, (int)kChargeWidth, (int)kChargeHeight, charge.angle, 0x5FCDE4FFu, kFillModeSolid);
+				}
+				Novice::SetBlendMode(kBlendModeAdd);
+				DrawChargeImage(chargeTexture2, cx, cy, charge.angle, 0xFFFFFFFFu);
+				Novice::SetBlendMode(kBlendModeNormal);
+			}
+			// パリィ後の龍：回転落下 → 地面で240Fダウン → 起き上がり。
+			if (charge.phase == CHARGE_FALL || charge.phase == CHARGE_DOWN || charge.phase == CHARGE_GETUP) {
+				const int cx = (int)charge.x + shakeX;
+				const int cy = (int)charge.y + shakeY;
+				float rotation = charge.phase == CHARGE_FALL ? charge.fallSpin : 0.0f;
+				if (charge.phase == CHARGE_GETUP) {
+					// 起き上がるにつれて龍の姿が上へ持ち上がる。
+					rotation = 0.06f * sinf((float)charge.timer * 0.35f);
+				}
+				unsigned int dragonColor = (charge.downHitFlash > 0 || charge.hitFlash > 0) ? 0xFFFFFFFFu : 0xAD3D4EFFu;
+				if (charge.phase == CHARGE_FALL && maruTexture >= 0) {
+					// 墜落中の赤い矩形を青白い発光画像に置き換える。
+					const float lightX = cx + kChargeWidth * 0.5f;
+					const float lightY = cy + kChargeHeight * 0.5f;
+					const float kFallGlowSize = 220.0f;
+					const float pulse = 1.0f + 0.08f * sinf(charge.timer * 0.5f);
+					Novice::SetBlendMode(kBlendModeAdd);
+					// maru.png は32x32。中心を揃えて3層の光を描画する。
+					const float sizes[3] = { kFallGlowSize, kFallGlowSize * 0.65f, kFallGlowSize * 0.32f };
+					const unsigned int colors[3] = { 0x187BFF80u, 0x54CFFFF0u, 0xE8FAFFFFu };
+					for (int i = 0; i < 3; ++i) {
+						const float size = sizes[i] * pulse;
+						Novice::DrawSprite((int)(lightX - size * 0.5f), (int)(lightY - size * 0.5f),
+							maruTexture, size / 32.0f, size / 32.0f, 0.0f, colors[i]);
 					}
-					Novice::DrawQuad(px[0], py[0], px[1], py[1], px[2], py[2], px[3], py[3], 0, 0, 256, 256, giantOrbTexture, orbColor);
-				} else {
-					// 読み込みに失敗した場合も攻撃が見えるよう円で代替する。
-					Novice::DrawEllipse(x, y, (int)(65.0f * appearScale), (int)(65.0f * appearScale), 0.0f, WithAlpha(b.reflected ? 0x2EAFFF00u : 0xFFB52A00u, 125), kFillModeSolid);
-					Novice::DrawEllipse(x, y, (int)(46.0f * appearScale), (int)(46.0f * appearScale), 0.0f, WithAlpha(b.reflected ? 0x87E5FF00u : 0xFFE88A00u, 185), kFillModeSolid);
+					// 既存の回転角度を使い、中心の周囲に青い光の粒を旋回させる。
+					for (int i = 0; i < 12; ++i) {
+						const float angle = charge.fallSpin * 2.0f + i * 6.2831853f / 12.0f;
+						const float radius = 48.0f + (i % 3) * 15.0f;
+						const float size = 18.0f + (i % 4) * 5.0f;
+						const float x = lightX + cosf(angle) * radius;
+						const float y = lightY + sinf(angle) * radius;
+						Novice::DrawSprite((int)(x - size * 0.5f), (int)(y - size * 0.5f),
+							maruTexture, size / 32.0f, size / 32.0f, 0.0f, 0x65CFFFBBu);
+					}
+					Novice::SetBlendMode(kBlendModeNormal);
 				}
-				Novice::SetBlendMode(kBlendModeNormal);
-			} else if (bullets[i].active) {
+				else if ((charge.phase == CHARGE_DOWN || charge.phase == CHARGE_GETUP) && dragonDownTexture >= 0) {
+					// 全画面幅のダウン画像をプレイヤーと同じ地面に固定する。
+					const int frame = (charge.timer / kDragonDownFrameDuration) % kDragonDownFrames;
+					const int drawX = dragonDownX + shakeX;
+					const float recoveryT = charge.phase == CHARGE_GETUP ? (float)charge.timer / kChargeGetupFrames : 0.0f;
+					const int downAlpha = (int)(255.0f * fmaxf(0.0f, 1.0f - recoveryT * 2.0f));
+					const int drawY = dragonDownY + shakeY;
+					Novice::DrawQuad(drawX, drawY, drawX + kDragonDownWidth, drawY,
+						drawX, drawY + kDragonDownHeight, drawX + kDragonDownWidth, drawY + kDragonDownHeight,
+						frame * kDragonDownWidth, 0, kDragonDownWidth, kDragonDownHeight,
+						dragonDownTexture, WithAlpha(0xFFFFFF00u, downAlpha));
+					if (bossFlash > 0 && charge.phase == CHARGE_DOWN) {
+						HitEffect::DrawQuadFlash(drawX, drawY, frame * kDragonDownWidth,
+							kDragonDownWidth, kDragonDownHeight, dragonDownTexture);
+					}
+				}
+				else if (charge.phase != CHARGE_GETUP) {
+					Novice::DrawBox(cx, cy, (int)kChargeWidth, (int)kChargeHeight,
+						rotation, dragonColor, kFillModeSolid);
+					Novice::DrawBox(cx + 12, cy + 14, (int)kChargeWidth - 24,
+						(int)kChargeHeight - 28, rotation, 0xED7780FFu, kFillModeSolid);
+					if (charge.phase == CHARGE_DOWN) {
+					}
+				}
+				// 着地の土煙：最大16個の楕円だけで描画負荷を抑える。
+				if (charge.dustTimer > 0) {
+					float elapsed = (float)(36 - charge.dustTimer);
+					for (int i = 0; i < 16; ++i) {
+						float side = (i % 2 == 0 ? -1.0f : 1.0f);
+						float px = charge.x + kChargeWidth * 0.5f + side * (20.0f + elapsed * (2.0f + (i % 5)));
+						float py = kGroundY - 12.0f - sinf((float)i * 1.7f) * 13.0f - elapsed * (0.5f + (i % 3) * 0.3f);
+						int radius = 7 + i % 6 + (int)(elapsed * 0.3f);
+						Novice::DrawEllipse((int)px + shakeX, (int)py + shakeY, radius, radius / 2 + 3, 0.0f, WithAlpha(0xB6A69A00u, charge.dustTimer * 5), kFillModeSolid);
+					}
+				}
+			}
+
+			// 龍のしっぽ：画像のみ描画。拘束中はプレイヤー側の専用画像を使用する。
+			if (wire.phase == WIRE_WARNING) {
+				int gx = (int)wire.groundX + shakeX;
+				int gy = (int)kGroundY + shakeY;
+				// 実際の拘束判定と同じ矩形を予告表示する。
+				int areaX = (int)(wire.groundX - kWireAreaWidth * 0.5f) + shakeX;
+				int areaY = (int)(kGroundY - kWireAreaHeight) + shakeY;
+				Novice::DrawBox(areaX, areaY, (int)kWireAreaWidth, (int)kWireAreaHeight, 0.0f, WithAlpha(0xFFD34A00u, 35 + wire.timer * 65 / kWireWarningFrames), kFillModeSolid);
+				Novice::DrawBox(areaX, areaY, (int)kWireAreaWidth, (int)kWireAreaHeight, 0.0f, 0xFFD34AFFu, kFillModeWireFrame);
+				DrawAttackFocus((float)gx, (float)gy - kWireAreaHeight * 0.5f, 85.0f, true, wire.timer);
+				int pulse = (wire.timer % 12) * 2;
+				Novice::DrawEllipse(gx, gy, 30 + pulse, 10 + pulse / 3, 0.0f, WithAlpha(0xFF9CD8FFu, 140), kFillModeSolid);
+				Novice::DrawEllipse(gx, gy, 40 + pulse, 16 + pulse / 3, 0.0f, 0xFFCBD8FFu, kFillModeWireFrame);
+			}
+			if (wire.phase == WIRE_WARNING || wire.phase == WIRE_FLYING || wire.phase == WIRE_CLASH) {
+				int ax = (int)wire.groundX + shakeX;
+				int ay = (int)wire.groundY + shakeY;
+				// 予告開始から4コマを一度だけ再生し、伸びきった状態を維持する。
+				// 捕獲判定後に状態が変わっても、攻撃画像を最後まで再生する。
+				int tailAttackElapsed = wire.phase == WIRE_FLYING ? wire.timer : wire.timer + kTailGrabFrame;
+				if (tailAttackTexture >= 0 && wire.phase != WIRE_WARNING && (wire.phase == WIRE_FLYING || wire.phase == WIRE_CLASH)) {
+					int frame = tailAttackElapsed / kTailAttackFrameDuration;
+					if (frame >= kTailAttackFrames)
+						frame = kTailAttackFrames - 1;
+					// 根元を地面に固定。元画像は左へ振るため、右側の相手には左右反転する。
+					const bool flip = tailAttackFlip;
+					int left = ax - (flip ? kTailAttackWidth - 274 : 274);
+					int right = left + kTailAttackWidth;
+					int top = ay - kTailAttackHeight;
+					Novice::DrawQuad(
+						flip ? right : left, top, flip ? left : right, top, flip ? right : left, ay, flip ? left : right, ay, frame * kTailAttackWidth, 0, kTailAttackWidth, kTailAttackHeight,
+						tailAttackTexture, 0xFFFFFFFFu);
+				}
+				else if (tailTexture >= 0 && (wire.phase == WIRE_WARNING || wire.phase == WIRE_FLYING)) {
+					int frame = wire.phase == WIRE_WARNING ? wire.timer / kTailSpriteFrameDuration : kTailSpriteFrames - 1;
+					if (frame >= kTailSpriteFrames)
+						frame = kTailSpriteFrames - 1;
+					// 各コマの下端を地面に固定する。描画倍率は1.0。
+					int left = ax - kTailSpriteSize / 2;
+					int top = ay - kTailSpriteSize;
+					Novice::DrawQuad(left, top, left + kTailSpriteSize, top, left, ay, left + kTailSpriteSize, ay, frame * kTailSpriteSize, 0, kTailSpriteSize, kTailSpriteSize, tailTexture, 0xFFFFFFFFu);
+				}
+			}
+			if (wireEscapeEffect > 0) {
+				int cx = (int)(player.x + kPlayerHalfWidth) + shakeX;
+				int cy = (int)(player.y + kPlayerHalfHeight) + shakeY;
+				int elapsed = 30 - wireEscapeEffect;
+				int radius = 20 + elapsed * 9;
+				Novice::DrawEllipse(cx, cy, radius, radius, 0.0f, WithAlpha(0x9CEFFFFFu, wireEscapeEffect * 8), kFillModeWireFrame);
+			}
+			// 突進予告中と落雷前は着弾地点に金色の予告リングを表示する。
+			if (rushLightningReady && (charge.phase == CHARGE_WARNING || charge.phase == CHARGE_LEAVE || charge.phase == CHARGE_RUSH)) {
+				for (int i = 0; i < (bossPhase == 2 ? kRushLightningCount : kPhase1LightningCount); ++i) {
+					const bool pending = charge.phase != CHARGE_RUSH || charge.timer < 1 + i * kRushLightningInterval;
+					if (pending) {
+						int cx = (int)lightningX[i] + shakeX;
+						int cy = (int)kGroundY + shakeY;
+						int alpha = 110 + (int)(65.0f * sinf((float)charge.timer * 0.2f));
+						Novice::DrawEllipse(cx, cy, 48, 12, 0.0f, WithAlpha(0xFF9CD800u, alpha), kFillModeWireFrame);
+					}
+				}
+			}
+			// 2枚の画像を通常合成＋加算合成で重ね、最大4本の雷を描画する。
+			for (int i = 0; i < kRushLightningCount; ++i) {
+				DrawImageLightning(lightningTexture1, lightningTexture2, lightningX[i] + shakeX, kGroundY + shakeY, lightningTimer[i]);
+			}
+
+			// 龍のブレス：予告時は口元に炎を集め、発射中はうねる炎・火の粉・着弾炎を描画。
+			// 見た目だけを変更。DragonBreathの長さ、方向、当たり判定には触れない。
+			DrawDragonFireBreath(breath, breathCircleTexture, shakeX, shakeY, bossPhase == 2);
+			DrawDragonFireBreath(breathSecond, breathCircleTexture, shakeX, shakeY, bossPhase == 2);
+			DrawDragonFireBreath(breathThird, breathCircleTexture, shakeX, shakeY, bossPhase == 2);
+			// maru.pngを加算合成で重ねて、炎に光の層を追加する。
+			DrawBreathGlow(breath, maruTexture, shakeX, shakeY, bossPhase == 2);
+			DrawBreathGlow(breathSecond, maruTexture, shakeX, shakeY, bossPhase == 2);
+			DrawBreathGlow(breathThird, maruTexture, shakeX, shakeY, bossPhase == 2);
+			if (breath.hitFlash > 0 || breathSecond.hitFlash > 0 || breathThird.hitFlash > 0) {
+			}
+
+			if (dashDodgeEffect > 0) {
 				Novice::DrawEllipse(
-				    (int)bullets[i].x + shakeX, (int)bullets[i].y + shakeY, bullets[i].dashReflected ? 11 : 8, bullets[i].dashReflected ? 11 : 8, 0.0f,
-				    bullets[i].dashReflected ? 0xE5FFFFFFu : (bullets[i].reflected ? 0x70DFFFFFu : 0xFFD16AFFu), kFillModeSolid);
+					(int)(player.x + kPlayerHalfWidth) + shakeX, (int)(player.y + kPlayerHalfHeight) + shakeY, 40, 48, 0.0f, WithAlpha(0x78EFFFFFu, dashDodgeEffect * 11), kFillModeWireFrame);
 			}
-		}
-		// ボスと弾より手前にカウンターの光を描画
-		DrawCounterEffect(counterEffect, shakeX, shakeY);
-		// 命中位置に金色の火花とダメージ数値を表示する。
-		HitEffect::Draw(hitEffect, shakeX, shakeY);
-		// 強化反射弾がボスに当たった際の青白い爆発
-		if (specialImpactTimer > 0) {
-			int elapsed = kDashCounterImpactFrames - specialImpactTimer;
-			int cx = (int)specialImpactX + shakeX;
-			int cy = (int)specialImpactY + shakeY;
-			int alpha = 255 * specialImpactTimer / kDashCounterImpactFrames;
-			for (int i = 0; i < 3; ++i) {
-				int radius = 15 + elapsed * 9 - i * 20;
-				if (radius > 0)
-					Novice::DrawEllipse(cx, cy, radius, radius, 0.0f, WithAlpha(0xA8EFFFFFu, alpha - i * 30), kFillModeWireFrame);
-			}
-			if (elapsed < 6) {
-				int len = 100 - elapsed * 12;
-				Novice::DrawLine(cx - len, cy, cx + len, cy, WithAlpha(0xFFFFFFFFu, alpha));
-				Novice::DrawLine(cx, cy - len, cx, cy + len, WithAlpha(0xFFFFFFFFu, alpha));
-			}
-		}
-		// 最前面のキャラクターレイヤー：ボス・しっぽ・ブレス・弾より後に描画する。
-		const bool clashing = wire.phase == WIRE_CLASH;
-		const bool boundSprite = wire.phase == WIRE_BOUND && DrawBoundPlayer(player, wire.timer, shakeX, shakeY);
-		const bool spriteDrawn = boundSprite || DrawPlayerSprite(
-		                                            *this, shakeX, shakeY, clashing, player.invincibleTimer > 0 && (player.invincibleTimer / 4) % 2 ? 0xFF777780u : 0xFFFFFFFFu,
-		                                            wire.phase != WIRE_BOUND && awakeningTimer == 0, wire.timer);
-		if (!spriteDrawn)
-			Novice::DrawBox((int)player.x + shakeX, (int)player.y + shakeY, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x66BFFFFF, kFillModeSolid);
-		if (wire.phase != WIRE_BOUND)
-			DrawPlayerKickWave(*this, shakeX, shakeY);
-		// 拘束中は専用画像に円や楕円を重ねない。
-		// 鍔迫り合い中は操作に必要なゲージを表示する。
-		if (wire.phase == WIRE_CLASH) {
-			Novice::DrawBox(760, 400, 400, 24, 0.0f, 0x252535FFu, kFillModeSolid);
-			Novice::DrawBox(760, 400, 400 * wire.clashPower / kClashGoal, 24, 0.0f, 0x55CFFFFFu, kFillModeSolid);
-			Novice::ScreenPrintf(760, 365, "CLASH! CLICK / H / R2 REPEATEDLY");
-			Novice::ScreenPrintf(760, 430, "TIME %.1f", (kClashFrames - wire.timer) / 60.0f);
-		}
-		// F1：プレイヤー・敵弾・拘束・落雷・突進の判定を可視化。
-		if (showHitboxes) {
-			Novice::DrawBox((int)player.x + shakeX, (int)player.y + shakeY, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x55FF88FFu, kFillModeWireFrame);
+
+			// 反射弾の残像を弾本体より先に描く（青い光の軌跡）。
+			// 新しい残像ほど大きく明るく、古い残像ほど小さく透明にする。
 			for (int i = 0; i < kMaxBullets; ++i) {
 				const Bullet& b = bullets[i];
-				if (!b.active)
+				if (!b.active || !b.reflected)
 					continue;
-				float t = fminf(1.0f, (float)b.appearanceTimer / kGiantAppearFrames);
-				int r = (int)(b.giant ? kGiantRadius * (0.15f + 0.85f * t * t * (3.0f - 2.0f * t)) : 8.0f);
-				Novice::DrawEllipse((int)b.x + shakeX, (int)b.y + shakeY, r, r, 0.0f, 0xFF5555FFu, kFillModeWireFrame);
+				for (int j = b.trailCount - 1; j >= 0; --j) {
+					float fade = (float)(kTrailLength - j) / (float)kTrailLength;
+					int radius = 2 + (int)((b.dashReflected ? 8.0f : 5.0f) * fade);
+					int alpha = (int)((b.dashReflected ? 235.0f : 160.0f) * fade);
+					int x = (int)b.trail[j].x + shakeX;
+					int y = (int)b.trail[j].y + shakeY;
+					// 外側の淡い光と中心の明るい光を重ねる
+					Novice::DrawEllipse(x, y, radius + 3, radius + 3, 0.0f, WithAlpha(b.dashReflected ? 0xB2F5FF00u : 0x379BFF00u, alpha / 3), kFillModeSolid);
+					Novice::DrawEllipse(x, y, radius, radius, 0.0f, WithAlpha(b.dashReflected ? 0xE5FFFFFFu : 0x86E9FF00u, alpha), kFillModeSolid);
+				}
 			}
-			if (wire.phase == WIRE_WARNING || wire.phase == WIRE_FLYING)
-				Novice::DrawBox(
-				    (int)(wire.groundX - kWireAreaWidth * 0.5f) + shakeX, (int)(kGroundY - kWireAreaHeight) + shakeY, (int)kWireAreaWidth, (int)kWireAreaHeight, 0.0f, 0xFFAA55FFu, kFillModeWireFrame);
-			if (charge.phase == CHARGE_RUSH)
-				Novice::DrawBox((int)charge.x + shakeX, (int)charge.y + shakeY, (int)kChargeWidth, (int)kChargeHeight, charge.angle, 0xFF5555FFu, kFillModeWireFrame);
-			Novice::ScreenPrintf(30, 230, "F1 HITBOX ON");
-		}
-		// 通常攻撃の判定をデバッグ表示（当たり判定と見た目の調整用）
-		if (showHitboxes)
-			DrawPlayerAttackHitboxes(*this, shakeX, shakeY);
-		// 全画面フラッシュは最前面。徐々に透明にして視界を戻す。
-		if (specialFlashTimer > 0) {
-			int alpha = 165 * specialFlashTimer / kDashCounterFlashFrames;
-			Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0xE8FFFFFFu, alpha), kFillModeSolid);
-		}
-		// 画像の配置ミスをゲーム画面でも確認できるようにする。
-		if (bgTexture < 0 || groundTexture < 0 || moonTexture < 0 || parryTexture < 0 || perfectTexture < 0 || breakTexture < 0 || bossIdleTexture < 0 || chargePrepTexture < 0 || tailTexture < 0 ||
-		    tailAttackTexture < 0 || !playerResourcesReady || dragonFlyTexture < 0 || maruTexture < 0 || giantOrbTexture < 0 || breathCircleTexture < 0 || chargeTexture1 < 0 || chargeTexture2 < 0 ||
-		    lightningTexture1 < 0 || lightningTexture2 < 0) {
-			Novice::ScreenPrintf(30, 260, "RESOURCE MISSING: Check ./Resources/images/Boss_B_Dragon/ and working directory");
-			Novice::ScreenPrintf(30, 285, "BG:%d GROUND:%d MOON:%d DRAGON:%d FLY:%d", bgTexture, groundTexture, moonTexture, bossIdleTexture, dragonFlyTexture);
-		}
-		Novice::ScreenPrintf(30, 30, "A/D : MOVE  SPACE : DOUBLE JUMP  SHIFT : DASH  H / CLICK : ATTACK / COUNTER");
-		Novice::ScreenPrintf(30, 55, "H PRESS : 8F COUNTER WINDOW");
-		if (justWindow)
-			Novice::ScreenPrintf(30, 105, "JUST COUNTER WINDOW");
-		Novice::ScreenPrintf(30, 155, "AIR DASH: HOLD W (UP) / S (DOWN) + SHIFT");
-		Novice::ScreenPrintf(30, 180, "WIRE: CLICK / H WHEN THE RING TURNS BLUE!");
-		Novice::ScreenPrintf(30, 205, "DASH: INVINCIBLE VS BREATH / WIRE / BULLETS");
-		if (dashCooldown > 0)
-			Novice::ScreenPrintf(30, 130, "DASH COOLDOWN: %d", dashCooldown);
-		else
-			Novice::ScreenPrintf(30, 130, "DASH READY");
-		if (counterEffect.timer > 0 && counterEffect.enhanced)
-			Novice::ScreenPrintf(475, 100, "DASH JUST COUNTER!");
-		// カウンター文字は画面演出・プレイヤーより前面に描画する。
-		DrawCounterText(counterText, parryTexture, perfectTexture, breakTexture);
-		// プレイヤーHPゲージ（画面左下に固定）
-		Novice::DrawBox(30, 990, 406, 30, 0.0f, 0xB9D8E8FFu, kFillModeSolid);
-		Novice::DrawBox(33, 993, 400, 24, 0.0f, 0x292331FFu, kFillModeSolid);
-		if (player.hp > 0) {
-			Novice::DrawBox(33, 993, 400 * player.hp / kPlayerMaxHP, 24, 0.0f, player.hp <= 25 ? 0xEF5050FFu : 0x45BCEAFFu, kFillModeSolid);
-		}
-		Novice::ScreenPrintf(33, 965, "PLAYER HP %d / %d", player.hp, kPlayerMaxHP);
-		// ボスHPゲージ：画面上部に固定し、画面シェイクの影響を受けない。
-		if (bossIntroTimer >= kBossIntroMoveEnd && defeatTimer < 0) {
-			const int hpBarX = 560;
-			const int hpBarY = 22;
-			const int hpBarWidth = 800;
-			const int hpBarHeight = 24;
-			float introHp = (float)(bossIntroTimer - kBossIntroMoveEnd) / (float)(kBossIntroFrames - kBossIntroMoveEnd);
-			if (introHp > 1.0f)
-				introHp = 1.0f;
-			const int maxHP = bossPhase == 2 ? kBossPhase2MaxHP : kBossMaxHP;
-			const float hpRatio = (float)boss.hp / (float)maxHP * introHp;
-			Novice::DrawBox(hpBarX - 3, hpBarY - 3, hpBarWidth + 6, hpBarHeight + 6, 0.0f, 0xB9D8E8FFu, kFillModeSolid);
-			Novice::DrawBox(hpBarX, hpBarY, hpBarWidth, hpBarHeight, 0.0f, 0x292331FFu, kFillModeSolid);
-			if (boss.hp > 0) {
-				Novice::DrawBox(hpBarX, hpBarY, (int)(hpBarWidth * hpRatio), hpBarHeight, 0.0f, 0xD83C52FFu, kFillModeSolid);
+			// 巨大魔力球のチャージ中は、龍の口元に金色の光が集まる。
+			if (giantChargeTimer > 0) {
+				float t = (float)giantChargeTimer / (float)kGiantChargeFrames;
+				float cx = boss.x + kDragonMouthOffsetX + shakeX;
+				float cy = boss.y + kDragonMouthY + shakeY;
+				int r = (int)(16.0f + 52.0f * t);
+				DrawAttackFocus(cx, cy, (float)r, true, giantGlowFrame);
+				Novice::SetBlendMode(kBlendModeAdd);
+				// チャージ中も maru.png の光が徐々に大きくなる。
+				DrawGiantOrbGlow(cx, cy, (float)r, maruTexture, (float)giantChargeTimer, false);
+				if (giantOrbTexture >= 0) {
+					const float size = (float)r * 2.0f;
+					Novice::DrawSprite((int)(cx - r), (int)(cy - r), giantOrbTexture, size / 256.0f, size / 256.0f, 0.0f, WithAlpha(0xFFD34AFFu, 205));
+				}
+				else {
+					Novice::DrawEllipse((int)cx, (int)cy, r, r, 0.0f, WithAlpha(0xFFD34AFFu, 185), kFillModeSolid);
+				}
+				Novice::SetBlendMode(kBlendModeNormal);
 			}
-			Novice::ScreenPrintf(hpBarX + 330, hpBarY + 4, "HP %d / %d", boss.hp, maxHP);
-			Novice::ScreenPrintf(hpBarX, hpBarY + 32, "PHASE %d / 2", bossPhase);
-		} // 登場後にHPゲージを表示
+			// ボスの弾（巨大魔力球は金色、反射後は青い加算発光）
+			for (int i = 0; i < kMaxBullets; ++i) {
+				if (bullets[i].active && bullets[i].giant) {
+					const Bullet& b = bullets[i];
+					int x = (int)b.x + shakeX, y = (int)b.y + shakeY;
+					unsigned int outerColor = b.reflected ? (b.reflectLevel == 3 ? 0xB2F5FF00u : 0x247DFF00u) : 0xFFAA2200u;
+					// 出現時は小さく、24Fで一回転しながら元のサイズまで大きくなる。
+					// 位置・追尾速度は変更せず、当たり判定は本体の拡大に合わせる。
+					float appearT = (float)b.appearanceTimer / (float)kGiantAppearFrames;
+					if (appearT > 1.0f)
+						appearT = 1.0f;
+					const float easedT = appearT * appearT * (3.0f - 2.0f * appearT);
+					const float appearScale = 0.15f + 0.85f * easedT;
+					const float spinAngle = (1.0f - easedT) * -6.2831853f + (float)giantGlowFrame * 0.018f; // 登場後もゆっくり回転
+					const float visibleRadius = kGiantRadius * appearScale;
+					if (!b.reflected) DrawAttackFocus((float)x, (float)y, visibleRadius, true, giantGlowFrame);
+					Novice::SetBlendMode(kBlendModeAdd);
+					// ブレス用 maru.png の発光も本体の拡大に合わせる。
+					DrawGiantOrbGlow((float)x, (float)y, visibleRadius, maruTexture, (float)giantGlowFrame + (float)i * 3.0f, b.reflectLevel >= 2, b.reflected);
+					Novice::DrawEllipse(x, y, (int)(90.0f * appearScale), (int)(90.0f * appearScale), 0.0f, WithAlpha(outerColor, 35), kFillModeSolid);
+					// kougeki1.png を中心基準で回転・拡大描画する。
+					if (giantOrbTexture >= 0) {
+						const float drawSize = visibleRadius * 2.0f;
+						const unsigned int orbColor = b.reflectLevel == 3 ? 0xE5FFFFFFu : (b.reflectLevel == 2 ? 0xB2F5FFFFu : (b.reflected ? 0x6FDFFFFFu : 0xFFD34AFFu));
+						// DrawSpriteの回転基準による位置ずれを防ぐため、
+						// 魔法陣の4頂点を弾の中心座標を基準に回転させて描画する。
+						const float half = drawSize * 0.5f;
+						const float cs = cosf(spinAngle);
+						const float sn = sinf(spinAngle);
+						const float centerX = b.x + (float)shakeX;
+						const float centerY = b.y + (float)shakeY;
+						const float localX[4] = { -half, half, -half, half };
+						const float localY[4] = { -half, -half, half, half };
+						int px[4], py[4];
+						for (int v = 0; v < 4; ++v) {
+							px[v] = (int)roundf(centerX + localX[v] * cs - localY[v] * sn);
+							py[v] = (int)roundf(centerY + localX[v] * sn + localY[v] * cs);
+						}
+						Novice::DrawQuad(px[0], py[0], px[1], py[1], px[2], py[2], px[3], py[3], 0, 0, 256, 256, giantOrbTexture, orbColor);
+					}
+					else {
+						// 読み込みに失敗した場合も攻撃が見えるよう円で代替する。
+						Novice::DrawEllipse(x, y, (int)(65.0f * appearScale), (int)(65.0f * appearScale), 0.0f, WithAlpha(b.reflected ? 0x2EAFFF00u : 0xFFB52A00u, 125), kFillModeSolid);
+						Novice::DrawEllipse(x, y, (int)(46.0f * appearScale), (int)(46.0f * appearScale), 0.0f, WithAlpha(b.reflected ? 0x87E5FF00u : 0xFFE88A00u, 185), kFillModeSolid);
+					}
+					Novice::SetBlendMode(kBlendModeNormal);
+				}
+				else if (bullets[i].active) {
+					Novice::DrawEllipse(
+						(int)bullets[i].x + shakeX, (int)bullets[i].y + shakeY, bullets[i].dashReflected ? 11 : 8, bullets[i].dashReflected ? 11 : 8, 0.0f,
+						bullets[i].dashReflected ? 0xE5FFFFFFu : (bullets[i].reflected ? 0x70DFFFFFu : 0xFFD16AFFu), kFillModeSolid);
+				}
+			}
+			// ボスと弾より手前にカウンターの光を描画
+			DrawCounterEffect(counterEffect, shakeX, shakeY);
+			// 命中位置に金色の火花とダメージ数値を表示する。
+			HitEffect::Draw(hitEffect, shakeX, shakeY);
+			// 強化反射弾がボスに当たった際の青白い爆発
+			if (specialImpactTimer > 0) {
+				int elapsed = kDashCounterImpactFrames - specialImpactTimer;
+				int cx = (int)specialImpactX + shakeX;
+				int cy = (int)specialImpactY + shakeY;
+				int alpha = 255 * specialImpactTimer / kDashCounterImpactFrames;
+				for (int i = 0; i < 3; ++i) {
+					int radius = 15 + elapsed * 9 - i * 20;
+					if (radius > 0)
+						Novice::DrawEllipse(cx, cy, radius, radius, 0.0f, WithAlpha(0xA8EFFFFFu, alpha - i * 30), kFillModeWireFrame);
+				}
+				if (elapsed < 6) {
+					int len = 100 - elapsed * 12;
+					Novice::DrawLine(cx - len, cy, cx + len, cy, WithAlpha(0xFFFFFFFFu, alpha));
+					Novice::DrawLine(cx, cy - len, cx, cy + len, WithAlpha(0xFFFFFFFFu, alpha));
+				}
+			}
+			// 最前面のキャラクターレイヤー：ボス・しっぽ・ブレス・弾より後に描画する。
+			const bool clashing = wire.phase == WIRE_CLASH;
+			const bool boundSprite = wire.phase == WIRE_BOUND && DrawBoundPlayer(player, wire.timer, shakeX, shakeY);
+			const bool spriteDrawn = boundSprite || DrawPlayerSprite(
+				*this, shakeX, shakeY, clashing, player.invincibleTimer > 0 && (player.invincibleTimer / 4) % 2 ? 0xFF777780u : 0xFFFFFFFFu, wire.phase != WIRE_BOUND && awakeningTimer == 0, wire.timer);
+			if (!spriteDrawn)
+				Novice::DrawBox((int)player.x + shakeX, (int)player.y + shakeY, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x66BFFFFF, kFillModeSolid);
+			if (wire.phase != WIRE_BOUND)
+				DrawPlayerKickWave(*this, shakeX, shakeY);
+			// 拘束中は専用画像に円や楕円を重ねない。
+			// 鍔迫り合い中は操作に必要なゲージを表示する。
+			if (wire.phase == WIRE_CLASH) {
+				Novice::DrawBox(760, 400, 400, 24, 0.0f, 0x252535FFu, kFillModeSolid);
+				Novice::DrawBox(760, 400, 400 * wire.clashPower / kClashGoal, 24, 0.0f, 0x55CFFFFFu, kFillModeSolid);
+			}
+			// F1：プレイヤー・敵弾・拘束・落雷・突進の判定を可視化。
+			if (showHitboxes) {
+				Novice::DrawBox((int)player.x + shakeX, (int)player.y + shakeY, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x55FF88FFu, kFillModeWireFrame);
+				for (int i = 0; i < kMaxBullets; ++i) {
+					const Bullet& b = bullets[i];
+					if (!b.active)
+						continue;
+					float t = fminf(1.0f, (float)b.appearanceTimer / kGiantAppearFrames);
+					int r = (int)(b.giant ? kGiantRadius * (0.15f + 0.85f * t * t * (3.0f - 2.0f * t)) : 8.0f);
+					Novice::DrawEllipse((int)b.x + shakeX, (int)b.y + shakeY, r, r, 0.0f, 0xFF5555FFu, kFillModeWireFrame);
+				}
+				if (wire.phase == WIRE_WARNING || wire.phase == WIRE_FLYING)
+					Novice::DrawBox(
+						(int)(wire.groundX - kWireAreaWidth * 0.5f) + shakeX, (int)(kGroundY - kWireAreaHeight) + shakeY, (int)kWireAreaWidth, (int)kWireAreaHeight, 0.0f, 0xFFAA55FFu, kFillModeWireFrame);
+				if (charge.phase == CHARGE_RUSH)
+					Novice::DrawBox((int)charge.x + shakeX, (int)charge.y + shakeY, (int)kChargeWidth, (int)kChargeHeight, charge.angle, 0xFF5555FFu, kFillModeWireFrame);
+			}
+			// 通常攻撃の判定をデバッグ表示（当たり判定と見た目の調整用）
+			if (showHitboxes)
+				DrawPlayerAttackHitboxes(*this, shakeX, shakeY);
+			// 全画面フラッシュは最前面。徐々に透明にして視界を戻す。
+			if (specialFlashTimer > 0) {
+				int alpha = 165 * specialFlashTimer / kDashCounterFlashFrames;
+				Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0xE8FFFFFFu, alpha), kFillModeSolid);
+			}
+			// 画像の配置ミスをゲーム画面でも確認できるようにする。
+			if (bgTexture < 0 || groundTexture < 0 || moonTexture < 0 || parryTexture < 0 || perfectTexture < 0 || breakTexture < 0 || bossIdleTexture < 0 || chargePrepTexture < 0 || tailTexture < 0 ||
+				tailAttackTexture < 0 || !playerResourcesReady || dragonFlyTexture < 0 || maruTexture < 0 || giantOrbTexture < 0 || breathCircleTexture < 0 || chargeTexture1 < 0 || chargeTexture2 < 0 ||
+				lightningTexture1 < 0 || lightningTexture2 < 0) {
+			}
+			// カウンター文字は画面演出・プレイヤーより前面に描画する。
+			DrawCounterText(counterText, parryTexture, perfectTexture, breakTexture);
+			// プレイヤーHPゲージ（画面左下に固定）
+			Novice::DrawBox(30, 990, 406, 30, 0.0f, 0xB9D8E8FFu, kFillModeSolid);
+			Novice::DrawBox(33, 993, 400, 24, 0.0f, 0x292331FFu, kFillModeSolid);
+			if (player.hp > 0) {
+				Novice::DrawBox(33, 993, 400 * player.hp / kPlayerMaxHP, 24, 0.0f, player.hp <= 25 ? 0xEF5050FFu : 0x45BCEAFFu, kFillModeSolid);
+			}
+			// ボスHPゲージ：画面上部に固定し、画面シェイクの影響を受けない。
+			if (bossIntroTimer >= kBossIntroMoveEnd && defeatTimer < 0) {
+				const int hpBarX = 560;
+				const int hpBarY = 22;
+				const int hpBarWidth = 800;
+				const int hpBarHeight = 24;
+				float introHp = (float)(bossIntroTimer - kBossIntroMoveEnd) / (float)(kBossIntroFrames - kBossIntroMoveEnd);
+				if (introHp > 1.0f)
+					introHp = 1.0f;
+				const int maxHP = bossPhase == 2 ? kBossPhase2MaxHP : kBossMaxHP;
+				const float hpRatio = (float)boss.hp / (float)maxHP * introHp;
+				Novice::DrawBox(hpBarX - 3, hpBarY - 3, hpBarWidth + 6, hpBarHeight + 6, 0.0f, 0xB9D8E8FFu, kFillModeSolid);
+				Novice::DrawBox(hpBarX, hpBarY, hpBarWidth, hpBarHeight, 0.0f, 0x292331FFu, kFillModeSolid);
+				if (boss.hp > 0) {
+					Novice::DrawBox(hpBarX, hpBarY, (int)(hpBarWidth * hpRatio), hpBarHeight, 0.0f, 0xD83C52FFu, kFillModeSolid);
+				}
+			} // 登場後にHPゲージを表示
 
-		if (defeatTimer >= 0) {
-			// 最後の閃光は一度だけ。終盤は暗転してクリア画面につなぐ。
-			if (defeatTimer < 18) {
-				Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0xFFF4D8FFu, 150 * (18 - defeatTimer) / 18), kFillModeSolid);
+			if (defeatTimer >= 0) {
+				// 最後の閃光は一度だけ。終盤は暗転してクリア画面につなぐ。
+				if (defeatTimer < 18) {
+					Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f,
+						WithAlpha(0xFFF4D8FFu, 150 * (18 - defeatTimer) / 18), kFillModeSolid);
+				}
+				if (defeatTimer >= 240) {
+					int a = (defeatTimer - 240) * 255 / 60;
+					Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f,
+						WithAlpha(0x151826FFu, a), kFillModeSolid);
+					// ScreenPrintfは透明度を指定できないため文字は固定表示。
+				}
 			}
-			if (defeatTimer >= 240) {
-				int a = (defeatTimer - 240) * 255 / 60;
-				Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0x151826FFu, a), kFillModeSolid);
-				// ScreenPrintfは透明度を指定できないため文字は固定表示。
-				Novice::ScreenPrintf(920, 510, "CLEAR");
-			}
-		}
 
-		if (awakeningTimer > 0) {
-			// 覚醒の暗転と赤い閃光。最後に視界を戻す。
-			int elapsed = kAwakeningFrames - awakeningTimer;
-			int alpha = elapsed < 30 ? elapsed * 4 : awakeningTimer < 30 ? awakeningTimer * 4 : 120;
-			Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0x30000800u, alpha), kFillModeSolid);
-			if (elapsed >= 55 && elapsed < 70) {
-				Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0xFFB0A000u, (70 - elapsed) * 12), kFillModeSolid);
+			if (awakeningTimer > 0) {
+				// 覚醒の暗転と赤い閃光。最後に視界を戻す。
+				int elapsed = kAwakeningFrames - awakeningTimer;
+				int alpha = elapsed < 30 ? elapsed * 4 : awakeningTimer < 30 ? awakeningTimer * 4 : 120;
+				Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0x30000800u, alpha), kFillModeSolid);
+				if (elapsed >= 55 && elapsed < 70) {
+					Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f, WithAlpha(0xFFB0A000u, (70 - elapsed) * 12), kFillModeSolid);
+				}
 			}
-			Novice::ScreenPrintf(850, 510, "DRAGON AWAKENING");
-			Novice::ScreenPrintf(890, 540, "PHASE 2");
 		}
-		if (hitStopTimer > 0)
-			Novice::ScreenPrintf(30, 80, "HIT STOP");
-		else if (slowTimer > 0)
-			Novice::ScreenPrintf(30, 80, "SLOW MOTION 25%%");
-	}
-};
+	};
 } // namespace BossB::DragonDetail
 
 namespace BossB {

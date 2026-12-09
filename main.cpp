@@ -1,4 +1,4 @@
-
+﻿
 #include <Novice.h>
 #include <Windows.h>
 #include <cstring>
@@ -15,6 +15,7 @@
 #include "Source/FullScreen/fullScreen.h"
 #include "Source/Game/game.h"
 #include "Source/Player/player.h"
+#include "Source/Pause/Pause.h"
 #include "Source/ResourceManager/ResourceManager.h"
 #include "Source/Scene/scene.h"
 #include <cstdlib>
@@ -134,6 +135,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	const int resultFadeFrames = 60;
 	int resultFadeTimer = 0;
 	int resultSelection = 0; // リザルトの選択位置
+	Pause::State pauseState = {};
 	Scene retryScene = SCENE_BOSS_SELECT; // 直前の戦闘シーン
 
 	// シーンごとに状態を分離。既存stateはチュートリアル専用。
@@ -201,38 +203,6 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		// コントローラー接続状態
 		ImGui::Text("Pad Connected : %d", Controller::IsConnected());
-
-		// 矢印キーの状態
-		ImGui::Text("Pad Button0 : %d", Controller::IsDown(Controller::Button::kPadButton0)); // 上ボタン
-		ImGui::Text("Pad Button3 : %d", Controller::IsDown(Controller::Button::kPadButton3)); // 右ボタン
-		ImGui::Text("Pad Button1 : %d", Controller::IsDown(Controller::Button::kPadButton1)); // 下ボタン
-		ImGui::Text("Pad Button2 : %d", Controller::IsDown(Controller::Button::kPadButton2)); // 左ボタン
-
-		// ボタンの状態
-		ImGui::Text("Pad Button10 : %d", Controller::IsDown(Controller::Button::kPadButton10)); // Aボタン
-		ImGui::Text("Pad Button11 : %d", Controller::IsDown(Controller::Button::kPadButton11)); // Bボタン
-		ImGui::Text("Pad Button12 : %d", Controller::IsDown(Controller::Button::kPadButton12)); // Xボタン
-		ImGui::Text("Pad Button13 : %d", Controller::IsDown(Controller::Button::kPadButton13)); // Yボタン
-
-		// L1 ボタンの状態
-		ImGui::Text("Pad Button8 : %d", Controller::IsDown(Controller::Button::kPadButton8)); // L1ボタン
-
-		// R1 ボタンの状態
-		ImGui::Text("Pad Button9 : %d", Controller::IsDown(Controller::Button::kPadButton9)); // R1ボタン
-
-		// L2 ボタンの状態
-		ImGui::Text("Pad Button14 : %d", Controller::IsDown(Controller::Button::kPadButton14)); // L2ボタン
-
-		// R2 ボタンの状態
-		ImGui::Text("Pad Button15 : %d", Controller::IsDown(Controller::Button::kPadButton15)); // R2ボタン
-
-		// 左スティック
-		ImGui::Text("Left Stick X : %.2f", Controller::GetLeftStickX());
-		ImGui::Text("Left Stick Y : %.2f", Controller::GetLeftStickY());
-
-		// 右スティック
-		ImGui::Text("Right Stick X : %.2f", Controller::GetRightStickX());
-		ImGui::Text("Right Stick Y : %.2f", Controller::GetRightStickY());
 
 		ImGui::End();
 #pragma endregion
@@ -305,7 +275,39 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			lastScene = currentScene;
 		}
 
-		switch (currentScene) {
+		// ポーズ入力はシーン固有のUpdateより先に処理する。
+		const Scene sceneBeforePauseInput = currentScene;
+		const bool isPaused = Pause::Update(pauseState, currentScene, keys, preKeys);
+		const bool sceneChangedByPause = (sceneBeforePauseInput != currentScene);
+
+		if (isPaused || sceneChangedByPause) {
+			// ポーズ中はUpdateを呼ばず、現在のシーンだけを再描画する。
+			switch (currentScene) {
+			case SCENE_TUTORIAL:
+				BossTutorial::Draw(tutorialState, state);
+				break;
+			case SCENE_BOSS_SELECT:
+				DrawBossSelectScene(bossSelection);
+				break;
+			case SCENE_BOSS_A:
+				BossA::Draw(oniState);
+				break;
+			case SCENE_BOSS_B:
+				BossB::Draw(dragonState);
+				break;
+			case SCENE_CLEAR:
+				DrawClearScene(resultSelection);
+				DrawResultFade(resultFadeTimer, resultFadeFrames);
+				break;
+			case SCENE_GAMEOVER:
+				DrawGameOverScene(resultSelection);
+				DrawResultFade(resultFadeTimer, resultFadeFrames);
+				break;
+			default:
+				break;
+			}
+		} else {
+			switch (currentScene) {
 
 		case SCENE_TITLE:
 
@@ -396,7 +398,12 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		default:
 			break;
+			}
 		}
+
+		// ポーズ対象シーンには常に操作ガイドを表示し、ポーズ中はメニューを重ねる。
+		Pause::DrawGuide(currentScene);
+		Pause::Draw(pauseState);
 
 		// --------------------------------
 		// 画面揺れ
@@ -420,8 +427,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		Novice::EndFrame();
 
-		// ESCキー
-		if (preKeys[DIK_ESCAPE] == 0 && keys[DIK_ESCAPE] != 0) {
+		// ポーズメニューの「ゲームを終了する」が選択された場合のみ終了。
+		if (Pause::ShouldExit(pauseState)) {
 			break;
 		}
 	}

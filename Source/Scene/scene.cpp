@@ -1,4 +1,4 @@
-﻿
+
 #include "../Scene/scene.h"
 
 #include "../Controller/Controller.h"
@@ -152,83 +152,79 @@ void UpdateAudioSettingsScene(Scene& currentScene, int& selection, const char ke
 }
 
 static void DrawVolumeBar(int x, int y, float volume, bool selected) {
-	const int width = 500;
-	const int height = 30;
-	if (volume < 0.0f) volume = 0.0f;
-	if (volume > 1.0f) volume = 1.0f;
-	Novice::DrawBox(x, y, width, height, 0.0f, 0x182235FFu, kFillModeSolid);
-	Novice::DrawBox(x, y, static_cast<int>(width * volume), height, 0.0f,
-		selected ? 0x69BFFFFFu : 0x5596C8FFu, kFillModeSolid);
-	Novice::DrawBox(x, y, width, height, 0.0f, selected ? 0xB8E5FFFFu : 0x64748BFFu, kFillModeWireFrame);
+    const int width = 500;
+    Novice::DrawBox(x, y, width, 30, 0.0f, 0x182235FFu, kFillModeSolid);
+    Novice::DrawBox(x, y, static_cast<int>(width * volume), 30, 0.0f,
+        selected ? 0x69BFFFFFu : 0x5596C8FFu, kFillModeSolid);
+    Novice::DrawBox(x, y, width, 30, 0.0f, selected ? 0xB8E5FFFFu : 0x64748BFFu, kFillModeWireFrame);
 }
 
-// Resources/images/BGM 内の文字画像を、縦横比を維持して指定領域に収める。
-static void DrawBGMTextImage(int texture, int sourceWidth, int sourceHeight,
-	int x, int y, float maxWidth, float maxHeight) {
-	if (texture < 0 || sourceWidth <= 0 || sourceHeight <= 0) return;
-	const float scaleX = maxWidth / static_cast<float>(sourceWidth);
-	const float scaleY = maxHeight / static_cast<float>(sourceHeight);
-	const float scale = (scaleX < scaleY) ? scaleX : scaleY;
-	const float drawWidth = sourceWidth * scale;
-	const float drawHeight = sourceHeight * scale;
-	Novice::DrawSprite(
-		x + static_cast<int>((maxWidth - drawWidth) * 0.5f),
-		y + static_cast<int>((maxHeight - drawHeight) * 0.5f),
-		texture, scale, scale, 0.0f, 0xFFFFFFFFu);
+// Resources/images/BGM/DamageNumber.png (320x32) の数字スプライトを使って音量を表示する。
+static void DrawVolumeNumber(int x, int y, int value) {
+    const int numberTexture = ResourceManager::LoadTexture("./Resources/images/BGM/DamageNumber.png");
+    if (numberTexture < 0) return;
+
+    if (value < 0) value = 0;
+    if (value > 100) value = 100;
+
+    const int digitWidth = 32;
+    const int digitHeight = 32;
+    const int drawWidth = 24;
+    const int drawHeight = 24;
+    const int digits = (value >= 100) ? 3 : (value >= 10 ? 2 : 1);
+    int divisor = (digits == 3) ? 100 : (digits == 2 ? 10 : 1);
+    const int startX = x + (3 - digits) * drawWidth; // 3桁分の右端をそろえる。
+
+    for (int i = 0; i < digits; ++i) {
+        const int digit = (value / divisor) % 10;
+        const int drawX = startX + i * drawWidth;
+        Novice::DrawQuad(
+            drawX, y,
+            drawX + drawWidth, y,
+            drawX, y + drawHeight,
+            drawX + drawWidth, y + drawHeight,
+            digit * digitWidth, 0, digitWidth, digitHeight, numberTexture, 0xFFFFFFFFu);
+        divisor /= 10;
+    }
 }
 
 void DrawAudioSettingsScene(int selection) {
-	DrawTitleBackground();
-	Novice::SetBlendMode(kBlendModeNormal);
+    DrawTitleBackground();
+    Novice::SetBlendMode(kBlendModeNormal);
+    Novice::DrawBox(510, 245, 900, 590, 0.0f, 0x101827E8u, kFillModeSolid);
+    Novice::DrawBox(510, 245, 900, 590, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
 
-	// BGM画面用の文字画像を読み込む。
-	static const int titleTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM1.png");
-	static const int bgmLabelTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM2.png");
-	static const int seLabelTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM3.png");
-	static const int keyboardSwitchTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM4.png");
-	static const int keyboardVolumeTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM5.png");
-	static const int controllerSwitchTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM6.png");
-	static const int controllerVolumeTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM7.png");
-	static const int returnInputTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM8.png");
-	static const int returnTextTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM9.png");
+    // BGM画面の文字説明はBGM1～BGM9の画像素材に置き換える。
+    static const int bgmImages[] = {
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM1.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM2.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM3.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM4.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM5.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM6.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM7.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM8.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM9.png")
+    };
+    if (bgmImages[0] >= 0) Novice::DrawSprite(860, 265, bgmImages[0], 0.8f, 0.8f, 0.0f, 0xFFFFFFFFu);
 
-	// 画面全体を使い、文字画像の比率を崩さずに配置する。
-	const int panelX = 250;
-	const int panelY = 105;
-	const int panelWidth = 1420;
-	const int panelHeight = 870;
-	Novice::DrawBox(panelX, panelY, panelWidth, panelHeight, 0.0f, 0x101827E8u, kFillModeSolid);
-	Novice::DrawBox(panelX, panelY, panelWidth, panelHeight, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
+    // 音量項目。選択中は左側に選択マークを表示する。
+    if (selection == 0) Novice::ScreenPrintf(565, 455, ">");
+    if (selection == 1) Novice::ScreenPrintf(565, 585, ">");
+    if (bgmImages[1] >= 0) Novice::DrawSprite(600, 385, bgmImages[1], 0.65f, 0.65f, 0.0f, 0xFFFFFFFFu);
+    DrawVolumeBar(850, 435, BGM::GetBGMVolume(), selection == 0);
+    DrawVolumeNumber(1330, 438, static_cast<int>(BGM::GetBGMVolume() * 100.0f + 0.5f));
+    if (bgmImages[2] >= 0) Novice::DrawSprite(600, 515, bgmImages[2], 0.65f, 0.65f, 0.0f, 0xFFFFFFFFu);
+    DrawVolumeBar(850, 565, BGM::GetSEVolume(), selection == 1);
+    DrawVolumeNumber(1330, 568, static_cast<int>(BGM::GetSEVolume() * 100.0f + 0.5f));
 
-	// 見出し
-	DrawBGMTextImage(titleTexture, 200, 100, 860, 125, 200.0f, 90.0f);
-
-	// BGM / SE の項目名と音量バー。選択中の項目は枠で強調する。
-	if (selection == 0) {
-		Novice::DrawBox(390, 285, 1120, 105, 0.0f, 0x29476566u, kFillModeSolid);
-		Novice::DrawBox(390, 285, 1120, 105, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
-	} else {
-		Novice::DrawBox(390, 425, 1120, 105, 0.0f, 0x29476566u, kFillModeSolid);
-		Novice::DrawBox(390, 425, 1120, 105, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
-	}
-
-	DrawBGMTextImage(bgmLabelTexture, 300, 100, 420, 290, 360.0f, 95.0f);
-	DrawVolumeBar(850, 322, BGM::GetBGMVolume(), selection == 0);
-	Novice::ScreenPrintf(1380, 330, "%d%%", static_cast<int>(BGM::GetBGMVolume() * 100.0f + 0.5f));
-
-	DrawBGMTextImage(seLabelTexture, 200, 100, 420, 430, 360.0f, 95.0f);
-	DrawVolumeBar(850, 462, BGM::GetSEVolume(), selection == 1);
-	Novice::ScreenPrintf(1380, 470, "%d%%", static_cast<int>(BGM::GetSEVolume() * 100.0f + 0.5f));
-
-	// 操作説明も画像化された文字を使用し、全て同じ倍率で潰れないように表示。
-	DrawBGMTextImage(keyboardSwitchTexture, 600, 100, 430, 555, 1060.0f, 62.0f);
-	DrawBGMTextImage(keyboardVolumeTexture, 600, 100, 430, 625, 1060.0f, 62.0f);
-	DrawBGMTextImage(controllerSwitchTexture, 700, 100, 430, 695, 1060.0f, 62.0f);
-	DrawBGMTextImage(controllerVolumeTexture, 700, 100, 430, 765, 1060.0f, 62.0f);
-
-	// 「Enter / X」と「でタイトルに戻る」を横並びにして1つの案内として表示。
-	DrawBGMTextImage(returnInputTexture, 700, 100, 500, 845, 490.0f, 70.0f);
-	DrawBGMTextImage(returnTextTexture, 700, 100, 1000, 845, 490.0f, 70.0f);
+    // 操作説明画像は下部に2列で配置する。
+    if (bgmImages[3] >= 0) Novice::DrawSprite(575, 650, bgmImages[3], 0.52f, 0.52f, 0.0f, 0xFFFFFFFFu);
+    if (bgmImages[4] >= 0) Novice::DrawSprite(930, 650, bgmImages[4], 0.52f, 0.52f, 0.0f, 0xFFFFFFFFu);
+    if (bgmImages[5] >= 0) Novice::DrawSprite(575, 710, bgmImages[5], 0.43f, 0.43f, 0.0f, 0xFFFFFFFFu);
+    if (bgmImages[6] >= 0) Novice::DrawSprite(930, 710, bgmImages[6], 0.43f, 0.43f, 0.0f, 0xFFFFFFFFu);
+    if (bgmImages[7] >= 0) Novice::DrawSprite(575, 765, bgmImages[7], 0.43f, 0.43f, 0.0f, 0xFFFFFFFFu);
+    if (bgmImages[8] >= 0) Novice::DrawSprite(930, 765, bgmImages[8], 0.43f, 0.43f, 0.0f, 0xFFFFFFFFu);
 }
 
 // タイトル専用の背景。戦闘中のプレイヤー状態には触れない。
