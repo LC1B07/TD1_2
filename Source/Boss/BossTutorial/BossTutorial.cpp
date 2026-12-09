@@ -18,6 +18,19 @@ namespace BossTutorial {
 	namespace {
 
 		const int kSpriteFrameCount = 3;
+		constexpr int kClashFrames = 90;
+		constexpr float kPracticeX = 1350.0f;
+		constexpr int kWarningFrames = 60;
+		constexpr int kActiveFrames = 18;
+		constexpr int kCycleFrames = 150;
+		constexpr int kClashRequiredClicks = 8;
+		constexpr float kClashFallSpeed = 22.0f;
+		float ClampClash(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+		void ClashShake(GameState& state, int frames, float power) {
+			state.shakeTimer = state.shakeTotalFrames = frames;
+			state.shakeMaxPower = power;
+		}
+
 
 		int GetAnimationTexture(SandbagAnimation animation) {
 			switch (animation) {
@@ -60,7 +73,8 @@ namespace BossTutorial {
 				}
 				else {
 					// HP 0 の破壊アニメーションを最後まで再生してから消す。
-					tutorial.sandbagVisible = false;
+					tutorial.sandbagHP = kTutorialSandbagMaxHP;
+					StartAnimation(tutorial, SandbagAnimation::Normal);
 				}
 			}
 		}
@@ -81,6 +95,8 @@ namespace BossTutorial {
 				return;
 			}
 
+			++tutorial.normalHits;
+			tutorial.damageTimer = 40;
 			tutorial.sandbagHP -= kTutorialSwordDamage;
 			if (tutorial.sandbagHP < 0) {
 				tutorial.sandbagHP = 0;
@@ -114,20 +130,44 @@ namespace BossTutorial {
 	}
 
 	void Update(State& tutorial, GameState& gameState, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed) {
-		// サンドバック破壊後は、Enter またはコントローラのXでボス選択へ進む。
-		if (!tutorial.sandbagVisible) {
-			const bool enter = (preKeys[DIK_RETURN] == 0 && keys[DIK_RETURN] != 0);
-			const bool controllerX = Controller::IsPressed(Controller::Button::kPadButton12);
-			if (enter || controllerX) {
-				currentScene = SCENE_BOSS_SELECT;
-			}
+		// 両方の練習を終えたら任意でボス選択へ進む。
+		if (tutorial.normalHits > 0 && tutorial.clashCleared &&
+			((!preKeys[DIK_RETURN] && keys[DIK_RETURN]) || Controller::IsPressed(Controller::Button::kPadButton12))) {
+			currentScene = SCENE_BOSS_SELECT;
 			return;
 		}
-
+		if (tutorial.damageTimer > 0) --tutorial.damageTimer;
 		// プレイヤーの基本処理はBossAと同じ通常モードに統一する。
 		UpdateEffectTimers(gameState);
 		const PlayerInput input = ReadPlayerInput(
 			keys, preKeys, leftMousePressed, rightMousePressed, PlayerAttackMode::Normal);
+		// 鬼本体は生成せず、サンドバッグで鍔迫り合いを練習する。
+		if (tutorial.clashTimer > 0) {
+			const float floorY = kGroundY - kPlayerHeight;
+			gameState.player.y = ClampClash(gameState.player.y + kClashFallSpeed, 0.0f, floorY);
+			gameState.player.onGround = gameState.player.y >= floorY;
+			if (gameState.player.onGround) gameState.player.jumpCount = 0;
+			gameState.player.velocityY = gameState.player.onGround ? 0.0f : kClashFallSpeed;
+			if (input.attackPressed && tutorial.clashClicks < kClashRequiredClicks) {
+				++tutorial.clashClicks;
+				ClashShake(gameState, 4, 5.0f);
+			}
+			if (tutorial.clashClicks >= kClashRequiredClicks && gameState.player.onGround) {
+				PlayPlayerSE(PlayerSE::Clash);
+				tutorial.clashCleared = true;
+				tutorial.clashTimer = 0;
+				ClashShake(gameState, 16, 18.0f);
+				tutorial.retryTimer = 90;
+				tutorial.attackCycle = 0;
+			}
+			else if (tutorial.clashClicks < kClashRequiredClicks && --tutorial.clashTimer <= 0) {
+				tutorial.clashClicks = 0;
+				tutorial.retryTimer = 45;
+				tutorial.attackCycle = 0;
+			}
+			return;
+		}
+		if (tutorial.retryTimer > 0) --tutorial.retryTimer;
 		QueuePlayerInput(gameState, input, PlayerAttackMode::Normal);
 
 		float gameSpeed = 1.0f;
@@ -152,7 +192,28 @@ namespace BossTutorial {
 				--gameState.player.invincibleTimer;
 			}
 
+			// 左は通常攻撃専用。右は予告後の攻撃中だけ鍔迫り合い可能。
 			CheckSandbagHit(tutorial, gameState);
+			const float cx = gameState.player.x + kPlayerHalfWidth;
+			const float cy = gameState.player.y + kPlayerHalfHeight;
+			const float dx = cx - (kPracticeX + kTutorialSandbagWidth * 0.5f);
+			const bool nearby = dx > -300.0f && dx < 300.0f;
+			if (tutorial.retryTimer == 0 && nearby) {
+				if (++tutorial.attackCycle >= kCycleFrames) tutorial.attackCycle = 0;
+				const bool active = tutorial.attackCycle >= kWarningFrames && tutorial.attackCycle < kWarningFrames + kActiveFrames;
+				const bool facing = dx < 0.0f ? gameState.player.direction == 1 : gameState.player.direction == -1;
+				if (active && facing && dx > -190.0f && dx < 190.0f &&
+					cy > kGroundY - 230.0f && gameState.normalSwordActive && gameState.swordSwingTimer > 0) {
+					tutorial.clashTimer = kClashFrames;
+					tutorial.clashClicks = 0;
+					CancelPlayerActions(gameState);
+					gameState.player.velocityY = 0.0f;
+					ClashShake(gameState, 12, 10.0f);
+					return;
+				}
+			}
+			else tutorial.attackCycle = 0;
+
 			UpdateSandbagAnimation(tutorial);
 		}
 
@@ -183,34 +244,74 @@ namespace BossTutorial {
 				groundHandle, 0xFFFFFFFFu);
 		}
 
-	if (tutorial.sandbagVisible) {
-		const int texture = GetAnimationTexture(tutorial.animation);
-		if (texture >= 0) {
-			// 384x256の横並びシートから、128x256の1コマだけを切り出す。
-			// DrawQuadで描画先も128x256に固定し、横方向への引き伸ばしを防ぐ。
-			const int frameWidth = (int)kTutorialSandbagWidth;
-			const int frameHeight = (int)kTutorialSandbagHeight;
-			const int drawX = (int)tutorial.sandbagX + shakeX;
-			const int drawY = (int)tutorial.sandbagY + shakeY;
-			const int sourceX = tutorial.animationFrame * frameWidth;
-			Novice::DrawQuad(
-				drawX, drawY,
-				drawX + frameWidth, drawY,
-				drawX, drawY + frameHeight,
-				drawX + frameWidth, drawY + frameHeight,
-				sourceX, 0, frameWidth, frameHeight,
-				texture, 0xFFFFFFFFu);
+		if (tutorial.sandbagVisible) {
+			const int texture = GetAnimationTexture(tutorial.animation);
+			if (texture >= 0) {
+				// 384x256の横並びシートから、128x256の1コマだけを切り出す。
+				// DrawQuadで描画先も128x256に固定し、横方向への引き伸ばしを防ぐ。
+				const int frameWidth = (int)kTutorialSandbagWidth;
+				const int frameHeight = (int)kTutorialSandbagHeight;
+				const int drawX = (int)tutorial.sandbagX + shakeX;
+				const int drawY = (int)tutorial.sandbagY + shakeY;
+				const int sourceX = tutorial.animationFrame * frameWidth;
+				Novice::DrawQuad(
+					drawX, drawY,
+					drawX + frameWidth, drawY,
+					drawX, drawY + frameHeight,
+					drawX + frameWidth, drawY + frameHeight,
+					sourceX, 0, frameWidth, frameHeight,
+					texture, 0xFFFFFFFFu);
+			}
 		}
-	}
 
+		// 右のサンドバッグと攻撃予告・攻撃範囲（鬼の画像は使用しない）。
+		const int bx = static_cast<int>(kPracticeX) + shakeX;
+		const int by = static_cast<int>(tutorial.sandbagY) + shakeY;
+		const bool active = tutorial.attackCycle >= kWarningFrames && tutorial.attackCycle < kWarningFrames + kActiveFrames;
+		const bool warning = tutorial.attackCycle > 0 && tutorial.attackCycle < kWarningFrames;
+		const int bag = GetAnimationTexture(active ? SandbagAnimation::Break : SandbagAnimation::Normal);
+		if (bag >= 0) Novice::DrawQuad(bx, by, bx + 128, by, bx, by + 256, bx + 128, by + 256,
+			((tutorial.attackCycle / 8) % 3) * 128, 0, 128, 256, bag, 0xFFFFFFFFu);
+		if (warning || active) {
+			const int ax = bx + 64;
+			const int ay = static_cast<int>(kGroundY) - 210 + shakeY;
+			Novice::DrawBox(ax - 190, ay, 380, 210, 0.0f, active ? 0xFFAA4455u : 0xFFCC3344u, kFillModeSolid);
+			Novice::DrawBox(ax - 190, ay, 380, 210, 0.0f, 0xFFD060FFu, kFillModeWireFrame);
+		}
+		if (tutorial.damageTimer > 0) {
+			static const int digits = ResourceManager::LoadTexture("./Resources/images/damage/DamageNumber.png");
+			const int x = static_cast<int>(tutorial.sandbagX) + 40 + shakeX;
+			const int y = static_cast<int>(tutorial.sandbagY) - 40 - (40 - tutorial.damageTimer) + shakeY;
+			if (digits >= 0) for (int i = 0; i < 2; ++i) {
+				const int dx = x + i * 24;
+				Novice::DrawQuad(dx, y, dx + 32, y, dx, y + 32, dx + 32, y + 32, (i == 0 ? 1 : 0) * 32, 0, 32, 32, digits, 0xFFFFFFFFu);
+			}
+		}
 		DrawPlayerDashEffects(gameState, shakeX, shakeY);
 		DrawPlayerKickWave(gameState, shakeX, shakeY);
 		if (gameState.player.invincibleTimer == 0 || (gameState.player.invincibleTimer / 5) % 2 == 0) {
-			DrawPlayerSprite(gameState, shakeX, shakeY);
+			DrawPlayerSprite(gameState, shakeX, shakeY, tutorial.clashTimer > 0, 0xFFFFFFFFu, true, kClashFrames - tutorial.clashTimer);
 		}
 
-	if (!tutorial.sandbagVisible) {
+		// 本番と同じ連打・残り時間ゲージ。Releaseでも描画する。
+		if (tutorial.clashTimer > 0) {
+			const int x = (int)ClampClash((gameState.player.x + kPlayerHalfWidth + kPracticeX + kTutorialSandbagWidth * 0.5f) * 0.5f - 100.0f + shakeX, 8.0f, kWidth - 208.0f);
+			const int y = (int)ClampClash(gameState.player.y - 65.0f + shakeY, 8.0f, kHeight - 55.0f);
+			Novice::DrawBox(x, y, 200, 16, 0.0f, 0x333333FFu, kFillModeSolid);
+			Novice::DrawBox(x, y, 200 * tutorial.clashClicks / kClashRequiredClicks, 16, 0.0f, 0xFFD060FFu, kFillModeSolid);
+			Novice::DrawBox(x, y + 22, 200, 6, 0.0f, 0x333333FFu, kFillModeSolid);
+			Novice::DrawBox(x, y + 22, 200 * tutorial.clashTimer / kClashFrames, 6, 0.0f, 0x77CFFFFFu, kFillModeSolid);
+		}
+		const int guideFrame = tutorial.clashTimer > 0 ? 1 : tutorial.clashCleared && tutorial.normalHits > 0 ? 4 : tutorial.clashCleared ? 3 : tutorial.retryTimer > 0 ? 2 : 0;
+		static const int clashGuide = ResourceManager::LoadTexture("./Resources/images/Tutorial/ClashGuide.png");
+		if (clashGuide >= 0) Novice::DrawQuad(660, 90, 1260, 90, 660, 170, 1260, 170, 0, guideFrame * 80, 600, 80, clashGuide, 0xFFFFFFFFu);
+		// コントローラー操作説明を画面右上に固定表示する。
+		static const int controllerGuide = ResourceManager::LoadTexture("./Resources/images/Tutorial/kontoro-ra-.png");
+		if (controllerGuide >= 0) {
+			Novice::DrawSprite(kWidth - 500 - 30, 20, controllerGuide, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
+		}
+		if (!tutorial.sandbagVisible) {
+		}
 	}
-}
 
 } // namespace BossTutorial
