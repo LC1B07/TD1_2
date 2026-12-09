@@ -125,7 +125,6 @@ struct PlayerState {
 	int dashImageIndex = 0;
 	int swordSwingTimer = 0;
 	int swordComboStage = 1;
-	int swordComboRecoveryTimer = 0; // 3段目終了後の共通硬直（実フレーム）
 	bool swordComboQueued = false;
 	bool swordRequest = false;
 	bool normalSwordRequest = false;
@@ -185,7 +184,6 @@ struct Boss {
 	float roarStartX = 0.0f, roarStartY = 0.0f, roarTargetX = 0.0f;
 	int jumpCount = 0;
 	OniShockwave shockwaves[3] = {};
-	int oniAnimTimer = 0; // 鬼の待機・歩行アニメーション用
 };
 
 // 弾の残像
