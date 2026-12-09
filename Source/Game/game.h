@@ -45,15 +45,17 @@ const float kDashSpeed = 16.0f;
 const int kDashDuration = 10;
 const int kDashCooldown = 30;
 const int kDashWaveFrames = 18;
-const int kKickWaveFrames = 18; // 三段目の衝撃波（演出専用）
-const float kKickWaveSpeed = 8.0f;
 const int kDashAfterimageCount = 8;
 const int kDashAfterimageFrames = 18;
 
 // 剣
 const int kSwordSwingFrames = 16;
 const float kSwordLength = 72.0f * kCharacterScale;
-// 通常攻撃判定はplayer.cppのコマ別判定へ移動。
+const float kSwordHitWidth = 112.0f * kCharacterScale;
+const float kSwordHitHeight = 120.0f * kCharacterScale;
+// 龍の既存判定は別設定として保持。鬼・チュートリアルのバランスを壊さない。
+const float kDragonSwordHitWidth = 100.0f;
+const float kDragonSwordHitHeight = 100.0f;
 
 const int kSwordHitStart = 14;
 const int kSwordHitEnd = 3;
@@ -119,8 +121,6 @@ struct PlayerState {
 	int dashCooldown = 0;
 	float dashDirX = 0.0f, dashDirY = 0.0f;
 	DashWave dashWave = {};
-	DashWave kickWave = {};
-	int kickWaveDirection = 1;
 	DashAfterimage dashImages[kDashAfterimageCount] = {};
 	int dashImageIndex = 0;
 	int swordSwingTimer = 0;
@@ -246,7 +246,6 @@ struct GameState : PlayerState {
 	int swordHitFlashTimer = 0;
 
 	bool justWindow = false;
-	bool showOniAttackHitboxes = false; // F1で切り替え
 };
 
 // 共通関数
