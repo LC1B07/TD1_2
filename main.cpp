@@ -1,23 +1,27 @@
-
+﻿
 #include <Novice.h>
 #include <Windows.h>
+#include <cstring>
+#include <cmath>
 
-#pragma region                       // .h 読み込み
+#pragma region .h 読み込み
 #include "Source/Boss/BossA/BossA.h" // 鬼
 #include "Source/Boss/BossB/BossB.h" // 竜
-#include "Source/Boss/boss.h"        // チュートリアル
+#include "Source/Boss/BossTutorial/BossTutorial.h"
+#include "Source/BGM/BGM.h"
 #include "Source/Bullet/bullet.h"
 #include "Source/Controller/Controller.h"
 #include "Source/Effect/effect.h"
 #include "Source/FullScreen/fullScreen.h"
 #include "Source/Game/game.h"
 #include "Source/Player/player.h"
+#include "Source/Pause/Pause.h"
 #include "Source/ResourceManager/ResourceManager.h"
 #include "Source/Scene/scene.h"
 #include <cstdlib>
 #include <ctime>
-#pragma endregion
 
+#pragma endregion
 // 開発補助用　GUI
 #ifdef USE_IMGUI // #ifdef USE_IMGUI と #endif　で囲う
 #include <imgui.h>
@@ -25,12 +29,29 @@
 
 const char kWindowTitle[] = "TD1_2_Develop";
 
+// ボス撃破時のチェック付きメニュー。右半分のチェック画像を表示してからイージングで消す。
+static void DrawBossDefeatMenu(const char* texturePath, int timer) {
+	const int texture = ResourceManager::LoadTexture(texturePath);
+	if (texture < 0 || timer < 0 || timer >= 45) return;
+	float alpha = 1.0f;
+	if (timer >= 20) {
+		const float t = static_cast<float>(timer - 20) / 25.0f;
+		const float eased = t * t * (3.0f - 2.0f * t); // SmoothStep
+		alpha = 1.0f - eased;
+	}
+	const unsigned int color = 0xFFFFFF00u | static_cast<unsigned int>(255.0f * alpha);
+	Novice::DrawQuad(24, 82, 724, 82, 24, 132, 724, 132,
+		700, 0, 700, 100, texture, color);
+}
+
+
 // Windowsアプリのエントリーポイント
 int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 	// 初期化
 	Novice::Initialize(kWindowTitle, kWidth, kHeight);
 	ResourceManager::Preload();
+	BGM::Initialize();
 	srand(static_cast<unsigned int>(time(nullptr)));
 
 #ifdef USE_IMGUI
@@ -122,20 +143,28 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	// シーン
 	Scene currentScene = SCENE_TITLE;
 	Scene lastScene = SCENE_TITLE;
+	BGM::Play(BGM::Type::TITLE);
 
 	int titleSelection = 0;
+	int audioSettingSelection = 0;
 	int bossSelection = 0;
+	const int resultFadeFrames = 60;
+	int resultFadeTimer = 0;
+	int oniClearMenuTimer = -1;
+	int dragonClearMenuTimer = -1;
+	int resultSelection = 0; // リザルトの選択位置
+	Pause::State pauseState = {};
+	Scene retryScene = SCENE_BOSS_SELECT; // 直前の戦闘シーン
 
 	// シーンごとに状態を分離。既存stateはチュートリアル専用。
 	GameState state = {};
+	BossTutorial::State tutorialState = {};
 	GameState oniState = {};
 	BossB::State dragonState = {};
 	bool previousLeftDown = false;
 	bool previousRightDown = false;
 	BossA::Reset(oniState);
-	BossB::Reset(dragonState);
 
-	ResetBossBattle(state.player, state.boss, state.bullets);
 
 	// ゲームループ
 	while (Novice::ProcessMessage() == 0) {
@@ -181,8 +210,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		ImGui::SetWindowFontScale(1.5f);
 
 		ImGui::Combo(
-		    "currentScene", reinterpret_cast<int*>(&currentScene),
-		    "SCENE_TITLE\0SCENE_BGM\0SCENE_CREDITS\0SCENE_TUTORIAL\0SCENE_BOSS_SELECT\0SCENE_BOSS_A\0SCENE_BOSS_B\0SCENE_CLEAR\0SCENE_GAMEOVER\0");
+			"currentScene", reinterpret_cast<int*>(&currentScene),
+			"SCENE_TITLE\0SCENE_BGM\0SCENE_CREDITS\0SCENE_TUTORIAL\0SCENE_BOSS_SELECT\0SCENE_BOSS_A\0SCENE_BOSS_B\0SCENE_CLEAR\0SCENE_GAMEOVER\0");
 
 		// 文字を大きくする
 		ImGui::SetWindowFontScale(2.0f);
@@ -192,38 +221,6 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		// コントローラー接続状態
 		ImGui::Text("Pad Connected : %d", Controller::IsConnected());
-
-		// 矢印キーの状態
-		ImGui::Text("Pad Button0 : %d", Controller::IsDown(Controller::Button::kPadButton0)); // 上ボタン
-		ImGui::Text("Pad Button3 : %d", Controller::IsDown(Controller::Button::kPadButton3)); // 右ボタン
-		ImGui::Text("Pad Button1 : %d", Controller::IsDown(Controller::Button::kPadButton1)); // 下ボタン
-		ImGui::Text("Pad Button2 : %d", Controller::IsDown(Controller::Button::kPadButton2)); // 左ボタン
-
-		// ボタンの状態
-		ImGui::Text("Pad Button10 : %d", Controller::IsDown(Controller::Button::kPadButton10)); // Aボタン
-		ImGui::Text("Pad Button11 : %d", Controller::IsDown(Controller::Button::kPadButton11)); // Bボタン
-		ImGui::Text("Pad Button12 : %d", Controller::IsDown(Controller::Button::kPadButton12)); // Xボタン
-		ImGui::Text("Pad Button13 : %d", Controller::IsDown(Controller::Button::kPadButton13)); // Yボタン
-
-		// L1 ボタンの状態
-		ImGui::Text("Pad Button8 : %d", Controller::IsDown(Controller::Button::kPadButton8)); // L1ボタン
-
-		// R1 ボタンの状態
-		ImGui::Text("Pad Button9 : %d", Controller::IsDown(Controller::Button::kPadButton9)); // R1ボタン
-
-		// L2 ボタンの状態
-		ImGui::Text("Pad Button14 : %d", Controller::IsDown(Controller::Button::kPadButton14)); // L2ボタン
-
-		// R2 ボタンの状態
-		ImGui::Text("Pad Button15 : %d", Controller::IsDown(Controller::Button::kPadButton15)); // R2ボタン
-
-		// 左スティック
-		ImGui::Text("Left Stick X : %.2f", Controller::GetLeftStickX());
-		ImGui::Text("Left Stick Y : %.2f", Controller::GetLeftStickY());
-
-		// 右スティック
-		ImGui::Text("Right Stick X : %.2f", Controller::GetRightStickX());
-		ImGui::Text("Right Stick Y : %.2f", Controller::GetRightStickY());
 
 		ImGui::End();
 #pragma endregion
@@ -235,33 +232,108 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		// 入場時だけ初期化。チュートリアルと鬼・竜の状態は互いに触れない。
 		if (currentScene != lastScene) {
+			// シーン変更時のBGM切り替えはmain.cppに集約する。
 			switch (currentScene) {
+			case SCENE_TITLE:
+				BGM::Play(BGM::Type::TITLE);
+				break;
 			case SCENE_TUTORIAL:
-				state = {};
-				ResetBossBattle(state.player, state.boss, state.bullets);
-				state.shakeTotalFrames = kCounterShakeFrames;
-				state.shakeMaxPower = kCounterShakePower;
+				BGM::Play(BGM::Type::TUTORIAL);
 				break;
 			case SCENE_BOSS_A:
+				BGM::Play(BGM::Type::BOSS_A);
+				break;
+			case SCENE_BOSS_B:
+				BGM::Play(BGM::Type::BOSS_B);
+				break;
+			case SCENE_CLEAR:
+				BGM::Play(BGM::Type::CLEAR);
+				break;
+			case SCENE_GAMEOVER:
+				BGM::Play(BGM::Type::GAMEOVER);
+				break;
+			case SCENE_BGM:
+				// 設定画面ではタイトルBGMを流したまま音量を調整する。
+				break;
+			case SCENE_CREDITS:
+			case SCENE_BOSS_SELECT:
+			default:
+				BGM::Stop();
+				break;
+			}
+
+			switch (currentScene) {
+			case SCENE_TUTORIAL:
+				retryScene = SCENE_TUTORIAL;
+				BossTutorial::Reset(tutorialState, state);
+				break;
+			case SCENE_BOSS_A:
+				retryScene = SCENE_BOSS_A;
+				oniClearMenuTimer = -1;
 				BossA::Reset(oniState);
 				break;
 			case SCENE_BOSS_B:
+				retryScene = SCENE_BOSS_B;
+				dragonClearMenuTimer = -1;
 				BossB::Reset(dragonState);
 				break;
 			case SCENE_BOSS_SELECT:
 				bossSelection = 0;
 				break;
+			case SCENE_CLEAR:
+			case SCENE_GAMEOVER:
+				resultSelection = 0; // 入場時に先頭を選択
+				resultFadeTimer = 0; // 毎回フェードインを再生
+				break;
 			default:
 				break;
+			}
+			// 龍戦から退出したら状態を破棄し、継続中の効果音を停止する。
+			if (lastScene == SCENE_BOSS_B) {
+				BossB::Release(dragonState);
 			}
 			lastScene = currentScene;
 		}
 
-		switch (currentScene) {
+		// ポーズ入力はシーン固有のUpdateより先に処理する。
+		const Scene sceneBeforePauseInput = currentScene;
+		const bool isPaused = Pause::Update(pauseState, currentScene, keys, preKeys);
+		const bool sceneChangedByPause = (sceneBeforePauseInput != currentScene);
+
+		if (isPaused || sceneChangedByPause) {
+			// ポーズ中はUpdateを呼ばず、現在のシーンだけを再描画する。
+			switch (currentScene) {
+			case SCENE_TUTORIAL:
+				BossTutorial::Draw(tutorialState, state);
+				break;
+			case SCENE_BOSS_SELECT:
+				DrawBossSelectScene(bossSelection);
+				break;
+			case SCENE_BOSS_A:
+				BossA::Draw(oniState);
+				if (oniClearMenuTimer >= 0) DrawBossDefeatMenu("./Resources/images/Boss_A_Oni/OniMenu.png", oniClearMenuTimer);
+				break;
+			case SCENE_BOSS_B:
+				BossB::Draw(dragonState);
+				if (dragonClearMenuTimer >= 0) DrawBossDefeatMenu("./Resources/images/Boss_B_Dragon/DragonMenu.png", dragonClearMenuTimer);
+				break;
+			case SCENE_CLEAR:
+				DrawClearScene(resultSelection);
+				DrawResultFade(resultFadeTimer, resultFadeFrames);
+				break;
+			case SCENE_GAMEOVER:
+				DrawGameOverScene(resultSelection);
+				DrawResultFade(resultFadeTimer, resultFadeFrames);
+				break;
+			default:
+				break;
+			}
+		} else {
+			switch (currentScene) {
 
 		case SCENE_TITLE:
 
-			UpdateTitleScene(state, currentScene, titleSelection, keys, preKeys);
+			UpdateTitleScene(currentScene, titleSelection, keys, preKeys);
 
 			DrawTitleScene(titleSelection);
 
@@ -269,13 +341,14 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_BGM:
 
-			Novice::ScreenPrintf(10, 10, "Press ENTER to change scene");
+			UpdateAudioSettingsScene(currentScene, audioSettingSelection, keys, preKeys);
+			DrawAudioSettingsScene(audioSettingSelection);
 
 			break;
 
 		case SCENE_CREDITS:
 
-			UpdateOtherScene(keys, preKeys);
+			UpdateOtherScene(currentScene, keys, preKeys);
 
 			DrawCreditsScene();
 
@@ -283,9 +356,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_TUTORIAL:
 
-			UpdateBossScene(state, keys, preKeys);
+			BossTutorial::Update(tutorialState, state, currentScene, keys, preKeys, leftPressed, rightPressed);
 
-			DrawBossScene(state);
+			BossTutorial::Draw(tutorialState, state);
 
 			break;
 
@@ -295,9 +368,19 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			break;
 
 		case SCENE_BOSS_A:
-			BossA::Update(oniState, currentScene, keys, preKeys, leftPressed, rightPressed);
-			// 鬼ボスは描画前に当該フレームの画面揺れを計算する。
-			if (currentScene == SCENE_BOSS_A) {
+			// 撃破後は戦闘更新を止め、チェック表示を見せてからクリアへ進む。
+			if (oniClearMenuTimer < 0) {
+				BossA::Update(oniState, currentScene, keys, preKeys, leftPressed, rightPressed);
+				if (currentScene == SCENE_CLEAR && oniState.boss.hp <= 0) {
+					currentScene = SCENE_BOSS_A;
+					oniClearMenuTimer = 0;
+				}
+			}
+			if (oniClearMenuTimer >= 0) {
+				BossA::Draw(oniState);
+				DrawBossDefeatMenu("./Resources/images/Boss_A_Oni/OniMenu.png", oniClearMenuTimer);
+				if (++oniClearMenuTimer >= 45) currentScene = SCENE_CLEAR;
+			} else if (currentScene == SCENE_BOSS_A) {
 				oniState.shakeX = 0;
 				oniState.shakeY = 0;
 				if (oniState.shakeTimer > 0 && oniState.shakeTotalFrames > 0) {
@@ -312,29 +395,50 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			break;
 
 		case SCENE_BOSS_B:
-			BossB::Update(dragonState, currentScene, keys, preKeys, leftPressed, rightPressed);
-			if (currentScene == SCENE_BOSS_B) {
+			BossB::Update(dragonState, keys, preKeys, leftPressed, rightPressed);
+			// 龍の撃破演出が完了したら、チェック表示を経由してクリアへ進む。
+			switch (BossB::GetResult(dragonState)) {
+			case BossB::Result::Fighting:
 				BossB::Draw(dragonState);
+				break;
+			case BossB::Result::Cleared:
+				if (dragonClearMenuTimer < 0) dragonClearMenuTimer = 0;
+				BossB::Draw(dragonState);
+				DrawBossDefeatMenu("./Resources/images/Boss_B_Dragon/DragonMenu.png", dragonClearMenuTimer);
+				if (++dragonClearMenuTimer >= 45) currentScene = SCENE_CLEAR;
+				break;
+			case BossB::Result::GameOver:
+				currentScene = SCENE_GAMEOVER;
+				break;
 			}
 			break;
 
 		case SCENE_CLEAR:
-			DrawClearScene();
-			if (keys[DIK_RETURN] && !preKeys[DIK_RETURN]) {
-				currentScene = SCENE_TITLE;
+			if (resultFadeTimer >= resultFadeFrames) {
+				UpdateResultScene(currentScene, resultSelection, retryScene, keys, preKeys);
 			}
+			DrawClearScene(resultSelection);
+			DrawResultFade(resultFadeTimer, resultFadeFrames);
+			if (resultFadeTimer < resultFadeFrames) ++resultFadeTimer;
 			break;
 
 		case SCENE_GAMEOVER:
-			DrawGameOverScene();
-			if (keys[DIK_RETURN] && !preKeys[DIK_RETURN]) {
-				currentScene = SCENE_TITLE;
+			if (resultFadeTimer >= resultFadeFrames) {
+				UpdateResultScene(currentScene, resultSelection, retryScene, keys, preKeys);
 			}
+			DrawGameOverScene(resultSelection);
+			DrawResultFade(resultFadeTimer, resultFadeFrames);
+			if (resultFadeTimer < resultFadeFrames) ++resultFadeTimer;
 			break;
 
 		default:
 			break;
+			}
 		}
+
+		// ポーズ対象シーンには常に操作ガイドを表示し、ポーズ中はメニューを重ねる。
+		Pause::DrawGuide(currentScene);
+		Pause::Draw(pauseState);
 
 		// --------------------------------
 		// 画面揺れ
@@ -358,13 +462,14 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		Novice::EndFrame();
 
-		// ESCキー
-		if (preKeys[DIK_ESCAPE] == 0 && keys[DIK_ESCAPE] != 0) {
+		// ポーズメニューの「ゲームを終了する」が選択された場合のみ終了。
+		if (Pause::ShouldExit(pauseState)) {
 			break;
 		}
 	}
 
 	// 終了処理
+	BossB::Release(dragonState);
 	ResourceManager::Clear();
 	Novice::Finalize();
 

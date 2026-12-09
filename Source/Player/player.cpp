@@ -1,6 +1,23 @@
-#include "player.h"
+﻿#include "player.h"
 #include "../Controller/Controller.h"
 #include "../ResourceManager/ResourceManager.h"
+#include "../BGM/BGM.h"
+
+// プレイヤー共通SE。ResourceManagerのキャッシュを利用する。
+void PlayPlayerSE(PlayerSE se) {
+    BGM::SE sound = BGM::SE::PLAYER_JUMP;
+    switch (se) {
+    case PlayerSE::Jump: sound = BGM::SE::PLAYER_JUMP; break;
+    case PlayerSE::Attack: sound = BGM::SE::PLAYER_ATTACK; break;
+    case PlayerSE::Kick: sound = BGM::SE::PLAYER_KICK; break;
+    case PlayerSE::Hit: sound = BGM::SE::PLAYER_HIT; break;
+    case PlayerSE::Dash: sound = BGM::SE::PLAYER_DASH; break;
+    case PlayerSE::Parry: sound = BGM::SE::PLAYER_PARRY; break;
+    case PlayerSE::Counter: sound = BGM::SE::PLAYER_COUNTER; break;
+    case PlayerSE::Clash: sound = BGM::SE::PLAYER_CLASH; break;
+    }
+    BGM::PlaySE(sound, se == PlayerSE::Clash ? 0.4f / 0.7f : 0.6f / 0.7f);
+}
 
 namespace {
 // 友達のスプライト仕様を共通化（全シーン原寸描画）。
@@ -11,6 +28,8 @@ constexpr int kPlayerIdleFrames = 5;
 constexpr int kPlayerRunFrames = 3;
 constexpr int kPlayerIdleDuration = 10;
 constexpr int kPlayerRunDuration = 6;
+// 3段目終了から次の1段目までの共通硬直。60FPSで約0.23秒。
+constexpr int kSwordComboRecoveryFrames = 14;
 struct SpritePose {
 	int texture, frame, sourceWidth;
 	float anchorX;
@@ -25,11 +44,11 @@ SpritePose GetPlayerPose(const PlayerState& state, bool clashing, bool allowRun,
 	int attackTexture = -1;
 	if (state.swordSwingTimer > 0 || clashing)
 		attackTexture = ResourceManager::LoadTexture(
-		    third    ? (right ? "./Resources/player_keriR.png" : "./Resources/player_keriL.png")
-		    : second ? (right ? "./Resources/player_attck2R.png" : "./Resources/player_attck2L.png")
-		             : (right ? "./Resources/player_attckR.png" : "./Resources/player_attckL.png"));
+		    third    ? (right ? "./Resources/images/Player/player_keriR.png" : "./Resources/images/Player/player_keriL.png")
+		    : second ? (right ? "./Resources/images/Player/player_attck2R.png" : "./Resources/images/Player/player_attck2L.png")
+		             : (right ? "./Resources/images/Player/player_attckR.png" : "./Resources/images/Player/player_attckL.png"));
 	if (clashing) {
-		const int tex = ResourceManager::LoadTexture("./Resources/player_tubazeri.png");
+		const int tex = ResourceManager::LoadTexture("./Resources/images/Player/player_tubazeri.png");
 		if (tex >= 0)
 			return {tex, 0, kPlayerAttackWidth, 128.0f, !right};
 	}
@@ -41,8 +60,9 @@ SpritePose GetPlayerPose(const PlayerState& state, bool clashing, bool allowRun,
 			frame = kPlayerAttackFrames - 1;
 		return {attackTexture, frame, kPlayerAttackWidth, third ? (right ? 100.0f : 156.0f) : second ? (right ? 106.0f : 150.0f) : (right ? 140.0f : 116.0f), false};
 	}
-	const int tex =
-	    ResourceManager::LoadTexture(run ? (right ? "./Resources/Player_runR.png" : "./Resources/Player_runL.png") : (right ? "./Resources/player_idel.png" : "./Resources/player_idel_L.png"));
+	const int tex = ResourceManager::LoadTexture(
+	    run ? (right ? "./Resources/images/Player/Player_runR.png" : "./Resources/images/Player/Player_runL.png")
+	        : (right ? "./Resources/images/Player/player_idel.png" : "./Resources/images/Player/player_idel_L.png"));
 	return {tex, run ? (player.animTimer / kPlayerRunDuration) % kPlayerRunFrames : (player.animTimer / kPlayerIdleDuration) % kPlayerIdleFrames, kPlayerFrameSize, 64.0f, false};
 }
 bool DrawPose(float x, float y, const SpritePose& pose, int shakeX, int shakeY, unsigned int color) {
@@ -110,7 +130,7 @@ void QueuePlayerInput(PlayerState& state, const PlayerInput& input, PlayerAttack
 		ArmCounter(state);
 		return;
 	}
-	if (!input.attackPressed)
+	if (!input.attackPressed || state.swordComboRecoveryTimer > 0)
 		return;
 	if (state.normalSwordActive && state.swordSwingTimer > 0 && state.swordComboStage < 3) {
 		state.swordComboQueued = true;
@@ -125,6 +145,9 @@ void QueuePlayerInput(PlayerState& state, const PlayerInput& input, PlayerAttack
 	}
 }
 void TickPlayerTimers(PlayerState& state) {
+	// ヒットストップ・スロー中も硬直そのものは実時間で減らす。
+	if (state.swordComboRecoveryTimer > 0)
+		--state.swordComboRecoveryTimer;
 	if (state.dashCooldown > 0)
 		--state.dashCooldown;
 	if (state.dashWave.timer > 0)
@@ -145,8 +168,9 @@ bool UpdatePlayerCounterWindow(PlayerState& state, int hitStopTimer, bool canCou
 	return justWindow;
 }
 bool PlayerResourcesReady() {
-	const char* paths[] = {"./Resources/player_idel.png",   "./Resources/player_idel_L.png", "./Resources/Player_runR.png",    "./Resources/Player_runL.png",   "./Resources/player_tubazeri.png",
-	                       "./Resources/player_attckL.png", "./Resources/player_attckR.png", "./Resources/player_attck2R.png", "./Resources/player_attck2L.png"};
+	const char* paths[] = {"./Resources/images/Player/player_idel.png",   "./Resources/images/Player/player_idel_L.png",   "./Resources/images/Player/Player_runR.png",
+	                       "./Resources/images/Player/Player_runL.png",   "./Resources/images/Player/player_tubazeri.png", "./Resources/images/Player/player_attckL.png",
+	                       "./Resources/images/Player/player_attckR.png", "./Resources/images/Player/player_attck2R.png",  "./Resources/images/Player/player_attck2L.png"};
 	bool ready = true;
 	for (const char* path : paths)
 		if (ResourceManager::LoadTexture(path) < 0)
@@ -154,6 +178,7 @@ bool PlayerResourcesReady() {
 	return ready;
 }
 void CancelPlayerActions(PlayerState& state) {
+	state.swordComboRecoveryTimer = 0;
 	state.dashTimer = state.swordSwingTimer = 0;
 	state.dashRequest = state.jumpRequest = state.swordRequest = state.normalSwordRequest = state.normalSwordActive = false;
 	state.swordComboQueued = false;
@@ -165,13 +190,22 @@ void CancelPlayerActions(PlayerState& state) {
 }
 
 bool UpdatePlayer(PlayerState& state, const PlayerInput& input, PlayerAttackMode mode) {
-	if (state.swordSwingTimer > 0)
+	if (state.swordSwingTimer > 0) {
 		--state.swordSwingTimer;
+		if (state.swordSwingTimer == 0 && state.normalSwordActive && state.swordComboStage == 3) {
+			// 最終段が終わった瞬間から両ボス共通の硬直を開始。
+			state.swordComboRecoveryTimer = kSwordComboRecoveryFrames;
+			state.swordComboQueued = false;
+			// 龍の30Fのカウンター再受付時間は変更しない。
+			// 16Fの攻撃中に減るため、残りは共通硬直14F以内に終了する。
+		}
+	}
 	if (!state.normalSwordActive && !state.normalSwordRequest)
 		state.swordComboQueued = false;
 	if (state.swordSwingTimer == 0 && !state.swordRequest) {
 		if (state.swordComboQueued && state.swordComboStage < 3 && state.normalSwordActive) {
 			++state.swordComboStage;
+			PlayPlayerSE(state.swordComboStage == 3 ? PlayerSE::Kick : PlayerSE::Attack);
 			state.swordSwingTimer = kSwordSwingFrames;
 			state.swordHitBoss = false; // 各段で一度だけ命中
 			if (mode == PlayerAttackMode::CombinedCounter)
@@ -186,6 +220,8 @@ bool UpdatePlayer(PlayerState& state, const PlayerInput& input, PlayerAttackMode
 	if (state.swordRequest) {
 		state.swordSwingTimer = kSwordSwingFrames;
 		state.normalSwordActive = state.normalSwordRequest;
+		if (state.normalSwordActive)
+			PlayPlayerSE(state.swordComboStage == 3 ? PlayerSE::Kick : PlayerSE::Attack);
 		state.swordHitBoss = false;
 	}
 	state.swordRequest = false;
@@ -209,6 +245,7 @@ bool UpdatePlayer(PlayerState& state, const PlayerInput& input, PlayerAttackMode
 	if (state.jumpRequest && state.dashTimer == 0 && state.player.jumpCount < kMaxJumpCount) {
 		state.player.velocityY = state.player.jumpCount == 0 ? kJumpPower : kSecondJumpPower;
 		++state.player.jumpCount;
+		PlayPlayerSE(PlayerSE::Jump);
 		state.player.onGround = false;
 		state.dashRequest = false; // 同時入力時はジャンプを優先する。
 	}
@@ -230,6 +267,7 @@ bool UpdatePlayer(PlayerState& state, const PlayerInput& input, PlayerAttackMode
 		state.dashDirX = inputDashX / dashLength;
 		state.dashDirY = inputDashY / dashLength;
 		state.dashTimer = kDashDuration;
+		PlayPlayerSE(PlayerSE::Dash);
 		state.dashCooldown = kDashCooldown;
 		state.dashWave = {state.player.x + kPlayerHalfWidth, state.player.y + kPlayerHalfHeight, kDashWaveFrames};
 		// 空中ダッシュ開始時に落下速度をリセット。
@@ -483,87 +521,6 @@ void DrawPlayerAttackHitboxes(const PlayerState& state, int shakeX, int shakeY) 
 	}
 }
 
-// 剣の描画
-void DrawSword(const Player& player, int swingTimer, int shakeX, int shakeY, float length, float handOffset) {
-
-	const float pi = 3.14159265f;
-
-	const float cx = player.x + kPlayerHalfWidth + player.direction * handOffset + shakeX;
-
-	const float cy = player.y + kPlayerHalfHeight + shakeY;
-
-	bool swinging = false;
-
-	if (swingTimer > 0) {
-		swinging = true;
-	}
-
-	float progress = 0.0f;
-
-	if (swinging) {
-		progress = (float)(kSwordSwingFrames - swingTimer) / (float)kSwordSwingFrames;
-	}
-
-	float baseAngle = -pi * 0.22f;
-
-	if (swinging) {
-		baseAngle = -pi * 0.75f + progress * pi;
-	}
-
-	float angle = 0.0f;
-
-	if (player.direction == 1) {
-		angle = baseAngle;
-	} else {
-		angle = pi - baseAngle;
-	}
-
-	// 剣の残像
-	if (swinging) {
-
-		for (int i = 1; i <= 4; ++i) {
-
-			float oldProgress = progress - 0.055f * i;
-
-			if (oldProgress < 0.0f) {
-				continue;
-			}
-
-			float oldBase = -pi * 0.75f + oldProgress * pi;
-
-			float oldAngle = 0.0f;
-
-			if (player.direction == 1) {
-				oldAngle = oldBase;
-			} else {
-				oldAngle = pi - oldBase;
-			}
-
-			float ex = cx + cosf(oldAngle) * length;
-			float ey = cy + sinf(oldAngle) * length;
-
-			Novice::DrawLine((int)cx, (int)cy, (int)ex, (int)ey, WithAlpha(0x63CFFFFFu, 100 - i * 19));
-		}
-	}
-
-	const float dx = cosf(angle);
-	const float dy = sinf(angle);
-
-	const float tipX = cx + dx * length;
-	const float tipY = cy + dy * length;
-
-	// 剣の刃
-	Novice::DrawLine((int)cx, (int)cy, (int)tipX, (int)tipY, 0x52BFFFFFu);
-
-	Novice::DrawLine((int)(cx - dy * 2.0f), (int)(cy + dx * 2.0f), (int)(tipX - dy * 2.0f), (int)(tipY + dx * 2.0f), 0xE5F9FFFFu);
-
-	// 柄
-	Novice::DrawLine((int)(cx - dx * 12.0f), (int)(cy - dy * 12.0f), (int)cx, (int)cy, 0x326E9BFFu);
-
-	// 鍔
-	Novice::DrawLine((int)(cx - dy * 7.0f), (int)(cy + dx * 7.0f), (int)(cx + dy * 7.0f), (int)(cy - dx * 7.0f), 0xFFFFFFFFu);
-}
-
 bool DrawPlayerSprite(const PlayerState& state, int shakeX, int shakeY, bool clashing, unsigned int color, bool allowRun, int clashTimer) {
 	const SpritePose pose = GetPlayerPose(state, clashing, allowRun, clashTimer);
 	const bool drawn = DrawPose(state.player.x, state.player.y, pose, shakeX, shakeY, color);
@@ -625,4 +582,71 @@ void DrawPlayerKickWave(const PlayerState& state, int shakeX, int shakeY) {
 		}
 		Novice::SetBlendMode(kBlendModeNormal);
 	}
+}
+
+// 被ダメージ後の無敵時間。
+void TickPlayerInvincibility(Player& player) {
+	if (player.invincibleTimer > 0)
+		--player.invincibleTimer;
+}
+void FreezePlayer(PlayerState& state) {
+	state.player.velocityY = 0.0f;
+	CancelPlayerActions(state);
+}
+// 拘束中は尾の位置へ引き寄せられる。
+void UpdateBoundPlayer(Player& player, float groundX) {
+	float tx = groundX - kPlayerHalfWidth;
+	float ty = kGroundY - kPlayerHeight;
+	float dx = tx - player.x;
+	float dy = ty - player.y;
+	float len = sqrtf(dx * dx + dy * dy);
+	if (len > 0.001f) {
+		float speed = len < 4.0f ? len : 4.0f;
+		player.x += dx / len * speed;
+		player.y += dy / len * speed;
+	}
+	if (player.x < 0.0f)
+		player.x = 0.0f;
+	if (player.x > kWidth - kPlayerWidth)
+		player.x = kWidth - kPlayerWidth;
+	if (player.y < 0.0f)
+		player.y = 0.0f;
+	if (player.y > kGroundY - kPlayerHeight)
+		player.y = kGroundY - kPlayerHeight;
+	player.velocityY = 0.0f;
+	player.onGround = (player.y >= kGroundY - kPlayerHeight);
+	if (player.onGround)
+		player.jumpCount = 0;
+}
+// 撃破演出中は入力を受けず、自然に着地する。
+void UpdatePlayerAfterVictory(Player& player) {
+	player.velocityY += kGravity;
+	player.y += player.velocityY;
+	if (player.y >= kGroundY - kPlayerHeight) {
+		player.y = kGroundY - kPlayerHeight;
+		player.velocityY = 0;
+		player.onGround = true;
+	}
+	++player.animTimer;
+}
+void ResetPlayerAfterVictory(PlayerState& state) {
+	CancelPlayerActions(state);
+	state.swordHitBoss = false;
+	state.dashCooldown = state.counterCooldown = 0;
+	state.dashWave = {};
+	for (auto& image : state.dashImages)
+		image = {};
+	state.player.invincibleTimer = 0;
+}
+// 拘束専用画像：横4コマ、1コマ256×256、足元基準。
+bool DrawBoundPlayer(const Player& player, int timer, int shakeX, int shakeY) {
+	const int texture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/ryu_kousoku.png");
+	if (texture < 0)
+		return false;
+	const int size = 256;
+	const int frame = (timer / 8) % 4;
+	const int x = (int)(player.x + kPlayerHalfWidth - 128.0f) + shakeX;
+	const int y = (int)(player.y + kPlayerHeight - size) + shakeY;
+	Novice::DrawQuad(x, y, x + size, y, x, y + size, x + size, y + size, frame * size, 0, size, size, texture, 0xFFFFFFFFu);
+	return true;
 }

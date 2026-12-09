@@ -1,5 +1,6 @@
 
 #include "../Bullet/bullet.h"
+#include "../Player/player.h"
 
 // 弾の更新
 void UpdateBullets(GameState& state) {
@@ -19,7 +20,7 @@ void UpdateBullets(GameState& state) {
 				b.trail[j] = b.trail[j - 1];
 			}
 
-			b.trail[0] = {b.x, b.y};
+			b.trail[0] = { b.x, b.y };
 
 			if (b.trailCount < kTrailLength) {
 				++b.trailCount;
@@ -40,7 +41,7 @@ void UpdateBullets(GameState& state) {
 
 				const bool dashJustCounter = state.dashTimer > 0;
 
-				state.counterEffect = {b.x, b.y, 30, dashJustCounter};
+				state.counterEffect = { b.x, b.y, 30, dashJustCounter };
 
 				state.shakeTotalFrames = dashJustCounter ? kDashCounterShakeFrames : kCounterShakeFrames;
 
@@ -75,6 +76,7 @@ void UpdateBullets(GameState& state) {
 				b.vy = toBossY / length * reflectedSpeed;
 
 				b.reflected = true;
+				PlayPlayerSE(PlayerSE::Counter);
 				b.dashReflected = dashJustCounter;
 
 				b.trailCount = 0;
@@ -104,6 +106,7 @@ void UpdateBullets(GameState& state) {
 			b.active = false;
 
 			state.bossFlash = 12;
+			PlayPlayerSE(PlayerSE::Hit);
 
 			if (b.dashReflected) {
 
