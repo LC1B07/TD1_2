@@ -76,18 +76,10 @@ namespace ResourceManager {
 		LoadTexture("./Resources/images/Tutorial/PunchingBag.png");
 		LoadTexture("./Resources/images/Tutorial/PunchingBagBreak.png");
 		LoadTexture("./Resources/images/Tutorial/PunchingBagDamages.png");
-		LoadTexture("./Resources/images/Tutorial/TutorialMenu1.png");
-		LoadTexture("./Resources/images/Tutorial/TutorialMenu2.png");
-		LoadTexture("./Resources/images/Tutorial/TutorialMenu3.png");
-		LoadTexture("./Resources/images/Tutorial/TutorialMenu4.png");
-		LoadTexture("./Resources/images/Tutorial/TutorialMenu1_Normal.png");
-		LoadTexture("./Resources/images/Tutorial/TutorialMenu1_Check.png");
-		LoadTexture("./Resources/images/Tutorial/TutorialMenu2_Normal.png");
-		LoadTexture("./Resources/images/Tutorial/TutorialMenu2_Check.png");
-		LoadTexture("./Resources/images/Tutorial/TutorialMenu3_Normal.png");
-		LoadTexture("./Resources/images/Tutorial/TutorialMenu3_Check.png");
-		LoadTexture("./Resources/images/Tutorial/TutorialMenu4_Normal.png");
-		LoadTexture("./Resources/images/Tutorial/TutorialMenu4_Check.png");
+		LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu1.png");
+		LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu2.png");
+		LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu3.png");
+		LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu4.png");
 		LoadTexture("./Resources/images/Tutorial/TutorialEnd.png");
 
 		// プレイヤー画像
