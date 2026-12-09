@@ -1,4 +1,4 @@
-﻿#include "ResourceManager.h"
+#include "ResourceManager.h"
 #include <Novice.h>
 #include <cstdio>
 #include <fstream>
@@ -77,6 +77,11 @@ namespace ResourceManager {
 		LoadTexture("./Resources/images/Tutorial/PunchingBag.png");
 		LoadTexture("./Resources/images/Tutorial/PunchingBagBreak.png");
 		LoadTexture("./Resources/images/Tutorial/PunchingBagDamages.png");
+		LoadTexture("./Resources/images/Tutorial/TutorialMenu1.png");
+		LoadTexture("./Resources/images/Tutorial/TutorialMenu2.png");
+		LoadTexture("./Resources/images/Tutorial/TutorialMenu3.png");
+		LoadTexture("./Resources/images/Tutorial/TutorialMenu4.png");
+		LoadTexture("./Resources/images/Tutorial/TutorialEnd.png");
 
 		// プレイヤー画像
 		const char* playerImages[] = {

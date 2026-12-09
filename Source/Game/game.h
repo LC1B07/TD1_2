@@ -97,8 +97,8 @@ struct Player {
 
 // ダッシュ残像
 struct DashAfterimage {
-	float x, y;
-	int timer;
+	float x = 0.0f, y = 0.0f;
+	int timer = 0;
 	int texture = -1; // 記録時の向き・姿勢の画像
 	int frame = 0;
 	int sourceWidth = 128;

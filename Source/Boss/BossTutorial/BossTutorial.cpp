@@ -4,6 +4,7 @@
 #include "../../Effect/effect.h"
 #include "../../ResourceManager/ResourceManager.h"
 #include "../../Controller/Controller.h"
+#include <algorithm>
 
 // Debug専用の文字描画。Releaseでは引数も評価せず、描画しない。
 #if defined(_DEBUG)
@@ -102,8 +103,9 @@ namespace BossTutorial {
 				tutorial.sandbagHP = 0;
 			}
 
-			gameState.swordHitBoss = true;
-			gameState.swordHitFlashTimer = 8;
+	gameState.swordHitBoss = true;
+	gameState.swordHitFlashTimer = 8;
+	if (tutorial.menuStep == 2 && tutorial.menuFadeTimer < 0) tutorial.menuFadeTimer = 0;
 
 			if (tutorial.sandbagHP == 0) {
 				StartAnimation(tutorial, SandbagAnimation::Damages);
@@ -129,60 +131,48 @@ namespace BossTutorial {
 		gameState.shakeMaxPower = kCounterShakePower;
 	}
 
-	void Update(State& tutorial, GameState& gameState, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed) {
-		// 両方の練習を終えたら任意でボス選択へ進む。
-		if (tutorial.normalHits > 0 && tutorial.clashCleared &&
-			((!preKeys[DIK_RETURN] && keys[DIK_RETURN]) || Controller::IsPressed(Controller::Button::kPadButton12))) {
-			currentScene = SCENE_BOSS_SELECT;
-			return;
-		}
-		if (tutorial.damageTimer > 0) --tutorial.damageTimer;
-		// プレイヤーの基本処理はBossAと同じ通常モードに統一する。
-		UpdateEffectTimers(gameState);
-		const PlayerInput input = ReadPlayerInput(
-			keys, preKeys, leftMousePressed, rightMousePressed, PlayerAttackMode::Normal);
-		// 鬼本体は生成せず、サンドバッグで鍔迫り合いを練習する。
-		if (tutorial.clashTimer > 0) {
-			const float floorY = kGroundY - kPlayerHeight;
-			gameState.player.y = ClampClash(gameState.player.y + kClashFallSpeed, 0.0f, floorY);
-			gameState.player.onGround = gameState.player.y >= floorY;
-			if (gameState.player.onGround) gameState.player.jumpCount = 0;
-			gameState.player.velocityY = gameState.player.onGround ? 0.0f : kClashFallSpeed;
-			if (input.attackPressed && tutorial.clashClicks < kClashRequiredClicks) {
-				++tutorial.clashClicks;
-				ClashShake(gameState, 4, 5.0f);
-			}
-			if (tutorial.clashClicks >= kClashRequiredClicks && gameState.player.onGround) {
-				PlayPlayerSE(PlayerSE::Clash);
-				tutorial.clashCleared = true;
-				tutorial.clashTimer = 0;
-				ClashShake(gameState, 16, 18.0f);
-				tutorial.retryTimer = 90;
-				tutorial.attackCycle = 0;
-			}
-			else if (tutorial.clashClicks < kClashRequiredClicks && --tutorial.clashTimer <= 0) {
-				tutorial.clashClicks = 0;
-				tutorial.retryTimer = 45;
-				tutorial.attackCycle = 0;
-			}
-			return;
-		}
-		if (tutorial.retryTimer > 0) --tutorial.retryTimer;
-		QueuePlayerInput(gameState, input, PlayerAttackMode::Normal);
+void Update(State& tutorial, GameState& gameState, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed) {
+	// 4つの操作を順番に案内し、すべて完了したらEnter / Xでボス選択へ進む。
+	if (tutorial.menuStep >= 4) {
+		const bool enter = (preKeys[DIK_RETURN] == 0 && keys[DIK_RETURN] != 0);
+		const bool controllerX = Controller::IsPressed(Controller::Button::kPadButton12);
+		if (enter || controllerX) currentScene = SCENE_BOSS_SELECT;
+		return;
+	}
 
-		float gameSpeed = 1.0f;
-		if (gameState.hitStopTimer > 0) {
-			gameSpeed = 0.0f;
-			--gameState.hitStopTimer;
-		}
-		else if (gameState.slowTimer > 0) {
-			gameSpeed = kCounterSlowScale;
-			--gameState.slowTimer;
-		}
+	// プレイヤーの基本処理はBossAと同じ通常モードに統一する。
+	UpdateEffectTimers(gameState);
+	const PlayerInput input = ReadPlayerInput(
+		keys, preKeys, leftMousePressed, rightMousePressed, PlayerAttackMode::Normal);
+	QueuePlayerInput(gameState, input, PlayerAttackMode::Normal);
 
-		gameState.gameFrameAccumulator += gameSpeed;
-		if (gameState.gameFrameAccumulator >= 1.0f) {
-			gameState.gameFrameAccumulator -= 1.0f;
+	// 現在表示中の項目だけを達成対象にする。
+	if (tutorial.menuFadeTimer < 0) {
+		if (tutorial.menuStep == 0 && input.moveX != 0.0f) tutorial.menuFadeTimer = 0;
+		else if (tutorial.menuStep == 1 && input.jumpPressed) tutorial.menuFadeTimer = 0;
+		else if (tutorial.menuStep == 3 && input.dashPressed) tutorial.menuFadeTimer = 0;
+	}
+
+	float gameSpeed = 1.0f;
+	if (gameState.hitStopTimer > 0) {
+		gameSpeed = 0.0f;
+		--gameState.hitStopTimer;
+	} else if (gameState.slowTimer > 0) {
+		gameSpeed = kCounterSlowScale;
+		--gameState.slowTimer;
+	}
+
+	gameState.gameFrameAccumulator += gameSpeed;
+	if (tutorial.menuFadeTimer >= 0) {
+		++tutorial.menuFadeTimer;
+		if (tutorial.menuFadeTimer >= 36) {
+			++tutorial.menuStep;
+			tutorial.menuFadeTimer = -1;
+		}
+	}
+
+	if (gameState.gameFrameAccumulator >= 1.0f) {
+		gameState.gameFrameAccumulator -= 1.0f;
 
 			// BossAと同じ通常プレイヤー更新。
 			UpdatePlayer(gameState, input);
@@ -293,25 +283,60 @@ namespace BossTutorial {
 			DrawPlayerSprite(gameState, shakeX, shakeY, tutorial.clashTimer > 0, 0xFFFFFFFFu, true, kClashFrames - tutorial.clashTimer);
 		}
 
-		// 本番と同じ連打・残り時間ゲージ。Releaseでも描画する。
-		if (tutorial.clashTimer > 0) {
-			const int x = (int)ClampClash((gameState.player.x + kPlayerHalfWidth + kPracticeX + kTutorialSandbagWidth * 0.5f) * 0.5f - 100.0f + shakeX, 8.0f, kWidth - 208.0f);
-			const int y = (int)ClampClash(gameState.player.y - 65.0f + shakeY, 8.0f, kHeight - 55.0f);
-			Novice::DrawBox(x, y, 200, 16, 0.0f, 0x333333FFu, kFillModeSolid);
-			Novice::DrawBox(x, y, 200 * tutorial.clashClicks / kClashRequiredClicks, 16, 0.0f, 0xFFD060FFu, kFillModeSolid);
-			Novice::DrawBox(x, y + 22, 200, 6, 0.0f, 0x333333FFu, kFillModeSolid);
-			Novice::DrawBox(x, y + 22, 200 * tutorial.clashTimer / kClashFrames, 6, 0.0f, 0x77CFFFFFu, kFillModeSolid);
+	// ESCの下に4つの操作項目を常時表示する。
+	// 元画像は「左半分=未達成 / 右半分=達成済み」の横並び(1400x100)。
+	// 追加分割画像(_Normal/_Check)への依存をなくし、既存のTutorialMenu*.pngを使用する。
+	static const int menuTextures[4] = {
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialMenu1.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialMenu2.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialMenu3.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialMenu4.png")
+	};
+	constexpr int menuX = 24;
+	constexpr int menuY = 82;
+	constexpr int menuRowGap = 56;
+	constexpr int menuSourceWidth = 700;
+	constexpr int menuSourceHeight = 100;
+	constexpr int menuDrawWidth = 700;
+	constexpr int menuDrawHeight = 50;
+
+	for (int i = 0; i < 4; ++i) {
+		const bool completed = i < tutorial.menuStep;
+		const bool completingCurrent = (i == tutorial.menuStep && tutorial.menuFadeTimer >= 0);
+		const int sourceX = completed ? menuSourceWidth : 0;
+		int alpha = 255;
+		if (completingCurrent) {
+			const float t = static_cast<float>(tutorial.menuFadeTimer) / 36.0f;
+			const float clampedT = (std::max)(0.0f, (std::min)(1.0f, t));
+			const float eased = clampedT * clampedT * (3.0f - 2.0f * clampedT);
+			alpha = static_cast<int>(255.0f * (1.0f - eased));
 		}
-		const int guideFrame = tutorial.clashTimer > 0 ? 1 : tutorial.clashCleared && tutorial.normalHits > 0 ? 4 : tutorial.clashCleared ? 3 : tutorial.retryTimer > 0 ? 2 : 0;
-		static const int clashGuide = ResourceManager::LoadTexture("./Resources/images/Tutorial/ClashGuide.png");
-		if (clashGuide >= 0) Novice::DrawQuad(660, 90, 1260, 90, 660, 170, 1260, 170, 0, guideFrame * 80, 600, 80, clashGuide, 0xFFFFFFFFu);
-		// コントローラー操作説明を画面右上に固定表示する。
-		static const int controllerGuide = ResourceManager::LoadTexture("./Resources/images/Tutorial/kontoro-ra-.png");
-		if (controllerGuide >= 0) {
-			Novice::DrawSprite(kWidth - 500 - 30, 20, controllerGuide, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
-		}
-		if (!tutorial.sandbagVisible) {
+		if (menuTextures[i] >= 0) {
+			const int drawY = menuY + i * menuRowGap;
+			Novice::DrawQuad(
+				menuX, drawY,
+				menuX + menuDrawWidth, drawY,
+				menuX, drawY + menuDrawHeight,
+				menuX + menuDrawWidth, drawY + menuDrawHeight,
+				sourceX, 0, menuSourceWidth, menuSourceHeight,
+				menuTextures[i], WithAlpha(0xFFFFFFFFu, alpha));
+		} else {
+			Novice::ScreenPrintf(menuX, menuY + i * menuRowGap,
+				"Tutorial menu texture load failed: %d", i + 1);
 		}
 	}
+
+	// 4項目すべて達成したら、操作一覧の下に終了案内を表示する。
+	if (tutorial.menuStep >= 4) {
+		static const int endTexture = ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialEnd.png");
+		const int endY = menuY + 4 * menuRowGap;
+		if (endTexture >= 0) {
+			Novice::DrawSprite(menuX, endY, endTexture, 1.0f, 0.5f, 0.0f, 0xFFFFFFFFu);
+		} else {
+			Novice::ScreenPrintf(menuX, endY, "TutorialEnd texture load failed");
+		}
+	}
+
+}
 
 } // namespace BossTutorial
