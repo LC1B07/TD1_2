@@ -1,24 +1,22 @@
 ﻿#include "player.h"
 #include "../Controller/Controller.h"
 #include "../ResourceManager/ResourceManager.h"
+#include "../BGM/BGM.h"
 
 // プレイヤー共通SE。ResourceManagerのキャッシュを利用する。
 void PlayPlayerSE(PlayerSE se) {
-	const char* path = nullptr;
-	float volume = 0.6f;
-	switch (se) {
-	case PlayerSE::Jump: path = "./Resources/Sounds/SE/Player/jump.mp3"; break;
-	case PlayerSE::Attack: path = "./Resources/Sounds/SE/Player/Attck1.mp3"; break;
-	case PlayerSE::Kick: path = "./Resources/Sounds/SE/Player/Attck3.mp3"; break;
-	case PlayerSE::Hit: path = "./Resources/Sounds/SE/Player/Attck_Hit.mp3"; break;
-	case PlayerSE::Dash: path = "./Resources/Sounds/SE/Player/Dash.mp3"; break;
-	case PlayerSE::Parry: path = "./Resources/Sounds/SE/Player/Parry.mp3"; break;
-	case PlayerSE::Counter: path = "./Resources/Sounds/SE/Player/Counter.mp3"; break;
-	case PlayerSE::Clash: path = "./Resources/Sounds/SE/Player/Sword_clash.mp3"; volume = 0.4f; break;
-	}
-	if (path == nullptr) return;
-	const int handle = ResourceManager::LoadAudio(path);
-	if (handle >= 0) Novice::PlayAudio(handle, false, volume);
+    BGM::SE sound = BGM::SE::PLAYER_JUMP;
+    switch (se) {
+    case PlayerSE::Jump: sound = BGM::SE::PLAYER_JUMP; break;
+    case PlayerSE::Attack: sound = BGM::SE::PLAYER_ATTACK; break;
+    case PlayerSE::Kick: sound = BGM::SE::PLAYER_KICK; break;
+    case PlayerSE::Hit: sound = BGM::SE::PLAYER_HIT; break;
+    case PlayerSE::Dash: sound = BGM::SE::PLAYER_DASH; break;
+    case PlayerSE::Parry: sound = BGM::SE::PLAYER_PARRY; break;
+    case PlayerSE::Counter: sound = BGM::SE::PLAYER_COUNTER; break;
+    case PlayerSE::Clash: sound = BGM::SE::PLAYER_CLASH; break;
+    }
+    BGM::PlaySE(sound, se == PlayerSE::Clash ? 0.4f / 0.7f : 0.6f / 0.7f);
 }
 
 namespace {

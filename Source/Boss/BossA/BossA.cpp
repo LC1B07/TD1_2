@@ -4,6 +4,33 @@
 #include "../../ResourceManager/ResourceManager.h"
 #include <cmath>
 
+
+// ダメージ数字画像（0～9、1文字32×32）を中央揃えで描画する。
+namespace {
+	void DrawDamageNumber(int damage, float x, float y, int timer, int duration) {
+		const int texture = ResourceManager::LoadTexture("./Resources/images/Damage/DamageNumber.png");
+		if (texture < 0 || damage < 0 || timer <= 0) return;
+		int digits[10] = {};
+		int count = 0;
+		do { digits[count++] = damage % 10; damage /= 10; } while (damage > 0 && count < 10);
+		const int age = duration - timer;
+		const float scale = age < 8 ? 1.5f + 0.5f * (1.0f - static_cast<float>(age) / 8.0f) : 1.5f;
+		const int size = static_cast<int>(32.0f * scale);
+		const int step = static_cast<int>(16.0f * scale);
+		const int width = size + (count - 1) * step;
+		const int left = static_cast<int>(fmaxf(0.0f, fminf(x - width * 0.5f, static_cast<float>(kWidth - width))));
+		const int top = static_cast<int>(fmaxf(0.0f, fminf(y, static_cast<float>(kHeight - size))));
+		const unsigned int alpha = static_cast<unsigned int>(timer < 12 ? timer * 255 / 12 : 255);
+		Novice::SetBlendMode(kBlendModeNormal);
+		for (int i = 0; i < count; ++i) {
+			const int dx = left + i * step;
+			const int src = digits[count - 1 - i] * 32;
+			Novice::DrawQuad(dx, top, dx + size, top, dx, top + size, dx + size, top + size,
+				src, 0, 32, 32, texture, 0xFFFFFF00u | alpha);
+		}
+	}
+}
+
 namespace BossA {
 
 // 鬼ボス専用パラメータ（友達のチュートリアル設定は変更しない）
@@ -1114,12 +1141,12 @@ void Draw(const GameState& state) {
 		}
 	}
 
-	// 被弾無敵中のプレイヤーは点滅。画像がない場合は従来描画へ戻す。
-	if (state.player.invincibleTimer == 0 || (state.player.invincibleTimer / 5) % 2 == 0) {
-		if (!DrawPlayerSprite(state, sx, sy, state.boss.state == OniState::Clash)) {
-			Novice::DrawBox((int)state.player.x + sx, (int)state.player.y + sy, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x66BFFFFFu, kFillModeSolid);
+		// 被弾無敵中のプレイヤーは点滅。画像がない場合は従来描画へ戻す。
+		if (state.player.invincibleTimer == 0 || (state.player.invincibleTimer / 5) % 2 == 0) {
+			if (!DrawPlayerSprite(state, sx, sy, state.boss.state == OniState::Clash)) {
+				Novice::DrawBox((int)state.player.x + sx, (int)state.player.y + sy, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x66BFFFFFu, kFillModeSolid);
+			}
 		}
-	}
 
 	DrawPlayerKickWave(state, sx, sy);
 	if (state.showOniAttackHitboxes)

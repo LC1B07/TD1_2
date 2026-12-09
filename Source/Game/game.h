@@ -1,4 +1,4 @@
-
+﻿
 #pragma once
 
 #include <Novice.h>
@@ -247,7 +247,8 @@ struct GameState : PlayerState {
 	int swordHitFlashTimer = 0;
 
 	bool justWindow = false;
-	bool showOniAttackHitboxes = false; // F1で切り替え
+	// F1で鬼の攻撃判定表示を切り替えるデバッグフラグ。
+	bool showOniAttackHitboxes = false;
 };
 
 // 共通関数

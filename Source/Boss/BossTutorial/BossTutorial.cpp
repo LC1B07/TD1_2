@@ -1,8 +1,9 @@
-﻿#include "BossTutorial.h"
+#include "BossTutorial.h"
 
 #include "../../Player/player.h"
 #include "../../Effect/effect.h"
 #include "../../ResourceManager/ResourceManager.h"
+#include "../../Controller/Controller.h"
 
 namespace BossTutorial {
 namespace {
@@ -101,15 +102,22 @@ void Reset(State& tutorial, GameState& gameState) {
 	gameState.shakeMaxPower = kCounterShakePower;
 }
 
-void Update(State& tutorial, GameState& gameState, Scene& currentScene, const char keys[], const char preKeys[]) {
-	(void)currentScene;
-	UpdateEffectTimers(gameState);
-	TickPlayerInvincibility(gameState.player);
+void Update(State& tutorial, GameState& gameState, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed) {
+	// サンドバック破壊後は、Enter またはコントローラのXでボス選択へ進む。
+	if (!tutorial.sandbagVisible) {
+		const bool enter = (preKeys[DIK_RETURN] == 0 && keys[DIK_RETURN] != 0);
+		const bool controllerX = Controller::IsPressed(Controller::Button::kPadButton12);
+		if (enter || controllerX) {
+			currentScene = SCENE_BOSS_SELECT;
+		}
+		return;
+	}
 
-	const PlayerAttackMode attackMode = PlayerAttackMode::SeparateCounter;
-	const PlayerInput input = ReadPlayerInput(keys, preKeys, false, false, attackMode);
-	QueuePlayerInput(gameState, input, attackMode);
-	gameState.justWindow = UpdatePlayerCounterWindow(gameState, gameState.hitStopTimer);
+	// プレイヤーの基本処理はBossAと同じ通常モードに統一する。
+	UpdateEffectTimers(gameState);
+	const PlayerInput input = ReadPlayerInput(
+		keys, preKeys, leftMousePressed, rightMousePressed, PlayerAttackMode::Normal);
+	QueuePlayerInput(gameState, input, PlayerAttackMode::Normal);
 
 	float gameSpeed = 1.0f;
 	if (gameState.hitStopTimer > 0) {
@@ -123,7 +131,15 @@ void Update(State& tutorial, GameState& gameState, Scene& currentScene, const ch
 	gameState.gameFrameAccumulator += gameSpeed;
 	if (gameState.gameFrameAccumulator >= 1.0f) {
 		gameState.gameFrameAccumulator -= 1.0f;
-		UpdatePlayer(gameState, input, attackMode);
+
+		// BossAと同じ通常プレイヤー更新。
+		UpdatePlayer(gameState, input);
+
+		// 無敵時間もBossAと同じく、ゲームフレーム単位で減らす。
+		if (gameState.player.invincibleTimer > 0) {
+			--gameState.player.invincibleTimer;
+		}
+
 		CheckSandbagHit(tutorial, gameState);
 		UpdateSandbagAnimation(tutorial);
 	}
@@ -185,9 +201,12 @@ void Draw(const State& tutorial, const GameState& gameState) {
 	}
 
 	Novice::ScreenPrintf(30, 30, "TUTORIAL");
-	Novice::ScreenPrintf(30, 58, "A/D: MOVE  SPACE: JUMP  SHIFT: DASH  H: SWORD  J: COUNTER");
+	Novice::ScreenPrintf(30, 58, "A/D: MOVE  SPACE: JUMP  SHIFT: DASH  H: SWORD");
 	Novice::ScreenPrintf(30, 86, tutorial.sandbagVisible ? "Attack the punching bag!" : "PUNCHING BAG DESTROYED!");
 	Novice::ScreenPrintf(30, 114, "PLAYER HP : %d", gameState.player.hp);
+	if (!tutorial.sandbagVisible) {
+		Novice::ScreenPrintf(690, 900, "ENTER / X : BOSS SELECT");
+	}
 }
 
 } // namespace BossTutorial
