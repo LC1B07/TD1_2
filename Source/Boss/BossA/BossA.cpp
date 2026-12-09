@@ -31,6 +31,14 @@ constexpr float kChargeBodyInset = 10.0f * kOniScale;
 constexpr float kChargeHitWidth = (kOniWidth - kChargeBodyInset * 2.0f) / 3.0f;
 constexpr int kClashFrames = 90;
 constexpr int kClashRequiredClicks = 8;
+constexpr int kClashFirstFrameDuration = 8;
+constexpr int kClashClickShakeFrames = 7;
+constexpr float kClashClickShakePower = 12.0f;
+// 2コマ目の金棒とプレイヤーの斬撃画像を基準とする距離。
+constexpr float kClashSpriteDistance = 250.0f;
+constexpr int kClashPlayerDrawLift = 12;
+constexpr float kClashSwordContactX = 113.0f;
+constexpr float kClashSwordContactY = 108.0f;
 constexpr float kClashFallSpeed = 22.0f; // 鍔迫り合い中の強制下降速度
 constexpr int kDownFrames = 150;
 constexpr int kRoarFrames = 150;
@@ -50,8 +58,6 @@ constexpr float kJumpShakePowers[3] = {15.0f, 19.0f, 29.0f};
 constexpr int kSwordDamage = 140;
 constexpr int kDownDamage = 350;
 constexpr int kClashWinDamage = 5; // 従来の鍔迫り合い勝利ダメージ
-// プレイヤーの剣は144pxのまま。両武器の接触とダウン直後の追撃が可能な間隔。
-const float kClashHandGap = (kClubLength * 0.8f + kSwordLength * (60.0f / 72.0f)) * 0.8f;
 constexpr int kDamagePopupFrames = 60;
 constexpr int kChargeTurnFrames = 30;
 constexpr int kEnragedChargeActive = 60;
@@ -226,7 +232,10 @@ bool CanClashWithClub(const GameState& state, const ClubPose& club) {
 void AlignClash(GameState& state) {
 	Boss& boss = state.boss;
 	const int d = boss.direction;
-	const float offset = 36.0f * kOniScale + kClashHandGap + kSwordHandOffset;
+	// 着地時は画像の金棒に剣先が接触する距離にする。
+	// 空中では金棒の斜め上方向に合わせ、少しずつ近づける。
+	const float airHeight = fmaxf(0.0f, kGroundY - kPlayerHeight - state.player.y);
+	const float offset = kClashSpriteDistance + airHeight * 0.68f;
 	const float minCenter = d == 1 ? kOniWidth * 0.5f : offset + kPlayerHalfWidth;
 	const float maxCenter = d == 1 ? kWidth - offset - kPlayerHalfWidth : kWidth - kOniWidth * 0.5f;
 	const float center = Clamp(boss.x + kOniWidth * 0.5f, minCenter, maxCenter);
@@ -237,7 +246,7 @@ void AlignClash(GameState& state) {
 	// 金棒の手元から80%、剣の手元から60/72の位置の交点を求める。
 	// 両武器の長さは維持し、空中から着地する間も接触点を追従。
 	const float dy = state.player.y + kPlayerHalfHeight - (boss.y + 105.0f * kOniScale);
-	const float dx = kClashHandGap;
+	const float dx = fmaxf(1.0f, offset - 36.0f * kOniScale - kSwordHandOffset);
 	const float distance = sqrtf(dx * dx + dy * dy);
 	const float clubReach = kClubLength * 0.8f;
 	const float swordReach = kSwordLength * (60.0f / 72.0f);
@@ -573,10 +582,12 @@ void UpdateClash(GameState& state, bool pressed) {
 		state.player.jumpCount = 0;
 	state.player.velocityY = state.player.onGround ? 0.0f : kClashFallSpeed;
 	AlignClash(state);
-	if (pressed && boss.clashClicks < kClashRequiredClicks) {
-		++boss.clashClicks;
-		state.shakeTimer = state.shakeTotalFrames = 4;
-		state.shakeMaxPower = 5.0f;
+	if (pressed) {
+		if (boss.clashClicks < kClashRequiredClicks)
+			++boss.clashClicks;
+		// 押しっぱなしではなく、新しい入力のたびに短く強く振動。
+		state.shakeTimer = state.shakeTotalFrames = kClashClickShakeFrames;
+		state.shakeMaxPower = kClashClickShakePower;
 	}
 	if (boss.clashClicks >= kClashRequiredClicks && state.player.onGround) {
 		PlayPlayerSE(PlayerSE::Clash);
@@ -1000,7 +1011,7 @@ static OniSpritePose GetOniSpritePose(const Boss& boss) {
 		}
 		return {&kOniIdle, (boss.oniAnimTimer / 12) % kOniIdle.frameCount};
 	case OniState::Clash:
-		return {&kOniClash, ((kClashFrames - boss.stateTimer) / 8) % kOniClash.frameCount};
+		return {&kOniClash, kClashFrames - boss.stateTimer < kClashFirstFrameDuration ? 0 : 1}; // 2コマ目で固定
 	case OniState::Down:
 		return {&kOniDown, boss.stateTimer > kDownFrames - 12 ? 0 : 1};
 	case OniState::Roar:
@@ -1063,7 +1074,12 @@ void Draw(const GameState& state) {
 	// 背景画像
 	int oniImages = ResourceManager::LoadTexture("./Resources/images/Boss_A_Oni/BossA_BackGround.png");
 
-	Novice::DrawSprite(0, 0, oniImages, 1.0f, 1.0f, 0.0f, WHITE);
+	// 背景もシェイクに追従。揺れたときの端の隙間は下地で覆う。
+	if (oniImages >= 0) {
+		Novice::DrawSprite(0, 0, oniImages, 1.0f, 1.0f, 0.0f, WHITE);
+		if (sx != 0 || sy != 0)
+			Novice::DrawSprite(sx, sy, oniImages, 1.0f, 1.0f, 0.0f, WHITE);
+	}
 
 	// UI描画
 	Novice::ScreenPrintf(30, 24, "BOSS A - ONI");
@@ -1115,8 +1131,11 @@ void Draw(const GameState& state) {
 	}
 
 	// 被弾無敵中のプレイヤーは点滅。画像がない場合は従来描画へ戻す。
-	if (state.player.invincibleTimer == 0 || (state.player.invincibleTimer / 5) % 2 == 0) {
-		if (!DrawPlayerSprite(state, sx, sy, state.boss.state == OniState::Clash)) {
+	const bool clashing = state.boss.state == OniState::Clash;
+	if (clashing || state.player.invincibleTimer == 0 || (state.player.invincibleTimer / 5) % 2 == 0) {
+		// 鍔迫り合い中だけ剣先を金棒の柄に合わせる。物理座標は変更しない。
+		const int playerDrawY = sy - (clashing ? kClashPlayerDrawLift : 0);
+		if (!DrawPlayerSprite(state, sx, playerDrawY, clashing)) {
 			Novice::DrawBox((int)state.player.x + sx, (int)state.player.y + sy, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x66BFFFFFu, kFillModeSolid);
 		}
 	}
@@ -1127,10 +1146,15 @@ void Draw(const GameState& state) {
 	if (state.boss.state == OniState::Clash) {
 		// 剣は共通プレイヤーの鍔迫り合い画像に含まれるため、追加描画しない。
 		// 金棒の接触位置のエフェクトと連打UIだけを残す。
-		const ClubPose club = GetClubPose(state.boss);
-		const float contactX = club.x + (club.tipX - club.x) * 0.8f;
-		const float contactY = club.y + (club.tipY - club.y) * 0.8f;
-		Novice::DrawEllipse((int)contactX + sx, (int)contactY + sy, 12, 12, 0.0f, 0xFFDC55FFu, kFillModeWireFrame);
+		const float contactX = state.player.x + kPlayerHalfWidth + state.player.direction * kClashSwordContactX;
+		const float contactY = state.player.y + kPlayerHeight - kClashSwordContactY - kClashPlayerDrawLift;
+		// 旧図形金棒の交点ではなく、画像の剣先を基準に火花を描く。
+		if (state.shakeTimer > 0) {
+			const int cx = (int)contactX + sx, cy = (int)contactY + sy;
+			const int r = 5 + state.shakeTimer;
+			Novice::DrawLine(cx - r, cy - r, cx + r, cy + r, 0xFFDC55FFu);
+			Novice::DrawLine(cx - r, cy + r, cx + r, cy - r, 0xFFDC55FFu);
+		}
 		Novice::ScreenPrintf(kWidth / 2 - 100, 220, "CLASH! CLICK RAPIDLY!");
 		Novice::DrawBox(kWidth / 2 - 150, 250, 300, 20, 0.0f, 0x333333FFu, kFillModeSolid);
 		Novice::DrawBox(kWidth / 2 - 150, 250, 300 * state.boss.clashClicks / kClashRequiredClicks, 20, 0.0f, 0xFFD060FFu, kFillModeSolid);
