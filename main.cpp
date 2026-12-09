@@ -1,4 +1,4 @@
-﻿
+
 #include <Novice.h>
 #include <Windows.h>
 #include <cstring>
@@ -28,23 +28,21 @@
 #include <imgui.h>
 #endif
 
-const char kWindowTitle[] = "TD1_2_Develop";
+const char kWindowTitle[] = "1263_鬼龍討伐-狐の仮面の少女の物語-";
 
-// ボス撃破時のチェック付きメニュー。右半分のチェック画像を表示してからイージングで消す。
+// ボス撃破後にチェック画像を45フレーム表示する。
 static void DrawBossDefeatMenu(const char* texturePath, int timer) {
 	const int texture = ResourceManager::LoadTexture(texturePath);
 	if (texture < 0 || timer < 0 || timer >= 45) return;
 	float alpha = 1.0f;
 	if (timer >= 20) {
 		const float t = static_cast<float>(timer - 20) / 25.0f;
-		const float eased = t * t * (3.0f - 2.0f * t); // SmoothStep
+		const float eased = t * t * (3.0f - 2.0f * t);
 		alpha = 1.0f - eased;
 	}
 	const unsigned int color = 0xFFFFFF00u | static_cast<unsigned int>(255.0f * alpha);
-	Novice::DrawQuad(24, 82, 724, 82, 24, 132, 724, 132,
-		700, 0, 700, 100, texture, color);
+	Novice::DrawQuad(24, 82, 724, 82, 24, 132, 724, 132, 700, 0, 700, 100, texture, color);
 }
-
 
 // Windowsアプリのエントリーポイント
 int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
@@ -291,6 +289,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 				BGM::Play(BGM::Type::GAMEOVER);
 				break;
 			case SCENE_BGM:
+				// 設定画面ではタイトルBGMを流したまま音量を調整する。
+				break;
 			case SCENE_CREDITS:
 			case SCENE_BOSS_SELECT:
 			default:
@@ -357,11 +357,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 				break;
 			case SCENE_BOSS_A:
 				BossA::Draw(oniState);
-				if (oniClearMenuTimer >= 0) DrawBossDefeatMenu("./Resources/images/Boss_A_Oni/OniMenu.png", oniClearMenuTimer);
 				break;
 			case SCENE_BOSS_B:
 				BossB::Draw(dragonState);
-				if (dragonClearMenuTimer >= 0) DrawBossDefeatMenu("./Resources/images/Boss_B_Dragon/DragonMenu.png", dragonClearMenuTimer);
 				break;
 			case SCENE_CLEAR:
 				DrawClearScene(resultSelection);
@@ -414,11 +412,12 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			break;
 
 		case SCENE_BOSS_A:
-			// 撃破後は戦闘更新を止め、チェック表示を見せてからクリアへ進む。
+			TimeAttack::Start();
 			if (oniClearMenuTimer < 0) {
 				BossA::Update(oniState, currentScene, keys, preKeys, leftPressed, rightPressed);
 				if (currentScene == SCENE_CLEAR && oniState.boss.hp <= 0) {
 					currentScene = SCENE_BOSS_A;
+					TimeAttack::Stop(true);
 					oniClearMenuTimer = 0;
 				}
 			}
@@ -439,21 +438,21 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 				BossA::Draw(oniState);
 				TimeAttack::HUD();
 			}
-			else {
-				TimeAttack::Stop(currentScene == SCENE_CLEAR);
-			}
 			break;
 
 		case SCENE_BOSS_B:
 			BossB::Update(dragonState, keys, preKeys, leftPressed, rightPressed);
-			// 龍の撃破演出が完了したら、チェック表示を経由してクリアへ進む。
+			// 龍戦の結果を受け取り、シーン切り替えはメイン側で行う。
 			switch (BossB::GetResult(dragonState)) {
 			case BossB::Result::Fighting:
 				BossB::Draw(dragonState);
 				TimeAttack::HUD();
 				break;
 			case BossB::Result::Cleared:
-				if (dragonClearMenuTimer < 0) dragonClearMenuTimer = 0;
+				if (dragonClearMenuTimer < 0) {
+					TimeAttack::Stop(true);
+					dragonClearMenuTimer = 0;
+				}
 				BossB::Draw(dragonState);
 				DrawBossDefeatMenu("./Resources/images/Boss_B_Dragon/DragonMenu.png", dragonClearMenuTimer);
 				if (++dragonClearMenuTimer >= 45) currentScene = SCENE_CLEAR;
@@ -485,10 +484,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		default:
 			break;
-		}
+			}
 		}
 
-		// ポーズ対象シーンには操作ガイドを表示し、ポーズ中はメニューを重ねる。
+		// ポーズ対象シーンには常に操作ガイドを表示し、ポーズ中はメニューを重ねる。
 		Pause::DrawGuide(currentScene);
 		Pause::Draw(pauseState);
 

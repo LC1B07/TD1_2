@@ -1,4 +1,4 @@
-﻿
+
 #include "../Scene/scene.h"
 #include "../TimeAttack/TimeAttack.h"
 
@@ -92,7 +92,7 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 
 		// 一番左から左に移動したら一番右へ
 		if (titleSelection < 0) {
-			titleSelection = 3;
+			titleSelection = 2;
 		}
 	}
 
@@ -102,7 +102,7 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 		titleSelection++;
 
 		// 一番右から右に移動したら一番左へ
-		if (titleSelection > 3) {
+		if (titleSelection > 2) {
 			titleSelection = 0;
 		}
 	}
@@ -113,18 +113,15 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 		switch (titleSelection) {
 
 		case 0:
+			// PLAYを選ぶと、まずチュートリアルへ進む。
 			currentScene = SCENE_TUTORIAL;
 			break;
 
 		case 1:
-			currentScene = SCENE_BOSS_SELECT;
-			break;
-
-		case 2:
 			currentScene = SCENE_BGM;
 			break;
 
-		case 3:
+		case 2:
 			currentScene = SCENE_CREDITS;
 			break;
 		}
@@ -202,6 +199,16 @@ static void DrawVolumeNumber(int x, int y, int value) {
 	}
 }
 
+// 文字画像を指定領域の中央に、縦横比を維持して描画する。
+static void DrawBGMTextImage(int texture, int width, int height, int x, int y, float maxWidth, float maxHeight) {
+	if (texture < 0)
+		return;
+	const float sx = maxWidth / static_cast<float>(width);
+	const float sy = maxHeight / static_cast<float>(height);
+	const float scale = sx < sy ? sx : sy;
+	Novice::DrawSprite(x + static_cast<int>((maxWidth - width * scale) * 0.5f), y + static_cast<int>((maxHeight - height * scale) * 0.5f), texture, scale, scale, 0.0f, 0xFFFFFFFFu);
+}
+
 void DrawAudioSettingsScene(int selection) {
 	DrawTitleBackground();
 	Novice::SetBlendMode(kBlendModeNormal);
@@ -216,51 +223,27 @@ void DrawAudioSettingsScene(int selection) {
 	static const int returnInputTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM8.png");
 	static const int returnTextTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM9.png");
 
-    // 画面中央の設定パネル。文字素材を拡大したため、余白も広めに確保する。
-    constexpr int panelX = 420;
-    constexpr int panelY = 235;
-    constexpr int panelWidth = 1080;
-    constexpr int panelHeight = 660;
-    Novice::DrawBox(panelX, panelY, panelWidth, panelHeight, 0.0f, 0x101827E8u, kFillModeSolid);
-    Novice::DrawBox(panelX, panelY, panelWidth, panelHeight, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
-
-    // BGM画面の文字説明はBGM1～BGM9の画像素材を使用する。
-    static const int bgmImages[] = {
-        ResourceManager::LoadTexture("./Resources/images/BGM/BGM1.png"),
-        ResourceManager::LoadTexture("./Resources/images/BGM/BGM2.png"),
-        ResourceManager::LoadTexture("./Resources/images/BGM/BGM3.png"),
-        ResourceManager::LoadTexture("./Resources/images/BGM/BGM4.png"),
-        ResourceManager::LoadTexture("./Resources/images/BGM/BGM5.png"),
-        ResourceManager::LoadTexture("./Resources/images/BGM/BGM6.png"),
-        ResourceManager::LoadTexture("./Resources/images/BGM/BGM7.png"),
-        ResourceManager::LoadTexture("./Resources/images/BGM/BGM8.png"),
-        ResourceManager::LoadTexture("./Resources/images/BGM/BGM9.png")
-    };
-
-    // 見出しを大きく表示。
-    if (bgmImages[0] >= 0) {
-        Novice::DrawSprite(840, 250, bgmImages[0], 1.2f, 1.2f, 0.0f, 0xFFFFFFFFu);
-    }
-
-    // BGM音量
-    if (selection == 0) Novice::ScreenPrintf(485, 445, ">");
-    if (bgmImages[1] >= 0) Novice::DrawSprite(520, 405, bgmImages[1], 0.85f, 0.85f, 0.0f, 0xFFFFFFFFu);
-    DrawVolumeBar(870, 430, BGM::GetBGMVolume(), selection == 0);
-    DrawVolumeNumber(1390, 432, static_cast<int>(BGM::GetBGMVolume() * 100.0f + 0.5f));
-
-    // SE音量
-    if (selection == 1) Novice::ScreenPrintf(485, 585, ">");
-    if (bgmImages[2] >= 0) Novice::DrawSprite(520, 545, bgmImages[2], 0.85f, 0.85f, 0.0f, 0xFFFFFFFFu);
-    DrawVolumeBar(870, 570, BGM::GetSEVolume(), selection == 1);
-    DrawVolumeNumber(1390, 572, static_cast<int>(BGM::GetSEVolume() * 100.0f + 0.5f));
-
-    // 操作説明も従来より大きくし、3行に分けて読みやすく配置する。
-    if (bgmImages[3] >= 0) Novice::DrawSprite(485, 685, bgmImages[3], 0.65f, 0.65f, 0.0f, 0xFFFFFFFFu);
-    if (bgmImages[4] >= 0) Novice::DrawSprite(1040, 685, bgmImages[4], 0.65f, 0.65f, 0.0f, 0xFFFFFFFFu);
-    if (bgmImages[5] >= 0) Novice::DrawSprite(485, 755, bgmImages[5], 0.55f, 0.55f, 0.0f, 0xFFFFFFFFu);
-    if (bgmImages[6] >= 0) Novice::DrawSprite(1040, 755, bgmImages[6], 0.55f, 0.55f, 0.0f, 0xFFFFFFFFu);
-    if (bgmImages[7] >= 0) Novice::DrawSprite(485, 820, bgmImages[7], 0.55f, 0.55f, 0.0f, 0xFFFFFFFFu);
-    if (bgmImages[8] >= 0) Novice::DrawSprite(1040, 820, bgmImages[8], 0.55f, 0.55f, 0.0f, 0xFFFFFFFFu);
+	// 設定パネルと選択枠
+	Novice::DrawBox(250, 105, 1420, 870, 0.0f, 0x101827E8u, kFillModeSolid);
+	Novice::DrawBox(250, 105, 1420, 870, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
+	DrawBGMTextImage(titleTexture, 200, 100, 860, 125, 200.0f, 90.0f);
+	const int selectedY = selection == 0 ? 285 : 425;
+	Novice::DrawBox(390, selectedY, 1120, 105, 0.0f, 0x29476566u, kFillModeSolid);
+	Novice::DrawBox(390, selectedY, 1120, 105, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
+	// BGM / SE の項目名、音量バー、数字画像
+	DrawBGMTextImage(bgmLabelTexture, 300, 100, 420, 290, 360.0f, 95.0f);
+	DrawVolumeBar(850, 322, BGM::GetBGMVolume(), selection == 0);
+	DrawVolumeNumber(1370, 325, static_cast<int>(BGM::GetBGMVolume() * 100.0f + 0.5f));
+	DrawBGMTextImage(seLabelTexture, 200, 100, 420, 430, 360.0f, 95.0f);
+	DrawVolumeBar(850, 462, BGM::GetSEVolume(), selection == 1);
+	DrawVolumeNumber(1370, 465, static_cast<int>(BGM::GetSEVolume() * 100.0f + 0.5f));
+	// 操作説明画像は下部に2列で配置する。
+	DrawBGMTextImage(keyboardSwitchTexture, 600, 100, 350, 580, 600.0f, 85.0f);
+	DrawBGMTextImage(keyboardVolumeTexture, 600, 100, 970, 580, 600.0f, 85.0f);
+	DrawBGMTextImage(controllerSwitchTexture, 700, 100, 350, 680, 600.0f, 85.0f);
+	DrawBGMTextImage(controllerVolumeTexture, 700, 100, 970, 680, 600.0f, 85.0f);
+	DrawBGMTextImage(returnInputTexture, 700, 100, 350, 780, 600.0f, 85.0f);
+	DrawBGMTextImage(returnTextTexture, 700, 100, 970, 780, 600.0f, 85.0f);
 }
 
 // タイトル専用の背景。戦闘中のプレイヤー状態には触れない。
@@ -405,20 +388,18 @@ void DrawTitleScene(int titleSelection) {
 			Novice::SetBlendMode(kBlendModeNormal);
 		}
 	}
-	if (subtitle >= 0) Novice::DrawSprite(logoX, logoY, subtitle, 1.0f, 1.0f, 0.0f, WithAlpha(0xFFFFFF00u, subAlpha));
-	static const int tutorialTexture = ResourceManager::LoadTexture("./Resources/images/Title/Tutorial.png");
+	if (subtitle >= 0)
+		Novice::DrawSprite(logoX, logoY, subtitle, 1.0f, 1.0f, 0.0f, WithAlpha(0xFFFFFF00u, subAlpha));
 	static const int playTexture = ResourceManager::LoadTexture("./Resources/images/Title/Play.png");
 	static const int audioTexture = ResourceManager::LoadTexture("./Resources/images/Title/Audio.png");
 	static const int creditTexture = ResourceManager::LoadTexture("./Resources/images/Title/Credit.png");
 	static const int choiceTexture = ResourceManager::LoadTexture("./Resources/images/Title/Choice.png");
 
-	DrawMenuButton(100, 780, "TUTORIAL", titleSelection == 0, tutorialTexture);
+	DrawMenuButton(320, 780, "PLAY", titleSelection == 0, playTexture);
 
-	DrawMenuButton(530, 780, "PLAY", titleSelection == 1, playTexture);
+	DrawMenuButton(785, 780, "BGM", titleSelection == 1, audioTexture);
 
-	DrawMenuButton(960, 780, "BGM", titleSelection == 2, audioTexture);
-
-	DrawMenuButton(1460, 780, "CREDIT", titleSelection == 3, creditTexture);
+	DrawMenuButton(1250, 780, "CREDIT", titleSelection == 2, creditTexture);
 
 	// 操作説明画像（300×100）を画面下部の中央に描画する。
 	if (choiceTexture >= 0) {
@@ -530,10 +511,12 @@ void DrawResultFade(int timer, int duration) {
 
 // クレジット描画
 void DrawCreditsScene() {
+	// タイトル・BGM画面と同じ背景を使用して画面全体の統一感を出す。
+	DrawTitleBackground();
 
-	Novice::ScreenPrintf(590, 220, "CREDITS");
-
-	Novice::ScreenPrintf(490, 350, "Created by: (your name)");
+	Novice::SetBlendMode(kBlendModeNormal);
+	Novice::DrawBox(560, 250, 800, 520, 0.0f, 0x101827D8u, kFillModeSolid);
+	Novice::DrawBox(560, 250, 800, 520, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
 
 	DEBUG_SCREEN_PRINTF(920, 330, "CREDITS");
 	DEBUG_SCREEN_PRINTF(820, 470, "Created by: (your name)");

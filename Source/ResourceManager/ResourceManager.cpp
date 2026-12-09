@@ -1,4 +1,4 @@
-﻿#include "ResourceManager.h"
+#include "ResourceManager.h"
 #include <Novice.h>
 #include <cstdio>
 #include <fstream>
@@ -71,11 +71,13 @@ namespace ResourceManager {
 		};
 		for (const char* path : dragonImages) LoadTexture(path);
 
-		// Developで追加されたタイトル・ボス選択・HP表示用画像
+		// Develop3で追加された画面・ボス表示用画像
 		LoadTexture("./Resources/images/BossHP/BossHP.png");
 		LoadTexture("./Resources/images/BossHP/BossHP2.png");
 		LoadTexture("./Resources/images/Boss_A_Oni/oninamae.png");
+		LoadTexture("./Resources/images/Boss_A_Oni/OniMenu.png");
 		LoadTexture("./Resources/images/Boss_B_Dragon/ryunamae.png");
+		LoadTexture("./Resources/images/Boss_B_Dragon/DragonMenu.png");
 		LoadTexture("./Resources/images/Selection/setumei.png");
 		LoadTexture("./Resources/images/Tutorial/kontoro-ra-.png");
 

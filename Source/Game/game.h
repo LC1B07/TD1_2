@@ -1,4 +1,4 @@
-﻿
+
 #pragma once
 
 #include <Novice.h>
@@ -173,7 +173,6 @@ struct Boss {
 	OniState state = OniState::Idle;
 	OniAttack attack = OniAttack::Smash;
 	int stateTimer = 0;
-	int oniAnimTimer = 0; // 鬼の待機・移動アニメーション用タイマー
 	int attackCount = 0;
 	bool hasHit = false;
 	int clashClicks = 0;
@@ -186,6 +185,7 @@ struct Boss {
 	float roarStartX = 0.0f, roarStartY = 0.0f, roarTargetX = 0.0f;
 	int jumpCount = 0;
 	OniShockwave shockwaves[3] = {};
+	int oniAnimTimer = 0; // 鬼の待機・歩行アニメーション用
 };
 
 // 弾の残像
@@ -248,7 +248,8 @@ struct GameState : PlayerState {
 	int swordHitFlashTimer = 0;
 
 	bool justWindow = false;
-	bool showOniAttackHitboxes = false; // F1で切り替え
+	// F1で鬼の攻撃判定表示を切り替えるデバッグフラグ。
+	bool showOniAttackHitboxes = false;
 };
 
 // 共通関数
