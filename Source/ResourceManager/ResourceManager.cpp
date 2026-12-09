@@ -70,8 +70,12 @@ namespace ResourceManager {
 		};
 		for (const char* path : dragonImages) LoadTexture(path);
 
-		// チュートリアル画像
+		// チュートリアル画像（背景・地面・サンドバッグの各アニメーション）
+		LoadTexture("./Resources/images/Tutorial/haikei_Tutorial.png");
+		LoadTexture("./Resources/images/Tutorial/jimen_Tutorial.png");
 		LoadTexture("./Resources/images/Tutorial/PunchingBag.png");
+		LoadTexture("./Resources/images/Tutorial/PunchingBagBreak.png");
+		LoadTexture("./Resources/images/Tutorial/PunchingBagDamages.png");
 
 		// プレイヤー画像
 		const char* playerImages[] = {
