@@ -1,4 +1,4 @@
-﻿
+
 #include "../Scene/scene.h"
 
 #include "../Controller/Controller.h"
@@ -193,15 +193,38 @@ void DrawAudioSettingsScene(int selection) {
     Novice::SetBlendMode(kBlendModeNormal);
     Novice::DrawBox(510, 245, 900, 590, 0.0f, 0x101827E8u, kFillModeSolid);
     Novice::DrawBox(510, 245, 900, 590, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
-    Novice::ScreenPrintf(875, 315, "AUDIO SETTINGS");
-    Novice::ScreenPrintf(650, 440, "%s BGM VOLUME", selection == 0 ? ">" : " ");
+
+    // BGM画面の文字説明はBGM1～BGM9の画像素材に置き換える。
+    static const int bgmImages[] = {
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM1.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM2.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM3.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM4.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM5.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM6.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM7.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM8.png"),
+        ResourceManager::LoadTexture("./Resources/images/BGM/BGM9.png")
+    };
+    if (bgmImages[0] >= 0) Novice::DrawSprite(860, 265, bgmImages[0], 0.8f, 0.8f, 0.0f, 0xFFFFFFFFu);
+
+    // 音量項目。選択中は左側に選択マークを表示する。
+    if (selection == 0) Novice::ScreenPrintf(565, 455, ">");
+    if (selection == 1) Novice::ScreenPrintf(565, 585, ">");
+    if (bgmImages[1] >= 0) Novice::DrawSprite(600, 385, bgmImages[1], 0.65f, 0.65f, 0.0f, 0xFFFFFFFFu);
     DrawVolumeBar(850, 435, BGM::GetBGMVolume(), selection == 0);
     DrawVolumeNumber(1330, 438, static_cast<int>(BGM::GetBGMVolume() * 100.0f + 0.5f));
-    Novice::ScreenPrintf(650, 570, "%s SE VOLUME", selection == 1 ? ">" : " ");
+    if (bgmImages[2] >= 0) Novice::DrawSprite(600, 515, bgmImages[2], 0.65f, 0.65f, 0.0f, 0xFFFFFFFFu);
     DrawVolumeBar(850, 565, BGM::GetSEVolume(), selection == 1);
     DrawVolumeNumber(1330, 568, static_cast<int>(BGM::GetSEVolume() * 100.0f + 0.5f));
-    Novice::ScreenPrintf(650, 700, "W / S : SELECT    A / D : VOLUME");
-    Novice::ScreenPrintf(650, 750, "ENTER / X : RETURN");
+
+    // 操作説明画像は下部に2列で配置する。
+    if (bgmImages[3] >= 0) Novice::DrawSprite(575, 650, bgmImages[3], 0.52f, 0.52f, 0.0f, 0xFFFFFFFFu);
+    if (bgmImages[4] >= 0) Novice::DrawSprite(930, 650, bgmImages[4], 0.52f, 0.52f, 0.0f, 0xFFFFFFFFu);
+    if (bgmImages[5] >= 0) Novice::DrawSprite(575, 710, bgmImages[5], 0.43f, 0.43f, 0.0f, 0xFFFFFFFFu);
+    if (bgmImages[6] >= 0) Novice::DrawSprite(930, 710, bgmImages[6], 0.43f, 0.43f, 0.0f, 0xFFFFFFFFu);
+    if (bgmImages[7] >= 0) Novice::DrawSprite(575, 765, bgmImages[7], 0.43f, 0.43f, 0.0f, 0xFFFFFFFFu);
+    if (bgmImages[8] >= 0) Novice::DrawSprite(930, 765, bgmImages[8], 0.43f, 0.43f, 0.0f, 0xFFFFFFFFu);
 }
 
 // タイトル専用の背景。戦闘中のプレイヤー状態には触れない。

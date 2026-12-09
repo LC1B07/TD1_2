@@ -33,6 +33,8 @@ namespace Pause {
                 return ResourceManager::LoadTexture("./Resources/images/Esc/Bosssentaku.png");
             case MenuItem::Retry:
                 return ResourceManager::LoadTexture("./Resources/images/Result/saicyousen.png");
+            case MenuItem::Resume:
+                return ResourceManager::LoadTexture("./Resources/images/Esc/tojiru.png");
             case MenuItem::Exit:
                 return ResourceManager::LoadTexture("./Resources/images/Esc/GameEnd.png");
             default:
@@ -184,7 +186,11 @@ namespace Pause {
         Novice::DrawBox(0, 0, kWidth, kHeight, 0.0f,
             (0x00000000u | static_cast<unsigned int>(alpha)), kFillModeSolid);
 
-        Novice::ScreenPrintf(910, 215, "PAUSE");
+        // PAUSE見出しはResources/images/Esc/Pause.pngを使用する。
+        static const int pauseTexture = ResourceManager::LoadTexture("./Resources/images/Esc/Pause.png");
+        if (pauseTexture >= 0) {
+            Novice::DrawSprite(860, 190, pauseTexture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
+        }
         for (int i = 0; i < static_cast<int>(MenuItem::Count); ++i) {
             DrawMenuItem(i, i == state.selection);
         }
