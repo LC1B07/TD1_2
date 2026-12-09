@@ -48,6 +48,15 @@ const char* GetSEPath(SE type) {
     case SE::DRAGON_DASH: return "./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu_tosin.mp3";
     case SE::EXPLOSION: return "./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/small_explosion2.mp3";
     case SE::DRAGON_DEFEAT: return "./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/UMA_scream.mp3";
+    case SE::DRAGON_LIGHTNING: return "./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/small_explosion2.mp3";
+    case SE::PLAYER_JUMP: return "./Resources/Sounds/SE/Player/jump.mp3";
+    case SE::PLAYER_ATTACK: return "./Resources/Sounds/SE/Player/Attck1.mp3";
+    case SE::PLAYER_KICK: return "./Resources/Sounds/SE/Player/Attck3.mp3";
+    case SE::PLAYER_HIT: return "./Resources/Sounds/SE/Player/Attck_Hit.mp3";
+    case SE::PLAYER_DASH: return "./Resources/Sounds/SE/Player/Dash.mp3";
+    case SE::PLAYER_PARRY: return "./Resources/Sounds/SE/Player/Parry.mp3";
+    case SE::PLAYER_COUNTER: return "./Resources/Sounds/SE/Player/Counter.mp3";
+    case SE::PLAYER_CLASH: return "./Resources/Sounds/SE/Player/Sword_clash.mp3";
     default: return nullptr;
     }
 }
@@ -104,19 +113,19 @@ void Stop() {
     currentType = Type::NONE;
 }
 
-void PlaySE(SE type) {
+int PlaySE(SE type, float volumeScale) {
     const char* path = GetSEPath(type);
     if (!path) {
-        return;
+        return -1;
     }
 
     const int audioHandle = ResourceManager::LoadAudio(path);
     if (audioHandle < 0) {
-        return;
+        return -1;
     }
 
     // SEはBGMと別のボイスとして再生するため、BGMを止めない。
-    Novice::PlayAudio(audioHandle, false, seVolume);
+    return Novice::PlayAudio(audioHandle, false, ClampVolume(seVolume * volumeScale));
 }
 
 void SetBGMVolume(float volume) {
@@ -129,6 +138,10 @@ void SetBGMVolume(float volume) {
 void SetSEVolume(float volume) {
     seVolume = ClampVolume(volume);
 }
+
+float GetBGMVolume() { return bgmVolume; }
+
+float GetSEVolume() { return seVolume; }
 
 void Finalize() {
     Stop();

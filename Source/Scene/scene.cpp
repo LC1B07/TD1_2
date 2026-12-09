@@ -125,6 +125,56 @@ void UpdateOtherScene(Scene& currentScene, const char keys[], const char preKeys
 	}
 }
 
+// BGM/SE設定画面。上下で項目選択、左右で音量調整、決定で戻る。
+void UpdateAudioSettingsScene(Scene& currentScene, int& selection, const char keys[], const char preKeys[]) {
+    const bool up = (keys[DIK_W] && !preKeys[DIK_W]) || Controller::IsPressed(Controller::Button::kPadButton0);
+    const bool down = (keys[DIK_S] && !preKeys[DIK_S]) || Controller::IsPressed(Controller::Button::kPadButton1);
+    const bool left = (keys[DIK_A] && !preKeys[DIK_A]) || Controller::IsPressed(Controller::Button::kPadButton2) || Controller::IsLeftStickLeftPressed();
+    const bool right = (keys[DIK_D] && !preKeys[DIK_D]) || Controller::IsPressed(Controller::Button::kPadButton3) || Controller::IsLeftStickRightPressed();
+    const bool back = (keys[DIK_RETURN] && !preKeys[DIK_RETURN]) || Controller::IsPressed(Controller::Button::kPadButton10) || Controller::IsPressed(Controller::Button::kPadButton12);
+
+    if (up) selection = 0;
+    if (down) selection = 1;
+    if (left || right) {
+        const float delta = right ? 0.05f : -0.05f;
+        if (selection == 0) {
+            BGM::SetBGMVolume(BGM::GetBGMVolume() + delta);
+        } else {
+            BGM::SetSEVolume(BGM::GetSEVolume() + delta);
+            // SE音量は変更した瞬間にクリック音で確認できる。
+            BGM::PlaySE(BGM::SE::CLICK);
+        }
+    }
+    if (back) {
+        BGM::PlaySE(BGM::SE::CLICK);
+        currentScene = SCENE_TITLE;
+    }
+}
+
+static void DrawVolumeBar(int x, int y, float volume, bool selected) {
+    const int width = 500;
+    Novice::DrawBox(x, y, width, 30, 0.0f, 0x182235FFu, kFillModeSolid);
+    Novice::DrawBox(x, y, static_cast<int>(width * volume), 30, 0.0f,
+        selected ? 0x69BFFFFFu : 0x5596C8FFu, kFillModeSolid);
+    Novice::DrawBox(x, y, width, 30, 0.0f, selected ? 0xB8E5FFFFu : 0x64748BFFu, kFillModeWireFrame);
+}
+
+void DrawAudioSettingsScene(int selection) {
+    DrawTitleBackground();
+    Novice::SetBlendMode(kBlendModeNormal);
+    Novice::DrawBox(510, 245, 900, 590, 0.0f, 0x101827E8u, kFillModeSolid);
+    Novice::DrawBox(510, 245, 900, 590, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
+    Novice::ScreenPrintf(875, 315, "AUDIO SETTINGS");
+    Novice::ScreenPrintf(650, 440, "%s BGM VOLUME", selection == 0 ? ">" : " ");
+    DrawVolumeBar(850, 435, BGM::GetBGMVolume(), selection == 0);
+    Novice::ScreenPrintf(1370, 443, "%d%%", static_cast<int>(BGM::GetBGMVolume() * 100.0f + 0.5f));
+    Novice::ScreenPrintf(650, 570, "%s SE VOLUME", selection == 1 ? ">" : " ");
+    DrawVolumeBar(850, 565, BGM::GetSEVolume(), selection == 1);
+    Novice::ScreenPrintf(1370, 573, "%d%%", static_cast<int>(BGM::GetSEVolume() * 100.0f + 0.5f));
+    Novice::ScreenPrintf(650, 700, "W / S : SELECT    A / D : VOLUME");
+    Novice::ScreenPrintf(650, 750, "ENTER / X : RETURN");
+}
+
 // タイトル専用の背景。戦闘中のプレイヤー状態には触れない。
 void DrawTitleBackground() {
 	static const int textures[] = {

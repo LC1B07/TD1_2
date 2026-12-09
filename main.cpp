@@ -129,6 +129,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	BGM::Play(BGM::Type::TITLE);
 
 	int titleSelection = 0;
+	int audioSettingSelection = 0;
 	int bossSelection = 0;
 	const int resultFadeFrames = 60;
 	int resultFadeTimer = 0;
@@ -264,6 +265,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 				BGM::Play(BGM::Type::GAMEOVER);
 				break;
 			case SCENE_BGM:
+				// 設定画面ではタイトルBGMを流したまま音量を調整する。
+				break;
 			case SCENE_CREDITS:
 			case SCENE_BOSS_SELECT:
 			default:
@@ -314,14 +317,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_BGM:
 
-			UpdateOtherScene(currentScene, keys, preKeys);
-			DrawTitleBackground();
-			Novice::SetBlendMode(kBlendModeNormal);
-			Novice::DrawBox(560, 300, 800, 420, 0.0f, 0x101827D8u, kFillModeSolid);
-			Novice::DrawBox(560, 300, 800, 420, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
-			Novice::ScreenPrintf(900, 390, "BGM SETTINGS");
-			Novice::ScreenPrintf(820, 540, "BGM VOLUME SETTINGS - COMING SOON");
-			Novice::ScreenPrintf(800, 650, "PRESS ENTER / X TO RETURN");
+			UpdateAudioSettingsScene(currentScene, audioSettingSelection, keys, preKeys);
+			DrawAudioSettingsScene(audioSettingSelection);
 
 			break;
 

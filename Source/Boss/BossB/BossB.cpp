@@ -3,6 +3,7 @@
 #include "../../Controller/Controller.h"
 #include "../../Player/player.h"
 #include "../../ResourceManager/ResourceManager.h"
+#include "../../BGM/BGM.h"
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -616,23 +617,23 @@ namespace BossB::DragonDetail {
 	}
 
 	struct Battle : PlayerState {
-		const int dragonRoar = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/UMA_scream.mp3");
+		const int dragonRoar = 1;
 		const float kDragonRoarVolume = 0.8f;
 		// ブレス発射音：複数のブレスで共通の再生ハンドルを使用する。
-		const int dragonBreathSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/dragon_breath1.mp3");
+		const int dragonBreathSE = 1;
 		const float kDragonBreathVolume = 0.7f;
 		int dragonBreathVoice = -1;
 		bool wasBreathFiring = false;
 		// 落雷の瞬間に再生する効果音（ループなし）
-		const int lightningSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/small_explosion2.mp3");
+		const int lightningSE = 1;
 		const float kLightningSEVolume = 0.5f;
 		// 突進開始時に一度だけ再生する効果音。
-		const int dragonRushSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu_tosin.mp3");
+		const int dragonRushSE = 1;
 		const float kDragonRushVolume = 0.6f;
 		int dragonRushVoice = -1;
 		bool wasDragonRushing = false;
 		// しっぽの薙ぎ払い開始時に再生する拘束攻撃音。
-		const int dragonBindSE = ResourceManager::LoadAudio("./Resources/Sounds/SE/SCENE_BOSS_B_Dragon/ryu_kousoku.mp3");
+		const int dragonBindSE = 1;
 		const float kDragonBindVolume = 0.8f;
 		int dragonBindVoice = -1;
 		bool wasDragonBinding = false;
@@ -796,7 +797,7 @@ namespace BossB::DragonDetail {
 			if (bossIntroTimer < kBossIntroFrames) {
 				// 登場中は戦闘更新を行わない。背景と待機アニメーションは描画側で進む。
 				++bossIntroTimer;
-				if (bossIntroTimer == kDragonFlyFrames && dragonRoar >= 0) Novice::PlayAudio(dragonRoar, false, kDragonRoarVolume);
+				if (bossIntroTimer == kDragonFlyFrames && dragonRoar >= 0) BGM::PlaySE(BGM::SE::DRAGON_DEFEAT, kDragonRoarVolume / 0.7f);
 			}
 			else if (defeatTimer >= 0) {
 				++defeatTimer;
@@ -1074,7 +1075,7 @@ namespace BossB::DragonDetail {
 						for (int i = 0; i < (bossPhase == 2 ? kRushLightningCount : kPhase1LightningCount); ++i) {
 							if (charge.timer == 1 + i * kRushLightningInterval) {
 								lightningTimer[i] = kRushLightningDuration;
-								if (lightningSE >= 0) Novice::PlayAudio(lightningSE, false, kLightningSEVolume);
+								if (lightningSE >= 0) BGM::PlaySE(BGM::SE::DRAGON_LIGHTNING, kLightningSEVolume / 0.7f);
 							}
 							// 雷は地面付近でのみ当たり判定を持つ。
 							if (lightningTimer[i] > 0 && !lightningHit[i] && dashTimer <= 0 &&
@@ -1647,7 +1648,7 @@ namespace BossB::DragonDetail {
 					(breathSecond.waitTimer <= 0 && (breathSecond.phase == BREATH_EXTEND || breathSecond.phase == BREATH_HOLD)) ||
 					(breathThird.waitTimer <= 0 && (breathThird.phase == BREATH_EXTEND || breathThird.phase == BREATH_HOLD)));
 			if (breathFiring && !wasBreathFiring && dragonBreathSE >= 0) {
-				dragonBreathVoice = Novice::PlayAudio(dragonBreathSE, false, kDragonBreathVolume);
+				dragonBreathVoice = BGM::PlaySE(BGM::SE::DRAGON_BREATH, kDragonBreathVolume / 0.7f);
 			}
 			// ブレス終了・撃破・ゲームオーバー時は効果音を停止する。
 			if (!breathFiring && dragonBreathVoice >= 0) {
@@ -1661,7 +1662,7 @@ namespace BossB::DragonDetail {
 				bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 &&
 				awakeningTimer <= 0 && charge.phase == CHARGE_RUSH;
 			if (dragonRushing && !wasDragonRushing && dragonRushSE >= 0) {
-				dragonRushVoice = Novice::PlayAudio(dragonRushSE, false, kDragonRushVolume);
+				dragonRushVoice = BGM::PlaySE(BGM::SE::DRAGON_DASH, kDragonRushVolume / 0.7f);
 			}
 			if (!dragonRushing && dragonRushVoice >= 0) {
 				Novice::StopAudio(dragonRushVoice);
@@ -1674,7 +1675,7 @@ namespace BossB::DragonDetail {
 				bossIntroTimer >= kBossIntroFrames && defeatTimer < 0 && awakeningTimer <= 0 &&
 				(wire.phase == WIRE_BOUND);
 			if (dragonBinding && !wasDragonBinding && dragonBindSE >= 0) {
-				dragonBindVoice = Novice::PlayAudio(dragonBindSE, false, kDragonBindVolume);
+				dragonBindVoice = BGM::PlaySE(BGM::SE::DRAGON_CHARGE, kDragonBindVolume / 0.7f);
 			}
 			// 回避・脱出・攻撃終了・戦闘終了時に停止する。
 			if (!dragonBinding && dragonBindVoice >= 0) {
