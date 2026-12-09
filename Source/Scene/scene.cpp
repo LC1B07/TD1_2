@@ -1,4 +1,4 @@
-
+﻿
 #include "../Scene/scene.h"
 
 #include "../Controller/Controller.h"
@@ -79,7 +79,7 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 
 		// 一番左から左に移動したら一番右へ
 		if (titleSelection < 0) {
-			titleSelection = 3;
+			titleSelection = 2;
 		}
 	}
 
@@ -89,7 +89,7 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 		titleSelection++;
 
 		// 一番右から右に移動したら一番左へ
-		if (titleSelection > 3) {
+		if (titleSelection > 2) {
 			titleSelection = 0;
 		}
 	}
@@ -100,18 +100,15 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 		switch (titleSelection) {
 
 		case 0:
+			// PLAYを選ぶと、まずチュートリアルへ進む。
 			currentScene = SCENE_TUTORIAL;
 			break;
 
 		case 1:
-			currentScene = SCENE_BOSS_SELECT;
-			break;
-
-		case 2:
 			currentScene = SCENE_BGM;
 			break;
 
-		case 3:
+		case 2:
 			currentScene = SCENE_CREDITS;
 			break;
 		}
@@ -212,19 +209,16 @@ void DrawTitleScene(int titleSelection) {
 		}
 	}
 	if (subtitle >= 0) Novice::DrawSprite(logoX, logoY, subtitle, 1.0f, 1.0f, 0.0f, WithAlpha(0xFFFFFF00u, subAlpha));
-	static const int tutorialTexture = ResourceManager::LoadTexture("./Resources/images/Title/Tutorial.png");
 	static const int playTexture = ResourceManager::LoadTexture("./Resources/images/Title/Play.png");
 	static const int audioTexture = ResourceManager::LoadTexture("./Resources/images/Title/Audio.png");
 	static const int creditTexture = ResourceManager::LoadTexture("./Resources/images/Title/Credit.png");
 	static const int choiceTexture = ResourceManager::LoadTexture("./Resources/images/Title/Choice.png");
 
-	DrawMenuButton(100, 780, "TUTORIAL", titleSelection == 0, tutorialTexture);
+	DrawMenuButton(320, 780, "PLAY", titleSelection == 0, playTexture);
 
-	DrawMenuButton(530, 780, "PLAY", titleSelection == 1, playTexture);
+	DrawMenuButton(785, 780, "BGM", titleSelection == 1, audioTexture);
 
-	DrawMenuButton(960, 780, "BGM", titleSelection == 2, audioTexture);
-
-	DrawMenuButton(1460, 780, "CREDIT", titleSelection == 3, creditTexture);
+	DrawMenuButton(1250, 780, "CREDIT", titleSelection == 2, creditTexture);
 
 	// 操作説明画像（300×100）を画面下部の中央に描画する。
 	if (choiceTexture >= 0) {

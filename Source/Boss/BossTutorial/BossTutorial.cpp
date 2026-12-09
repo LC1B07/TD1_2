@@ -3,6 +3,7 @@
 #include "../../Player/player.h"
 #include "../../Effect/effect.h"
 #include "../../ResourceManager/ResourceManager.h"
+#include "../../Controller/Controller.h"
 
 namespace BossTutorial {
 namespace {
@@ -102,7 +103,16 @@ void Reset(State& tutorial, GameState& gameState) {
 }
 
 void Update(State& tutorial, GameState& gameState, Scene& currentScene, const char keys[], const char preKeys[]) {
-	(void)currentScene;
+	// サンドバックの破壊アニメーション終了後、Enter またはコントローラのXでボス選択へ進む。
+	if (!tutorial.sandbagVisible) {
+		const bool enter = (preKeys[DIK_RETURN] == 0 && keys[DIK_RETURN] != 0);
+		const bool controllerX = Controller::IsPressed(Controller::Button::kPadButton12);
+		if (enter || controllerX) {
+			currentScene = SCENE_BOSS_SELECT;
+		}
+		return;
+	}
+
 	UpdateEffectTimers(gameState);
 	TickPlayerInvincibility(gameState.player);
 
@@ -188,6 +198,9 @@ void Draw(const State& tutorial, const GameState& gameState) {
 	Novice::ScreenPrintf(30, 58, "A/D: MOVE  SPACE: JUMP  SHIFT: DASH  H: SWORD  J: COUNTER");
 	Novice::ScreenPrintf(30, 86, tutorial.sandbagVisible ? "Attack the punching bag!" : "PUNCHING BAG DESTROYED!");
 	Novice::ScreenPrintf(30, 114, "PLAYER HP : %d", gameState.player.hp);
+	if (!tutorial.sandbagVisible) {
+		Novice::ScreenPrintf(690, 900, "ENTER / X : BOSS SELECT");
+	}
 }
 
 } // namespace BossTutorial
