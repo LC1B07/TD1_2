@@ -347,17 +347,17 @@ void UpdateBossSelectScene(Scene& currentScene, int& selection, const char keys[
 }
 
 // ボス選択専用のプレビュー。戦闘状態は変更しない。
-static void DrawSelectionOni(int x, int y) {
-	// BossA の基本図形による鬼の外見を選択画面にも使用する。
-	Novice::DrawBox(x - 125, y + 180, 90, 140, 0.0f, 0x553E54FFu, kFillModeSolid);
-	Novice::DrawBox(x + 35, y + 180, 90, 140, 0.0f, 0x553E54FFu, kFillModeSolid);
-	Novice::DrawBox(x - 150, y - 20, 300, 250, 0.0f, 0xAF4A50FFu, kFillModeSolid);
-	Novice::DrawEllipse(x, y - 65, 120, 115, 0.0f, 0xD85A4FFFu, kFillModeSolid);
-	Novice::DrawLine(x - 65, y - 150, x - 125, y - 235, 0xF5E5BCFFu);
-	Novice::DrawLine(x + 65, y - 150, x + 125, y - 235, 0xF5E5BCFFu);
-	Novice::DrawEllipse(x - 43, y - 70, 18, 14, 0.0f, 0xFFECB0FFu, kFillModeSolid);
-	Novice::DrawEllipse(x + 43, y - 70, 18, 14, 0.0f, 0xFFECB0FFu, kFillModeSolid);
-	Novice::DrawBox(x + 170, y - 100, 45, 360, 0.0f, 0x727985FFu, kFillModeSolid);
+static void DrawSelectionOni(unsigned int timer) {
+	static const int texture = ResourceManager::LoadTexture("./Resources/images/Boss_A_Oni/Oni_Idle.png");
+	if (texture < 0) return;
+	// 768×768 の待機画像を横4コマ、8フレームごとに切り替える。
+	const int frame = static_cast<int>((timer / 8u) % 4u);
+	// 透明余白を考慮し、鬼本体を左側パネルの中央に配置する。
+	constexpr int size = 1152;
+	constexpr int x = -130;
+	constexpr int y = -420;
+	Novice::DrawQuad(x, y, x + size, y, x, y + size, x + size, y + size,
+		frame * 768, 0, 768, 768, texture, 0xFFFFFFFFu);
 }
 
 void DrawBossSelectScene(int selection) {
@@ -377,7 +377,7 @@ void DrawBossSelectScene(int selection) {
 	if (sky >= 0) Novice::DrawQuad(0, 0, 960, 0, 0, 1080, 960, 1080, 0, 0, 1920, 1080, sky, 0xFF9999FFu);
 	if (bg >= 0) Novice::DrawQuad(960, 0, 1920, 0, 960, 1080, 1920, 1080, 0, 0, 1920, 1080, bg, 0x99BBFFFFu);
 	if (moon >= 0) Novice::DrawSprite(1250, 70, moon, 1.0f, 1.0f, 0.0f, 0xAACCFFFFu);
-	DrawSelectionOni(480, 350 + static_cast<int>(std::sin(timer * 0.05f) * 5.0f));
+	DrawSelectionOni(timer);
 	if (dragon >= 0) {
 		const int frame = static_cast<int>((timer / 8u) % 4u);
 		const int y = 210 + static_cast<int>(std::sin(timer * 0.04f) * 15.0f);
