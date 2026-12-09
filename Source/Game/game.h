@@ -245,10 +245,9 @@ struct GameState : PlayerState {
 
 	int swordHitFlashTimer = 0;
 
-	// F1キーで鬼の攻撃判定表示を切り替えるデバッグフラグ
-	bool showOniAttackHitboxes = false;
-
 	bool justWindow = false;
+	// F1で鬼の攻撃判定表示を切り替えるデバッグフラグ。
+	bool showOniAttackHitboxes = false;
 };
 
 // 共通関数
