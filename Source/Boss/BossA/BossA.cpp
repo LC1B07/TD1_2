@@ -1185,12 +1185,12 @@ namespace BossA {
 			Novice::ScreenPrintf(kWidth / 2 - 50, 300, "%d / %d", state.boss.clashClicks, kClashRequiredClicks);
 		}
 
-		if (state.swordHitFlashTimer > 0) {
-			Novice::ScreenPrintf(30, 177, "ATTACK HIT!");
-		}
-		if (state.counterEffect.timer > 0) {
-			Novice::ScreenPrintf(30, 205, "COUNTER SUCCESS!");
-		}
+	if (state.swordHitFlashTimer > 0) {
+		Novice::ScreenPrintf(30, 177, "ATTACK HIT!");
+	}
+	if (state.counterEffect.timer > 0) {
+		Novice::ScreenPrintf(30, 205, "COUNTER SUCCESS!");
+	}
 
 		// 命中位置に固定された数値を上へ浮かせる。複数ヒットも個別表示。
 		for (const auto& popup : state.boss.damagePopups) {

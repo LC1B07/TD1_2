@@ -1,4 +1,4 @@
-
+﻿
 #include "../Scene/scene.h"
 #include "../TimeAttack/TimeAttack.h"
 
@@ -80,7 +80,7 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 
 		// 一番左から左に移動したら一番右へ
 		if (titleSelection < 0) {
-			titleSelection = 3;
+			titleSelection = 2;
 		}
 	}
 
@@ -90,7 +90,7 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 		titleSelection++;
 
 		// 一番右から右に移動したら一番左へ
-		if (titleSelection > 3) {
+		if (titleSelection > 2) {
 			titleSelection = 0;
 		}
 	}
@@ -101,18 +101,15 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 		switch (titleSelection) {
 
 		case 0:
+			// PLAYを選ぶと、まずチュートリアルへ進む。
 			currentScene = SCENE_TUTORIAL;
 			break;
 
 		case 1:
-			currentScene = SCENE_BOSS_SELECT;
-			break;
-
-		case 2:
 			currentScene = SCENE_BGM;
 			break;
 
-		case 3:
+		case 2:
 			currentScene = SCENE_CREDITS;
 			break;
 		}
@@ -127,6 +124,112 @@ void UpdateOtherScene(Scene& currentScene, const char keys[], const char preKeys
 	if (enter) {
 		currentScene = SCENE_TITLE;
 	}
+}
+
+// BGM/SE設定画面。上下で項目選択、左右で音量調整、決定で戻る。
+void UpdateAudioSettingsScene(Scene& currentScene, int& selection, const char keys[], const char preKeys[]) {
+    const bool up = (keys[DIK_W] && !preKeys[DIK_W]) || Controller::IsPressed(Controller::Button::kPadButton0);
+    const bool down = (keys[DIK_S] && !preKeys[DIK_S]) || Controller::IsPressed(Controller::Button::kPadButton1);
+    const bool left = (keys[DIK_A] && !preKeys[DIK_A]) || Controller::IsPressed(Controller::Button::kPadButton2) || Controller::IsLeftStickLeftPressed();
+    const bool right = (keys[DIK_D] && !preKeys[DIK_D]) || Controller::IsPressed(Controller::Button::kPadButton3) || Controller::IsLeftStickRightPressed();
+    const bool back = (keys[DIK_RETURN] && !preKeys[DIK_RETURN]) || Controller::IsPressed(Controller::Button::kPadButton10) || Controller::IsPressed(Controller::Button::kPadButton12);
+
+    if (up) selection = 0;
+    if (down) selection = 1;
+    if (left || right) {
+        const float delta = right ? 0.05f : -0.05f;
+        if (selection == 0) {
+            BGM::SetBGMVolume(BGM::GetBGMVolume() + delta);
+        } else {
+            BGM::SetSEVolume(BGM::GetSEVolume() + delta);
+            // SE音量は変更した瞬間にクリック音で確認できる。
+            BGM::PlaySE(BGM::SE::CLICK);
+        }
+    }
+    if (back) {
+        BGM::PlaySE(BGM::SE::CLICK);
+        currentScene = SCENE_TITLE;
+    }
+}
+
+static void DrawVolumeBar(int x, int y, float volume, bool selected) {
+	const int width = 500;
+	const int height = 30;
+	if (volume < 0.0f) volume = 0.0f;
+	if (volume > 1.0f) volume = 1.0f;
+	Novice::DrawBox(x, y, width, height, 0.0f, 0x182235FFu, kFillModeSolid);
+	Novice::DrawBox(x, y, static_cast<int>(width * volume), height, 0.0f,
+		selected ? 0x69BFFFFFu : 0x5596C8FFu, kFillModeSolid);
+	Novice::DrawBox(x, y, width, height, 0.0f, selected ? 0xB8E5FFFFu : 0x64748BFFu, kFillModeWireFrame);
+}
+
+// Resources/images/BGM 内の文字画像を、縦横比を維持して指定領域に収める。
+static void DrawBGMTextImage(int texture, int sourceWidth, int sourceHeight,
+	int x, int y, float maxWidth, float maxHeight) {
+	if (texture < 0 || sourceWidth <= 0 || sourceHeight <= 0) return;
+	const float scaleX = maxWidth / static_cast<float>(sourceWidth);
+	const float scaleY = maxHeight / static_cast<float>(sourceHeight);
+	const float scale = (scaleX < scaleY) ? scaleX : scaleY;
+	const float drawWidth = sourceWidth * scale;
+	const float drawHeight = sourceHeight * scale;
+	Novice::DrawSprite(
+		x + static_cast<int>((maxWidth - drawWidth) * 0.5f),
+		y + static_cast<int>((maxHeight - drawHeight) * 0.5f),
+		texture, scale, scale, 0.0f, 0xFFFFFFFFu);
+}
+
+void DrawAudioSettingsScene(int selection) {
+	DrawTitleBackground();
+	Novice::SetBlendMode(kBlendModeNormal);
+
+	// BGM画面用の文字画像を読み込む。
+	static const int titleTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM1.png");
+	static const int bgmLabelTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM2.png");
+	static const int seLabelTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM3.png");
+	static const int keyboardSwitchTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM4.png");
+	static const int keyboardVolumeTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM5.png");
+	static const int controllerSwitchTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM6.png");
+	static const int controllerVolumeTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM7.png");
+	static const int returnInputTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM8.png");
+	static const int returnTextTexture = ResourceManager::LoadTexture("./Resources/images/BGM/BGM9.png");
+
+	// 画面全体を使い、文字画像の比率を崩さずに配置する。
+	const int panelX = 250;
+	const int panelY = 105;
+	const int panelWidth = 1420;
+	const int panelHeight = 870;
+	Novice::DrawBox(panelX, panelY, panelWidth, panelHeight, 0.0f, 0x101827E8u, kFillModeSolid);
+	Novice::DrawBox(panelX, panelY, panelWidth, panelHeight, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
+
+	// 見出し
+	DrawBGMTextImage(titleTexture, 200, 100, 860, 125, 200.0f, 90.0f);
+
+	// BGM / SE の項目名と音量バー。選択中の項目は枠で強調する。
+	if (selection == 0) {
+		Novice::DrawBox(390, 285, 1120, 105, 0.0f, 0x29476566u, kFillModeSolid);
+		Novice::DrawBox(390, 285, 1120, 105, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
+	} else {
+		Novice::DrawBox(390, 425, 1120, 105, 0.0f, 0x29476566u, kFillModeSolid);
+		Novice::DrawBox(390, 425, 1120, 105, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
+	}
+
+	DrawBGMTextImage(bgmLabelTexture, 300, 100, 420, 290, 360.0f, 95.0f);
+	DrawVolumeBar(850, 322, BGM::GetBGMVolume(), selection == 0);
+	Novice::ScreenPrintf(1380, 330, "%d%%", static_cast<int>(BGM::GetBGMVolume() * 100.0f + 0.5f));
+
+	DrawBGMTextImage(seLabelTexture, 200, 100, 420, 430, 360.0f, 95.0f);
+	DrawVolumeBar(850, 462, BGM::GetSEVolume(), selection == 1);
+	Novice::ScreenPrintf(1380, 470, "%d%%", static_cast<int>(BGM::GetSEVolume() * 100.0f + 0.5f));
+
+	// 操作説明も画像化された文字を使用し、全て同じ倍率で潰れないように表示。
+	DrawBGMTextImage(keyboardSwitchTexture, 600, 100, 430, 555, 1060.0f, 62.0f);
+	DrawBGMTextImage(keyboardVolumeTexture, 600, 100, 430, 625, 1060.0f, 62.0f);
+	DrawBGMTextImage(controllerSwitchTexture, 700, 100, 430, 695, 1060.0f, 62.0f);
+	DrawBGMTextImage(controllerVolumeTexture, 700, 100, 430, 765, 1060.0f, 62.0f);
+
+	// 「Enter / X」と「でタイトルに戻る」を横並びにして1つの案内として表示。
+	DrawBGMTextImage(returnInputTexture, 700, 100, 500, 845, 490.0f, 70.0f);
+	DrawBGMTextImage(returnTextTexture, 700, 100, 1000, 845, 490.0f, 70.0f);
 }
 
 // タイトル専用の背景。戦闘中のプレイヤー状態には触れない。
@@ -213,19 +316,16 @@ void DrawTitleScene(int titleSelection) {
 		}
 	}
 	if (subtitle >= 0) Novice::DrawSprite(logoX, logoY, subtitle, 1.0f, 1.0f, 0.0f, WithAlpha(0xFFFFFF00u, subAlpha));
-	static const int tutorialTexture = ResourceManager::LoadTexture("./Resources/images/Title/Tutorial.png");
 	static const int playTexture = ResourceManager::LoadTexture("./Resources/images/Title/Play.png");
 	static const int audioTexture = ResourceManager::LoadTexture("./Resources/images/Title/Audio.png");
 	static const int creditTexture = ResourceManager::LoadTexture("./Resources/images/Title/Credit.png");
 	static const int choiceTexture = ResourceManager::LoadTexture("./Resources/images/Title/Choice.png");
 
-	DrawMenuButton(100, 780, "TUTORIAL", titleSelection == 0, tutorialTexture);
+	DrawMenuButton(320, 780, "PLAY", titleSelection == 0, playTexture);
 
-	DrawMenuButton(530, 780, "PLAY", titleSelection == 1, playTexture);
+	DrawMenuButton(785, 780, "BGM", titleSelection == 1, audioTexture);
 
-	DrawMenuButton(960, 780, "BGM", titleSelection == 2, audioTexture);
-
-	DrawMenuButton(1460, 780, "CREDIT", titleSelection == 3, creditTexture);
+	DrawMenuButton(1250, 780, "CREDIT", titleSelection == 2, creditTexture);
 
 	// 操作説明画像（300×100）を画面下部の中央に描画する。
 	if (choiceTexture >= 0) {
@@ -320,12 +420,16 @@ void DrawResultFade(int timer, int duration) {
 
 // クレジット描画
 void DrawCreditsScene() {
+	// タイトル・BGM画面と同じ背景を使用して画面全体の統一感を出す。
+	DrawTitleBackground();
 
-	Novice::ScreenPrintf(590, 220, "CREDITS");
+	Novice::SetBlendMode(kBlendModeNormal);
+	Novice::DrawBox(560, 250, 800, 520, 0.0f, 0x101827D8u, kFillModeSolid);
+	Novice::DrawBox(560, 250, 800, 520, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
 
-	Novice::ScreenPrintf(490, 350, "Created by: (your name)");
-
-	Novice::ScreenPrintf(480, 470, "ENTER を 押して タイトル に 戻る");
+	Novice::ScreenPrintf(920, 330, "CREDITS");
+	Novice::ScreenPrintf(820, 470, "Created by: (your name)");
+	Novice::ScreenPrintf(790, 680, "PRESS ENTER / X TO RETURN");
 }
 
 // ボス選択（A / D または十字キー、Enter で決定）

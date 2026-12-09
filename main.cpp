@@ -1,4 +1,4 @@
-﻿
+
 #include <Novice.h>
 #include <Windows.h>
 #include <cstring>
@@ -131,6 +131,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	BGM::Play(BGM::Type::TITLE);
 
 	int titleSelection = 0;
+	int audioSettingSelection = 0;
 	int bossSelection = 0;
 	const int resultFadeFrames = 60;
 	int resultFadeTimer = 0;
@@ -266,6 +267,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 				BGM::Play(BGM::Type::GAMEOVER);
 				break;
 			case SCENE_BGM:
+				// 設定画面ではタイトルBGMを流したまま音量を調整する。
+				break;
 			case SCENE_CREDITS:
 			case SCENE_BOSS_SELECT:
 			default:
@@ -326,9 +329,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_BGM:
 
-			UpdateOtherScene(currentScene, keys, preKeys);
-			Novice::ScreenPrintf(10, 10, "BGM SETTINGS");
-			Novice::ScreenPrintf(10, 50, "Press ENTER to return to TITLE");
+			UpdateAudioSettingsScene(currentScene, audioSettingSelection, keys, preKeys);
+			DrawAudioSettingsScene(audioSettingSelection);
 
 			break;
 
@@ -342,7 +344,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_TUTORIAL:
 
-			BossTutorial::Update(tutorialState, state, currentScene, keys, preKeys);
+			BossTutorial::Update(tutorialState, state, currentScene, keys, preKeys, leftPressed, rightPressed);
 
 			BossTutorial::Draw(tutorialState, state);
 

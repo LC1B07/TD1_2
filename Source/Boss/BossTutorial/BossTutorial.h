@@ -31,7 +31,7 @@ struct State {
 };
 
 void Reset(State& tutorial, GameState& gameState);
-void Update(State& tutorial, GameState& gameState, Scene& currentScene, const char keys[], const char preKeys[]);
+void Update(State& tutorial, GameState& gameState, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed);
 void Draw(const State& tutorial, const GameState& gameState);
 
 } // namespace BossTutorial
