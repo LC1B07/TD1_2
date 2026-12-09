@@ -2357,10 +2357,33 @@ namespace BossB::DragonDetail {
 					introHp = 1.0f;
 				const int maxHP = bossPhase == 2 ? kBossPhase2MaxHP : kBossMaxHP;
 				const float hpRatio = (float)boss.hp / (float)maxHP * introHp;
-				Novice::DrawBox(hpBarX - 3, hpBarY - 3, hpBarWidth + 6, hpBarHeight + 6, 0.0f, 0xB9D8E8FFu, kFillModeSolid);
-				Novice::DrawBox(hpBarX, hpBarY, hpBarWidth, hpBarHeight, 0.0f, 0x292331FFu, kFillModeSolid);
-				if (boss.hp > 0) {
-					Novice::DrawBox(hpBarX, hpBarY, (int)(hpBarWidth * hpRatio), hpBarHeight, 0.0f, 0xD83C52FFu, kFillModeSolid);
+				// HP画像の外枠は固定し、赤い部分だけを左から切り出す。
+				const int hpFrameTexture = ResourceManager::LoadTexture("./Resources/images/BossHP/BossHP.png");
+				const int hpFillTexture = ResourceManager::LoadTexture("./Resources/images/BossHP/BossHP2.png");
+				const float imageHpRatio = (hpRatio < 0.0f) ? 0.0f : ((hpRatio > 1.0f) ? 1.0f : hpRatio);
+				constexpr int imageX = 550;
+				constexpr int imageY = 235;
+				constexpr int imageW = 820;
+				constexpr int imageH = 68;
+				if (hpFrameTexture >= 0 && hpFillTexture >= 0) {
+					Novice::DrawQuad(imageX, imageY, imageX + imageW, imageY,
+						imageX, imageY + imageH, imageX + imageW, imageY + imageH,
+						0, 0, 600, 50, hpFrameTexture, 0xFFFFFFFFu);
+					const int sourceW = static_cast<int>(574.0f * imageHpRatio);
+					if (sourceW > 0) {
+						const int left = imageX + 14 * imageW / 600;
+						const int right = imageX + (14 + sourceW) * imageW / 600;
+						Novice::DrawQuad(left, imageY, right, imageY,
+							left, imageY + imageH, right, imageY + imageH,
+							14, 0, sourceW, 50, hpFillTexture, 0xFFFFFFFFu);
+					}
+				}
+				else {
+					Novice::DrawBox(hpBarX - 3, hpBarY - 3, hpBarWidth + 6, hpBarHeight + 6, 0.0f, 0xB9D8E8FFu, kFillModeSolid);
+					Novice::DrawBox(hpBarX, hpBarY, hpBarWidth, hpBarHeight, 0.0f, 0x292331FFu, kFillModeSolid);
+					if (boss.hp > 0) {
+						Novice::DrawBox(hpBarX, hpBarY, (int)(hpBarWidth * hpRatio), hpBarHeight, 0.0f, 0xD83C52FFu, kFillModeSolid);
+					}
 				}
 				DEBUG_SCREEN_PRINTF(hpBarX + 330, hpBarY + 17, "HP %d / %d", boss.hp, maxHP);
 				DEBUG_SCREEN_PRINTF(hpBarX, hpBarY + 39, "PHASE %d / 2", bossPhase);

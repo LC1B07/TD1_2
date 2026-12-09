@@ -248,7 +248,7 @@ void DrawAudioSettingsScene(int selection) {
 }
 
 // タイトル専用の背景。戦闘中のプレイヤー状態には触れない。
-void DrawTitleBackground() {
+static void DrawTitleBackgroundImpl(bool titleClash) {
 	static const int textures[] = {
 		ResourceManager::LoadTexture("./Resources/images/Title/Background.png"),
 		ResourceManager::LoadTexture("./Resources/images/Title/Background2.png"),
@@ -262,6 +262,13 @@ void DrawTitleBackground() {
 	static const int dragonTexture = ResourceManager::LoadTexture("./Resources/images/Boss_B_Dragon/ryu_toujou.png");
 	static float scroll[6] = {};
 	static unsigned int runTimer = 0;
+	static unsigned int encounterTimer = 0;
+	const unsigned int encounter = encounterTimer % 720u;
+	const bool clashing = titleClash && encounter >= 372u && encounter < 480u;
+	if (titleClash) ++encounterTimer;
+	static const int oniRush = ResourceManager::LoadTexture("./Resources/images/Boss_A_Oni/Oni_Rush.png");
+	static const int oniClash = ResourceManager::LoadTexture("./Resources/images/Boss_A_Oni/Oni_Clash.png");
+	static const int playerClash = ResourceManager::LoadTexture("./Resources/images/Player/player_tubazeri.png");
 	const int backgroundOffsetY = -180; // 背景とプレイヤーを上へ移動
 	const float speeds[6] = { 0.0f, 0.0f, 0.3f, 1.2f, 3.0f, 5.0f };
 	Novice::SetBlendMode(kBlendModeNormal);
@@ -288,26 +295,83 @@ void DrawTitleBackground() {
 		if (speeds[i] > 0.0f) {
 			// 2枚並べて画面端から途切れないようにする。
 			Novice::DrawSprite(x + 1920, backgroundOffsetY, textures[i], 1.0f, 1.0f, 0.0f, 0xFFFFFFFFu);
-			scroll[i] = std::fmod(scroll[i] + speeds[i], 1920.0f);
+			if (!clashing) scroll[i] = std::fmod(scroll[i] + speeds[i], 1920.0f);
 		}
 	}
 	// 上へ移動した地面の下端から画面下端まで、地面の色で埋める。
 	Novice::DrawBox(0, 1080 + backgroundOffsetY, 1920, -backgroundOffsetY, 0.0f, 0x020516FFu, kFillModeSolid);
 	// プレイヤーの足元も地面と同じ量だけ移動する。
-	if (runTexture >= 0) {
+	if (runTexture >= 0 && (!clashing || playerClash < 0)) {
 		const int frame = static_cast<int>((runTimer / 6u) % 3u);
 		const int size = 140;
-		const int x = 925 - size / 2, y = 928 - size + backgroundOffsetY;
+		const int footPixels[3] = { 122, 126, 125 };
+		const int x = 925 - size / 2, y = 928 + backgroundOffsetY - footPixels[frame] * size / 128;
 		Novice::DrawQuad(x, y, x + size, y, x, y + size, x + size, y + size,
 			frame * 128, 0, 128, 128, runTexture, 0xFFFFFFFFu);
 	}
+	// タイトル専用の演出。戦闘状態や入力には影響させない。
+	if (titleClash && encounter >= 300u && encounter < 540u) {
+		constexpr int feet = 748;
+		constexpr int contactOniX = 1090;
+		int center = contactOniX;
+		if (encounter < 372u) center += static_cast<int>((372u - encounter) * 15u);
+		const bool knockback = encounter >= 480u;
+		const float flyTime = knockback ? static_cast<float>(encounter - 480u) : 0.0f;
+		if (knockback) center += static_cast<int>(flyTime * 26.0f);
+		const int shake = clashing ? ((encounter / 2u) % 2u ? 3 : -3) : 0;
+		if (clashing && playerClash >= 0) {
+			// 256×128の鍔迫り合い画像は1枚として使用する。
+			const int x = 785 - shake;
+			Novice::DrawQuad(x, feet - 140, x + 280, feet - 140,
+				x, feet, x + 280, feet, 0, 0, 256, 128, playerClash, 0xFFFFFFFFu);
+		}
+		if ((clashing || knockback) && oniClash >= 0) {
+			const int frame = knockback ? 1 : static_cast<int>(((encounter - 372u) / 8u) % 2u);
+			const float scale = 0.8f; // 鍔迫り合い画像だけ縮小
+			const int size = static_cast<int>(887 * scale);
+			const int anchor = frame == 0 ? 392 : 356;
+			const int right = center + static_cast<int>(anchor * scale) + shake;
+			const int footPixels[2] = { 752, 752 }; // ほぼ透明な画素を除いた実際の足元
+			// 吹き飛び中は放物線を描いて右上へ移動する。
+			const int lift = knockback ? static_cast<int>(std::fmax(0.0f, 15.0f * flyTime - 0.24f * flyTime * flyTime)) : 0;
+			const int top = feet - footPixels[frame] * size / 887 - lift;
+			Novice::DrawQuad(right, top, right - size, top, right, top + size,
+				right - size, top + size, frame * 887, 0, 887, 887, oniClash, 0xFFFFFFFFu);
+		}
+		else if (oniRush >= 0) {
+			const int frame = static_cast<int>((encounter / 5u) % 4u);
+			const int size = 768; // 鬼の走り画像を等倍で描画
+			const int left = center - size / 2;
+			const int right = left + size;
+			const int footPixels[4] = { 641, 641, 640, 641 }; // ほぼ透明な画素を除いた実際の足元
+			const int top = feet - footPixels[frame] * size / 768;
+			const bool retreat = encounter >= 480u;
+			const int x0 = retreat ? left : right;
+			const int x1 = retreat ? right : left;
+			Novice::DrawQuad(x0, top, x1, top, x0, top + size, x1, top + size,
+				frame * 768, 0, 768, 768, oniRush, 0xFFFFFFFFu);
+		}
+		if ((clashing && encounter % 8u < 3u) || (knockback && flyTime < 6.0f)) {
+			// 少数の線だけで接触時の火花を表現する。
+			for (int i = 0; i < 6; ++i) {
+				const float angle = i * 1.0471976f + static_cast<float>(encounter) * 0.1f;
+				const int dx = static_cast<int>(std::cos(angle) * (knockback ? 48.0f : 22.0f));
+				const int dy = static_cast<int>(std::sin(angle) * (knockback ? 48.0f : 22.0f));
+				Novice::DrawLine(1010, 665, 1010 + dx, 665 + dy, 0xFFE6A0FFu);
+			}
+		}
+	}
 	++runTimer;
+}
+
+void DrawTitleBackground() {
+	DrawTitleBackgroundImpl(false);
 }
 
 // タイトル描画
 void DrawTitleScene(int titleSelection) {
 
-	DrawTitleBackground();
+	DrawTitleBackgroundImpl(true);
 
 	// タイトルロゴを3枚の画像で描画する。
 	static const int logo = ResourceManager::LoadTexture("./Resources/images/Title/Kiryuutoubatu.png");

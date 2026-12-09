@@ -1227,8 +1227,31 @@ namespace BossA {
 		DEBUG_SCREEN_PRINTF(33, 965, "PLAYER HP : %d / %d", state.player.hp, kPlayerMaxHp);
 		DEBUG_SCREEN_PRINTF(890, 272, "ONI HP    : %d / %d", state.boss.hp, kOniMaxHp);
 
-		Novice::DrawBox(560, 255, 800, 12, 0.0f, 0x333333FFu, kFillModeSolid);
-		Novice::DrawBox(560, 255, 800 * state.boss.hp / kOniMaxHp, 12, 0.0f, 0xC94444FFu, kFillModeSolid);
+		// HP画像の外枠は固定し、赤い部分だけを左から切り出す。
+		const int hpFrameTexture = ResourceManager::LoadTexture("./Resources/images/BossHP/BossHP.png");
+		const int hpFillTexture = ResourceManager::LoadTexture("./Resources/images/BossHP/BossHP2.png");
+		const float imageHpRatio = ((static_cast<float>(state.boss.hp) / kOniMaxHp) < 0.0f) ? 0.0f : (((static_cast<float>(state.boss.hp) / kOniMaxHp) > 1.0f) ? 1.0f : (static_cast<float>(state.boss.hp) / kOniMaxHp));
+		constexpr int imageX = 550;
+		constexpr int imageY = 235;
+		constexpr int imageW = 820;
+		constexpr int imageH = 68;
+		if (hpFrameTexture >= 0 && hpFillTexture >= 0) {
+			Novice::DrawQuad(imageX, imageY, imageX + imageW, imageY,
+				imageX, imageY + imageH, imageX + imageW, imageY + imageH,
+				0, 0, 600, 50, hpFrameTexture, 0xFFFFFFFFu);
+			const int sourceW = static_cast<int>(574.0f * imageHpRatio);
+			if (sourceW > 0) {
+				const int left = imageX + 14 * imageW / 600;
+				const int right = imageX + (14 + sourceW) * imageW / 600;
+				Novice::DrawQuad(left, imageY, right, imageY,
+					left, imageY + imageH, right, imageY + imageH,
+					14, 0, sourceW, 50, hpFillTexture, 0xFFFFFFFFu);
+			}
+		}
+		else {
+			Novice::DrawBox(560, 255, 800, 12, 0.0f, 0x333333FFu, kFillModeSolid);
+			Novice::DrawBox(560, 255, 800 * state.boss.hp / kOniMaxHp, 12, 0.0f, 0xC94444FFu, kFillModeSolid);
+		}
 
 		if (state.boss.isEnraged)
 			DEBUG_SCREEN_PRINTF(560, 294, "ENRAGED");
