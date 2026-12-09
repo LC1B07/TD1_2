@@ -1,4 +1,4 @@
-
+﻿
 #pragma once
 
 #include <Novice.h>
@@ -173,6 +173,7 @@ struct Boss {
 	OniState state = OniState::Idle;
 	OniAttack attack = OniAttack::Smash;
 	int stateTimer = 0;
+	int oniAnimTimer = 0; // 鬼の待機・移動アニメーション用タイマー
 	int attackCount = 0;
 	bool hasHit = false;
 	int clashClicks = 0;
