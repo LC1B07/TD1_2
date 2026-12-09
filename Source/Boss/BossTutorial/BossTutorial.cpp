@@ -212,8 +212,9 @@ void Draw(const State& tutorial, const GameState& gameState) {
 		DrawPlayerSprite(gameState, shakeX, shakeY);
 	}
 
-	// ESCのすぐ下に、現在の操作項目を1つだけ表示する。
-	// 画像名はASCIIに統一し、Windows環境での文字コード差による読み込み失敗を防ぐ。
+	// ESCの下に4つの操作項目を常時表示する。
+	// 元画像は「左半分=未達成 / 右半分=達成済み」の横並び(1400x100)。
+	// 追加分割画像(_Normal/_Check)への依存をなくし、既存のTutorialMenu*.pngを使用する。
 	static const int menuTextures[4] = {
 		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialMenu1.png"),
 		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialMenu2.png"),
@@ -222,38 +223,49 @@ void Draw(const State& tutorial, const GameState& gameState) {
 	};
 	constexpr int menuX = 24;
 	constexpr int menuY = 82;
-	constexpr int menuWidth = 700;
-	constexpr int menuHeight = 50;
-	if (tutorial.menuStep < 4) {
-		const int texture = menuTextures[tutorial.menuStep];
-		if (texture >= 0) {
-			float alpha = 1.0f;
-			int sourceX = 0;
-			if (tutorial.menuFadeTimer >= 0) {
-				sourceX = 700; // 右半分がチェックマーク付き。
-				const float t = static_cast<float>(tutorial.menuFadeTimer) / 36.0f;
-				const float clampedT = (std::max)(0.0f, (std::min)(1.0f, t));
-				const float eased = clampedT * clampedT * (3.0f - 2.0f * clampedT); // SmoothStep
-				alpha = 1.0f - eased;
-			}
-			const unsigned int opacity = static_cast<unsigned int>(255.0f * alpha);
-			const unsigned int color = 0xFFFFFF00u | opacity;
-			// 素材は1400x100。左/右700x100を700x50で表示する。
+	constexpr int menuRowGap = 56;
+	constexpr int menuSourceWidth = 700;
+	constexpr int menuSourceHeight = 100;
+	constexpr int menuDrawWidth = 700;
+	constexpr int menuDrawHeight = 50;
+
+	for (int i = 0; i < 4; ++i) {
+		const bool completed = i < tutorial.menuStep;
+		const bool completingCurrent = (i == tutorial.menuStep && tutorial.menuFadeTimer >= 0);
+		const int sourceX = completed ? menuSourceWidth : 0;
+		int alpha = 255;
+		if (completingCurrent) {
+			const float t = static_cast<float>(tutorial.menuFadeTimer) / 36.0f;
+			const float clampedT = (std::max)(0.0f, (std::min)(1.0f, t));
+			const float eased = clampedT * clampedT * (3.0f - 2.0f * clampedT);
+			alpha = static_cast<int>(255.0f * (1.0f - eased));
+		}
+		if (menuTextures[i] >= 0) {
+			const int drawY = menuY + i * menuRowGap;
 			Novice::DrawQuad(
-				menuX, menuY,
-				menuX + menuWidth, menuY,
-				menuX, menuY + menuHeight,
-				menuX + menuWidth, menuY + menuHeight,
-				sourceX, 0, menuWidth, 100,
-				texture, color);
+				menuX, drawY,
+				menuX + menuDrawWidth, drawY,
+				menuX, drawY + menuDrawHeight,
+				menuX + menuDrawWidth, drawY + menuDrawHeight,
+				sourceX, 0, menuSourceWidth, menuSourceHeight,
+				menuTextures[i], WithAlpha(0xFFFFFFFFu, alpha));
+		} else {
+			Novice::ScreenPrintf(menuX, menuY + i * menuRowGap,
+				"Tutorial menu texture load failed: %d", i + 1);
 		}
 	}
-	else {
+
+	// 4項目すべて達成したら、操作一覧の下に終了案内を表示する。
+	if (tutorial.menuStep >= 4) {
 		static const int endTexture = ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialEnd.png");
+		const int endY = menuY + 4 * menuRowGap;
 		if (endTexture >= 0) {
-			Novice::DrawSprite(menuX, menuY, endTexture, 0.5f, 0.5f, 0.0f, 0xFFFFFFFFu);
+			Novice::DrawSprite(menuX, endY, endTexture, 1.0f, 0.5f, 0.0f, 0xFFFFFFFFu);
+		} else {
+			Novice::ScreenPrintf(menuX, endY, "TutorialEnd texture load failed");
 		}
 	}
+
 }
 
 } // namespace BossTutorial

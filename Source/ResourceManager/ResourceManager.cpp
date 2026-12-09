@@ -80,6 +80,14 @@ namespace ResourceManager {
 		LoadTexture("./Resources/images/Tutorial/TutorialMenu2.png");
 		LoadTexture("./Resources/images/Tutorial/TutorialMenu3.png");
 		LoadTexture("./Resources/images/Tutorial/TutorialMenu4.png");
+		LoadTexture("./Resources/images/Tutorial/TutorialMenu1_Normal.png");
+		LoadTexture("./Resources/images/Tutorial/TutorialMenu1_Check.png");
+		LoadTexture("./Resources/images/Tutorial/TutorialMenu2_Normal.png");
+		LoadTexture("./Resources/images/Tutorial/TutorialMenu2_Check.png");
+		LoadTexture("./Resources/images/Tutorial/TutorialMenu3_Normal.png");
+		LoadTexture("./Resources/images/Tutorial/TutorialMenu3_Check.png");
+		LoadTexture("./Resources/images/Tutorial/TutorialMenu4_Normal.png");
+		LoadTexture("./Resources/images/Tutorial/TutorialMenu4_Check.png");
 		LoadTexture("./Resources/images/Tutorial/TutorialEnd.png");
 
 		// プレイヤー画像
