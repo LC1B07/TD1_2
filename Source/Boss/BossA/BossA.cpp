@@ -33,34 +33,34 @@ namespace {
 
 namespace BossA {
 
-	// 鬼ボス専用パラメータ（友達のチュートリアル設定は変更しない）
-	// 鬼専用倍率。プレイヤー共通のkCharacterScaleとは独立させる。
-	constexpr float kOniScale = 1.5f;
-	constexpr float kOniWidth = 136.0f * kOniScale;
-	constexpr float kOniHeight = 180.0f * kOniScale;
-	constexpr float kClubLength = 150.0f * kOniScale; // 全状態で共通の金棒の長さ（中心線）
-	constexpr int kOniMaxHp = 21000;
-	constexpr int kPlayerMaxHp = 6;
-	constexpr int kPlayerInvincibleFrames = 70;
-	constexpr int kSmashWindup = 72;
-	constexpr int kSmashActive = 12;
-	constexpr int kSmashRecovery = 72;
-	constexpr int kSweepWindup = 60;
-	constexpr int kSweepActive = 16;
-	constexpr int kSweepRecovery = 66;
-	constexpr int kChargeWindup = 84;
-	constexpr int kChargeActive = 46;
-	constexpr int kChargeRecovery = 90;
-	constexpr float kOniWalkSpeed = 5.2f;
-	constexpr float kOniChargeSpeed = 13.5f;
-	// 突進の攻撃判定は従来の身体判定の前方1/3だけ（後ろ・中央は攻撃判定なし）。
-	constexpr float kChargeBodyInset = 10.0f * kOniScale;
-	constexpr float kChargeHitWidth = (kOniWidth - kChargeBodyInset * 2.0f) / 3.0f;
-	constexpr int kClashFrames = 90;
-	constexpr int kClashRequiredClicks = 8;
-	constexpr float kClashFallSpeed = 22.0f; // 鍔迫り合い中の強制下降速度
-	constexpr int kDownFrames = 150;
-	constexpr int kRoarFrames = 150;
+// 鬼ボス専用パラメータ（友達のチュートリアル設定は変更しない）
+// 鬼専用倍率。プレイヤー共通のkCharacterScaleとは独立させる。
+constexpr float kOniScale = 1.5f;
+constexpr float kOniWidth = 136.0f * kOniScale;
+constexpr float kOniHeight = 180.0f * kOniScale;
+constexpr float kClubLength = 150.0f * kOniScale; // 全状態で共通の金棒の長さ（中心線）
+constexpr int kOniMaxHp = 21000;
+constexpr int kPlayerMaxHp = 6;
+constexpr int kPlayerInvincibleFrames = 70;
+constexpr int kSmashWindup = 72;
+constexpr int kSmashActive = 12;
+constexpr int kSmashRecovery = 72;
+constexpr int kSweepWindup = 60;
+constexpr int kSweepActive = 16;
+constexpr int kSweepRecovery = 66;
+constexpr int kChargeWindup = 84;
+constexpr int kChargeActive = 46;
+constexpr int kChargeRecovery = 90;
+constexpr float kOniWalkSpeed = 5.2f;
+constexpr float kOniChargeSpeed = 13.5f;
+// 突進の攻撃判定は従来の身体判定の前方1/3だけ（後ろ・中央は攻撃判定なし）。
+constexpr float kChargeBodyInset = 10.0f * kOniScale;
+constexpr float kChargeHitWidth = (kOniWidth - kChargeBodyInset * 2.0f) / 3.0f;
+constexpr int kClashFrames = 90;
+constexpr int kClashRequiredClicks = 8;
+constexpr float kClashFallSpeed = 22.0f; // 鍔迫り合い中の強制下降速度
+constexpr int kDownFrames = 150;
+constexpr int kRoarFrames = 150;
 
 	// ジャンプ振り下ろし：60FPS想定。2形態目は3連続で徐々に強化。
 	constexpr int kJumpWindup = 48;
@@ -1016,46 +1016,46 @@ namespace BossA {
 			attack = &kOniRush;
 		}
 
-		switch (boss.state) {
-		case OniState::Idle:
-			return { &kOniIdle, (boss.oniAnimTimer / 12) % kOniIdle.frameCount };
-		case OniState::Move:
-			return { &kOniWalk, (boss.oniAnimTimer / 8) % kOniWalk.frameCount };
-		case OniState::Telegraph:
-			// 前半で構え、後半で攻撃直前のポーズを保持する。
-			return { ready, GetOniSpriteFrame(boss.stateTimer, GetWindup(boss), ready->frameCount) };
-		case OniState::Attack:
-			if (boss.attack == OniAttack::Charge) {
-				// 突進は4コマを繰り返す。
-				const int elapsed = GetActive(boss) - boss.stateTimer;
-				return { &kOniRush, (elapsed / 5) % kOniRush.frameCount };
-			}
-			if (boss.attack == OniAttack::JumpSlam) {
-				// 専用画像がないので、空中は振り下ろし準備、着地直前に攻撃画像を使う。
-				if (boss.stateTimer > 14)
-					return { &kOniSmashReady, 1 };
-				return { &kOniSmash, GetOniSpriteFrame(boss.stateTimer, 14, kOniSmash.frameCount) };
-			}
-			return { attack, GetOniSpriteFrame(boss.stateTimer, GetActive(boss), attack->frameCount) };
-		case OniState::Recovery:
-			// 攻撃後は最後の姿勢を少し保持してから待機に戻す。
-			if (GetRecovery(boss) - boss.stateTimer < 20) {
-				if (boss.attack == OniAttack::Charge)
-					return { &kOniRushReady, 0 };
-				return { attack, attack->frameCount - 1 };
-			}
-			return { &kOniIdle, (boss.oniAnimTimer / 12) % kOniIdle.frameCount };
-		case OniState::Clash:
-			return { &kOniClash, ((kClashFrames - boss.stateTimer) / 8) % kOniClash.frameCount };
-		case OniState::Down:
-			return { &kOniDown, boss.stateTimer > kDownFrames - 12 ? 0 : 1 };
-		case OniState::Roar:
-			return { &kOniRage, GetOniSpriteFrame(boss.stateTimer, kRoarFrames, kOniRage.frameCount) };
-		case OniState::Dead:
-			return { &kOniDown, kOniDown.frameCount - 1 };
+	switch (boss.state) {
+	case OniState::Idle:
+		return {&kOniIdle, (boss.oniAnimTimer / 12) % kOniIdle.frameCount};
+	case OniState::Move:
+		return {&kOniWalk, (boss.oniAnimTimer / 8) % kOniWalk.frameCount};
+	case OniState::Telegraph:
+		// 前半で構え、後半で攻撃直前のポーズを保持する。
+		return {ready, GetOniSpriteFrame(boss.stateTimer, GetWindup(boss), ready->frameCount)};
+	case OniState::Attack:
+		if (boss.attack == OniAttack::Charge) {
+			// 突進は4コマを繰り返す。
+			const int elapsed = GetActive(boss) - boss.stateTimer;
+			return {&kOniRush, (elapsed / 5) % kOniRush.frameCount};
 		}
-		return { &kOniIdle, 0 };
+		if (boss.attack == OniAttack::JumpSlam) {
+			// 専用画像がないので、空中は振り下ろし準備、着地直前に攻撃画像を使う。
+			if (boss.stateTimer > 14)
+				return {&kOniSmashReady, 1};
+			return {&kOniSmash, GetOniSpriteFrame(boss.stateTimer, 14, kOniSmash.frameCount)};
+		}
+		return {attack, GetOniSpriteFrame(boss.stateTimer, GetActive(boss), attack->frameCount)};
+	case OniState::Recovery:
+		// 攻撃後は最後の姿勢を少し保持してから待機に戻す。
+		if (GetRecovery(boss) - boss.stateTimer < 20) {
+			if (boss.attack == OniAttack::Charge)
+				return {&kOniRushReady, 0};
+			return {attack, attack->frameCount - 1};
+		}
+		return {&kOniIdle, (boss.oniAnimTimer / 12) % kOniIdle.frameCount};
+	case OniState::Clash:
+		return {&kOniClash, ((kClashFrames - boss.stateTimer) / 8) % kOniClash.frameCount};
+	case OniState::Down:
+		return {&kOniDown, boss.stateTimer > kDownFrames - 12 ? 0 : 1};
+	case OniState::Roar:
+		return {&kOniRage, GetOniSpriteFrame(boss.stateTimer, kRoarFrames, kOniRage.frameCount)};
+	case OniState::Dead:
+		return {&kOniDown, kOniDown.frameCount - 1};
 	}
+	return {&kOniIdle, 0};
+}
 
 	static void DrawOni(const Boss& boss, int sx, int sy, bool flashing) {
 		const OniSpritePose pose = GetOniSpritePose(boss);
@@ -1110,7 +1110,12 @@ namespace BossA {
 		// 背景画像
 		int oniImages = ResourceManager::LoadTexture("./Resources/images/Boss_A_Oni/BossA_BackGround.png");
 
+	// 背景もシェイクに追従。揺れたときの端の隙間は下地で覆う。
+	if (oniImages >= 0) {
 		Novice::DrawSprite(0, 0, oniImages, 1.0f, 1.0f, 0.0f, WHITE);
+		if (sx != 0 || sy != 0)
+			Novice::DrawSprite(sx, sy, oniImages, 1.0f, 1.0f, 0.0f, WHITE);
+	}
 
 		// UI描画
 		Novice::ScreenPrintf(30, 24, "BOSS A - ONI");
