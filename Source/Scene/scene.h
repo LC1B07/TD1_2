@@ -16,10 +16,10 @@ void DrawTitleBackground();
 void DrawTitleScene(int titleSelection);
 
 // ゲームオーバー描画
-void DrawGameOverScene();
+void DrawGameOverScene(int selection = 0);
 
 // クリア描画
-void DrawClearScene();
+void DrawClearScene(int selection = 0);
 
 // クレジット描画
 void DrawCreditsScene();
@@ -31,3 +31,9 @@ void DrawMenuButton(int x, int y, const char* label, bool selected, int labelTex
 void UpdateBossSelectScene(Scene& currentScene, int& selection, const char keys[], const char preKeys[]);
 
 void DrawBossSelectScene(int selection);
+
+// リザルトの選択・決定処理
+void UpdateResultScene(Scene& currentScene, int& selection, Scene retryScene, const char keys[], const char preKeys[]);
+
+// リザルト画面のフェードイン描画
+void DrawResultFade(int timer, int duration);
