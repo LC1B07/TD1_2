@@ -189,9 +189,6 @@ void Draw(const State& tutorial, const GameState& gameState) {
 				sourceX, 0, frameWidth, frameHeight,
 				texture, 0xFFFFFFFFu);
 		}
-		Novice::ScreenPrintf((int)tutorial.sandbagX + shakeX,
-			(int)tutorial.sandbagY - 35 + shakeY,
-			"HP: %d / %d", tutorial.sandbagHP, kTutorialSandbagMaxHP);
 	}
 
 	DrawPlayerDashEffects(gameState, shakeX, shakeY);
@@ -200,12 +197,7 @@ void Draw(const State& tutorial, const GameState& gameState) {
 		DrawPlayerSprite(gameState, shakeX, shakeY);
 	}
 
-	Novice::ScreenPrintf(30, 30, "TUTORIAL");
-	Novice::ScreenPrintf(30, 58, "A/D: MOVE  SPACE: JUMP  SHIFT: DASH  H: SWORD");
-	Novice::ScreenPrintf(30, 86, tutorial.sandbagVisible ? "Attack the punching bag!" : "PUNCHING BAG DESTROYED!");
-	Novice::ScreenPrintf(30, 114, "PLAYER HP : %d", gameState.player.hp);
 	if (!tutorial.sandbagVisible) {
-		Novice::ScreenPrintf(690, 900, "ENTER / X : BOSS SELECT");
 	}
 }
 
