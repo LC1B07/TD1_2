@@ -15,7 +15,6 @@
 #include "Source/FullScreen/fullScreen.h"
 #include "Source/Game/game.h"
 #include "Source/Player/player.h"
-#include "Source/Pause/Pause.h"
 #include "Source/ResourceManager/ResourceManager.h"
 #include "Source/Scene/scene.h"
 #include "Source/TimeAttack/TimeAttack.h"
@@ -133,12 +132,10 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	BGM::Play(BGM::Type::TITLE);
 
 	int titleSelection = 0;
-	int audioSettingSelection = 0;
 	int bossSelection = 0;
 	const int resultFadeFrames = 60;
 	int resultFadeTimer = 0;
 	int resultSelection = 0; // リザルトの選択位置
-	Pause::State pauseState = {};
 	Scene retryScene = SCENE_BOSS_SELECT; // 直前の戦闘シーン
 
 	// シーンごとに状態を分離。既存stateはチュートリアル専用。
@@ -273,8 +270,6 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 				BGM::Play(BGM::Type::GAMEOVER);
 				break;
 			case SCENE_BGM:
-				// 設定画面ではタイトルBGMを流したまま音量を調整する。
-				break;
 			case SCENE_CREDITS:
 			case SCENE_BOSS_SELECT:
 			default:
@@ -323,39 +318,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			lastScene = currentScene;
 		}
 
-		// ポーズ入力はシーン固有のUpdateより先に処理する。
-		const Scene sceneBeforePauseInput = currentScene;
-		const bool isPaused = Pause::Update(pauseState, currentScene, keys, preKeys);
-		const bool sceneChangedByPause = (sceneBeforePauseInput != currentScene);
-
-		if (isPaused || sceneChangedByPause) {
-			// ポーズ中はUpdateを呼ばず、現在のシーンだけを再描画する。
-			switch (currentScene) {
-			case SCENE_TUTORIAL:
-				BossTutorial::Draw(tutorialState, state);
-				break;
-			case SCENE_BOSS_SELECT:
-				DrawBossSelectScene(bossSelection);
-				break;
-			case SCENE_BOSS_A:
-				BossA::Draw(oniState);
-				break;
-			case SCENE_BOSS_B:
-				BossB::Draw(dragonState);
-				break;
-			case SCENE_CLEAR:
-				DrawClearScene(resultSelection);
-				DrawResultFade(resultFadeTimer, resultFadeFrames);
-				break;
-			case SCENE_GAMEOVER:
-				DrawGameOverScene(resultSelection);
-				DrawResultFade(resultFadeTimer, resultFadeFrames);
-				break;
-			default:
-				break;
-			}
-		} else {
-			switch (currentScene) {
+		switch (currentScene) {
 
 		case SCENE_TITLE:
 
@@ -367,8 +330,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_BGM:
 
-			UpdateAudioSettingsScene(currentScene, audioSettingSelection, keys, preKeys);
-			DrawAudioSettingsScene(audioSettingSelection);
+			UpdateOtherScene(currentScene, keys, preKeys);
+			Novice::ScreenPrintf(10, 10, "BGM SETTINGS");
+			Novice::ScreenPrintf(10, 50, "Press ENTER to return to TITLE");
 
 			break;
 
@@ -382,7 +346,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		case SCENE_TUTORIAL:
 
-			BossTutorial::Update(tutorialState, state, currentScene, keys, preKeys, leftPressed, rightPressed);
+			BossTutorial::Update(tutorialState, state, currentScene, keys, preKeys);
 
 			BossTutorial::Draw(tutorialState, state);
 
@@ -454,12 +418,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		default:
 			break;
-			}
 		}
-
-		// ポーズ対象シーンには常に操作ガイドを表示し、ポーズ中はメニューを重ねる。
-		Pause::DrawGuide(currentScene);
-		Pause::Draw(pauseState);
 
 		// --------------------------------
 		// 画面揺れ
@@ -483,8 +442,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		Novice::EndFrame();
 
-		// ポーズメニューの「ゲームを終了する」が選択された場合のみ終了。
-		if (Pause::ShouldExit(pauseState)) {
+		// ESCキー
+		if (preKeys[DIK_ESCAPE] == 0 && keys[DIK_ESCAPE] != 0) {
 			break;
 		}
 	}

@@ -92,7 +92,7 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 
 		// 一番左から左に移動したら一番右へ
 		if (titleSelection < 0) {
-			titleSelection = 2;
+			titleSelection = 3;
 		}
 	}
 
@@ -102,7 +102,7 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 		titleSelection++;
 
 		// 一番右から右に移動したら一番左へ
-		if (titleSelection > 2) {
+		if (titleSelection > 3) {
 			titleSelection = 0;
 		}
 	}
@@ -113,15 +113,18 @@ void UpdateTitleScene(Scene& currentScene, int& titleSelection, const char keys[
 		switch (titleSelection) {
 
 		case 0:
-			// PLAYを選ぶと、まずチュートリアルへ進む。
 			currentScene = SCENE_TUTORIAL;
 			break;
 
 		case 1:
-			currentScene = SCENE_BGM;
+			currentScene = SCENE_BOSS_SELECT;
 			break;
 
 		case 2:
+			currentScene = SCENE_BGM;
+			break;
+
+		case 3:
 			currentScene = SCENE_CREDITS;
 			break;
 		}
@@ -388,18 +391,20 @@ void DrawTitleScene(int titleSelection) {
 			Novice::SetBlendMode(kBlendModeNormal);
 		}
 	}
-	if (subtitle >= 0)
-		Novice::DrawSprite(logoX, logoY, subtitle, 1.0f, 1.0f, 0.0f, WithAlpha(0xFFFFFF00u, subAlpha));
+	if (subtitle >= 0) Novice::DrawSprite(logoX, logoY, subtitle, 1.0f, 1.0f, 0.0f, WithAlpha(0xFFFFFF00u, subAlpha));
+	static const int tutorialTexture = ResourceManager::LoadTexture("./Resources/images/Title/Tutorial.png");
 	static const int playTexture = ResourceManager::LoadTexture("./Resources/images/Title/Play.png");
 	static const int audioTexture = ResourceManager::LoadTexture("./Resources/images/Title/Audio.png");
 	static const int creditTexture = ResourceManager::LoadTexture("./Resources/images/Title/Credit.png");
 	static const int choiceTexture = ResourceManager::LoadTexture("./Resources/images/Title/Choice.png");
 
-	DrawMenuButton(320, 780, "PLAY", titleSelection == 0, playTexture);
+	DrawMenuButton(100, 780, "TUTORIAL", titleSelection == 0, tutorialTexture);
 
-	DrawMenuButton(785, 780, "BGM", titleSelection == 1, audioTexture);
+	DrawMenuButton(530, 780, "PLAY", titleSelection == 1, playTexture);
 
-	DrawMenuButton(1250, 780, "CREDIT", titleSelection == 2, creditTexture);
+	DrawMenuButton(960, 780, "BGM", titleSelection == 2, audioTexture);
+
+	DrawMenuButton(1460, 780, "CREDIT", titleSelection == 3, creditTexture);
 
 	// 操作説明画像（300×100）を画面下部の中央に描画する。
 	if (choiceTexture >= 0) {
@@ -511,12 +516,10 @@ void DrawResultFade(int timer, int duration) {
 
 // クレジット描画
 void DrawCreditsScene() {
-	// タイトル・BGM画面と同じ背景を使用して画面全体の統一感を出す。
-	DrawTitleBackground();
 
-	Novice::SetBlendMode(kBlendModeNormal);
-	Novice::DrawBox(560, 250, 800, 520, 0.0f, 0x101827D8u, kFillModeSolid);
-	Novice::DrawBox(560, 250, 800, 520, 0.0f, 0x8BCBFFFFu, kFillModeWireFrame);
+	Novice::ScreenPrintf(590, 220, "CREDITS");
+
+	Novice::ScreenPrintf(490, 350, "Created by: (your name)");
 
 	DEBUG_SCREEN_PRINTF(920, 330, "CREDITS");
 	DEBUG_SCREEN_PRINTF(820, 470, "Created by: (your name)");
