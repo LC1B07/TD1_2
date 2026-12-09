@@ -121,9 +121,10 @@ void Update(State& tutorial, GameState& gameState, Scene& currentScene, const ch
 
 	// 現在表示中の項目だけを達成対象にする。
 	if (tutorial.menuFadeTimer < 0) {
-		if (tutorial.menuStep == 0 && input.moveX != 0.0f) tutorial.menuFadeTimer = 0;
-		else if (tutorial.menuStep == 1 && input.jumpPressed) tutorial.menuFadeTimer = 0;
-		else if (tutorial.menuStep == 3 && input.dashPressed) tutorial.menuFadeTimer = 0;
+		if (tutorial.menuStep == 0 && input.moveX != 0.0f) tutorial.menuFadeTimer = 0; // 移動
+		else if (tutorial.menuStep == 1 && input.jumpPressed) tutorial.menuFadeTimer = 0; // ジャンプ
+		// menuStep == 2 はサンドバッグへの攻撃命中時に CheckSandbagHit で達成。
+		else if (tutorial.menuStep == 3 && input.dashPressed) tutorial.menuFadeTimer = 0; // ダッシュ
 	}
 
 	float gameSpeed = 1.0f;
@@ -214,10 +215,10 @@ void Draw(const State& tutorial, const GameState& gameState) {
 
 	// ESCのすぐ下に、現在の操作項目を1つだけ表示する。
 	static const int menuTextures[4] = {
-		ResourceManager::LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu1.png"),
-		ResourceManager::LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu2.png"),
-		ResourceManager::LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu3.png"),
-		ResourceManager::LoadTexture("./Resources/images/Tutorial/Tutorial#Uff2denu4.png")
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialＭenu1.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialＭenu2.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialＭenu3.png"),
+		ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialＭenu4.png")
 	};
 	constexpr int menuX = 24;
 	constexpr int menuY = 82;
@@ -239,7 +240,7 @@ void Draw(const State& tutorial, const GameState& gameState) {
 	}
 	else if (tutorial.menuStep >= 4) {
 		static const int endTexture = ResourceManager::LoadTexture("./Resources/images/Tutorial/TutorialEnd.png");
-		if (endTexture >= 0) Novice::DrawSprite(menuX, menuY, endTexture, 0.5f, 0.5f, 0.0f, 0xFFFFFFFFu);
+		if (endTexture >= 0) Novice::DrawSprite(menuX, menuY + menuHeight + 8, endTexture, 0.5f, 0.5f, 0.0f, 0xFFFFFFFFu);
 	}
 }
 
