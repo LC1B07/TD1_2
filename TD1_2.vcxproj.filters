@@ -67,6 +67,9 @@
     <ClCompile Include="Source\BGM\BGM.cpp">
       <Filter>KamataEngine\ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Pause\Pause.cpp">
+      <Filter>KamataEngine\ソース ファイル</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="C:\KamataEngine\DirectXGame\audio\Audio.h">
@@ -187,6 +190,9 @@
       <Filter>KamataEngine\ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\TimeAttack\TimeAttack.h">
+      <Filter>KamataEngine\ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Pause\Pause.h">
       <Filter>KamataEngine\ヘッダー ファイル</Filter>
     </ClInclude>
   </ItemGroup>

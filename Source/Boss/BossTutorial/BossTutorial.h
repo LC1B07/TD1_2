@@ -31,10 +31,12 @@ struct State {
 	int retryTimer = 0;
 	int shakeX = 0;
 	int shakeY = 0;
+	int menuStep = 0;       // 0:移動、1:ジャンプ、2:攻撃、3:ダッシュ、4:完了
+	int menuFadeTimer = -1; // -1:通常表示、0以上:達成演出
 };
 
-// 完了判定はガイド描画・シーン遷移で共通化する。
-inline bool IsCompleted(const State& tutorial) { return tutorial.normalHits > 0 && tutorial.clashCleared; }
+// 終了案内とmain.cppの決定入力で共通の完了判定。
+inline bool IsCompleted(const State& tutorial) { return tutorial.menuStep >= 4; }
 
 void Reset(State& tutorial, GameState& gameState);
 void Update(State& tutorial, GameState& gameState, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed);
