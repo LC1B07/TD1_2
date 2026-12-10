@@ -21,7 +21,7 @@ namespace Pause {
 
         bool PauseButtonPressed() {
             // PadButton7は一般的なゲームパッドのSTART / MENU位置。
-            return Controller::IsPressed(Controller::Button::kPadButton7);
+            return Controller::IsPressed(Controller::Button::kPadButton4);
         }
 
         int GetMenuTexture(int index) {

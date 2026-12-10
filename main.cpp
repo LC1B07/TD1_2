@@ -1,4 +1,4 @@
-
+﻿
 #include <Novice.h>
 #include <Windows.h>
 #include <cstring>
@@ -54,8 +54,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	BGM::Initialize();
 	srand(static_cast<unsigned int>(time(nullptr)));
 
-#ifdef USE_IMGUI
-	// ImGuiの配置をファイルに保存・読み込みしない
+#if defined(USE_IMGUI) && defined(_DEBUG)
+	// DebugビルドだけImGuiデバッグ機能を有効にする
 	ImGui::GetIO().IniFilename = nullptr;
 	bool showDebug = false; // F3でデバッグ表示切り替え
 #endif
@@ -196,7 +196,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		// 更新処理
 		// --------------------------------
 
-#ifdef USE_IMGUI
+#if defined(USE_IMGUI) && defined(_DEBUG)
 #pragma region ImGuiのフレーム開始
 		if (keys[DIK_F3] && !preKeys[DIK_F3]) showDebug = !showDebug;
 		if (showDebug) {

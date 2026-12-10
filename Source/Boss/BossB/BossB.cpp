@@ -800,8 +800,10 @@ struct Battle : PlayerState {
 
 			// 共通プレイヤー入力。龍だけ左右クリックを同じ攻撃・パリィとして扱う。
 			const PlayerInput input = ReadPlayerInput(rawKeys, rawPreKeys, leftMousePressed, rightMousePressed, PlayerAttackMode::CombinedCounter);
+#if defined(_DEBUG)
 			if (rawKeys[DIK_F1] && !rawPreKeys[DIK_F1])
 				showHitboxes = !showHitboxes;
+#endif
 			// 落雷は突進攻撃の一部。毎フレーム表示時間を減らす。
 			for (int i = 0; i < kRushLightningCount; ++i) {
 				if (lightningTimer[i] > 0)
@@ -2274,6 +2276,7 @@ struct Battle : PlayerState {
 				DEBUG_SCREEN_PRINTF(gaugeX + 80, gaugeY + 30, "%d / %d", wire.clashPower, kClashGoal);
 			}
 			// F1：プレイヤー・敵弾・拘束・落雷・突進の判定を可視化。
+#if defined(_DEBUG)
 			if (showHitboxes) {
 				Novice::DrawBox((int)player.x + shakeX, (int)player.y + shakeY, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0x55FF88FFu, kFillModeWireFrame);
 				for (int i = 0; i < kMaxBullets; ++i) {
@@ -2294,6 +2297,7 @@ struct Battle : PlayerState {
 			// 通常攻撃の判定をデバッグ表示（当たり判定と見た目の調整用）
 			if (showHitboxes)
 				DrawPlayerAttackHitboxes(*this, shakeX, shakeY);
+#endif
 			// 全画面フラッシュは最前面。徐々に透明にして視界を戻す。
 			if (specialFlashTimer > 0) {
 				int alpha = 165 * specialFlashTimer / kDashCounterFlashFrames;

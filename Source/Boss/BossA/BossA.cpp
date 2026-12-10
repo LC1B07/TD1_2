@@ -793,8 +793,10 @@ namespace BossA {
 
 	// BossA更新：攻撃入力／カウンター／AI／勝敗判定。
 	void Update(GameState& state, Scene& currentScene, const char keys[], const char preKeys[], bool leftMousePressed, bool rightMousePressed) {
+#if defined(_DEBUG)
 		if (keys[DIK_F1] && !preKeys[DIK_F1])
 			state.showOniAttackHitboxes = !state.showOniAttackHitboxes;
+#endif
 		UpdateEffectTimers(state);
 		UpdateDamagePopups(state.boss);
 		if (state.boss.state == OniState::Roar) {
@@ -877,7 +879,7 @@ namespace BossA {
 			const int y = (int)Clamp(boss.y - 80.0f + sy, 0.0f, kGroundY - 50.0f);
 			const int total = preparing ? GetWindup(boss) : kJumpAirFrames;
 			const int bar = (int)Clamp(boss.stateTimer * 150.0f / total, 0.0f, 150.0f);
-			Novice::ScreenPrintf(cx - 70, y, "JUMP! SHOCKWAVE!");
+			DEBUG_SCREEN_PRINTF(cx - 70, y, "JUMP! SHOCKWAVE!");
 			Novice::DrawBox(cx - 75, y + 23, 150, 10, 0.0f, 0x363A4DFFu, kFillModeSolid);
 			Novice::DrawBox(cx - 75, y + 23, bar, 10, 0.0f, 0xFFD34DFFu, kFillModeSolid);
 			return;
@@ -909,7 +911,7 @@ namespace BossA {
 
 			const int cx = (int)(boss.x + kOniWidth * 0.5f) + sx;
 			const int y = (int)Clamp(boss.y - 80.0f + sy, 0.0f, kGroundY - 50.0f);
-			Novice::ScreenPrintf(cx - 48, y, "%s", label);
+			DEBUG_SCREEN_PRINTF(cx - 48, y, "%s", label);
 			Novice::DrawBox(cx - 75, y + 23, 150, 10, 0.0f, 0x363A4DFFu, kFillModeSolid);
 			Novice::DrawBox(cx - 75, y + 23, remainingBar, 10, 0.0f, color, kFillModeSolid);
 		}
@@ -1178,8 +1180,10 @@ namespace BossA {
 		}
 
 		DrawPlayerKickWave(state, sx, sy);
+#if defined(_DEBUG)
 		if (state.showOniAttackHitboxes)
 			DrawPlayerAttackHitboxes(state, sx, sy);
+#endif
 		if (state.boss.state == OniState::Clash) {
 			// 剣は共通プレイヤーの鍔迫り合い画像に含まれるため、追加描画しない。
 			// 金棒の接触位置のエフェクトと連打UIだけを残す。
@@ -1187,11 +1191,11 @@ namespace BossA {
 			const float contactX = club.x + (club.tipX - club.x) * 0.8f;
 			const float contactY = club.y + (club.tipY - club.y) * 0.8f;
 			Novice::DrawEllipse((int)contactX + sx, (int)contactY + sy, 12, 12, 0.0f, 0xFFDC55FFu, kFillModeWireFrame);
-			Novice::ScreenPrintf(kWidth / 2 - 100, 220, "CLASH! CLICK RAPIDLY!");
+			DEBUG_SCREEN_PRINTF(kWidth / 2 - 100, 220, "CLASH! CLICK RAPIDLY!");
 			Novice::DrawBox(kWidth / 2 - 150, 250, 300, 20, 0.0f, 0x333333FFu, kFillModeSolid);
 			Novice::DrawBox(kWidth / 2 - 150, 250, 300 * state.boss.clashClicks / kClashRequiredClicks, 20, 0.0f, 0xFFD060FFu, kFillModeSolid);
 			Novice::DrawBox(kWidth / 2 - 150, 280, 300 * state.boss.stateTimer / kClashFrames, 8, 0.0f, 0x77CFFFFFu, kFillModeSolid);
-			Novice::ScreenPrintf(kWidth / 2 - 50, 300, "%d / %d", state.boss.clashClicks, kClashRequiredClicks);
+			DEBUG_SCREEN_PRINTF(kWidth / 2 - 50, 300, "%d / %d", state.boss.clashClicks, kClashRequiredClicks);
 		}
 
 		if (state.swordHitFlashTimer > 0) {
