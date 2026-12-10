@@ -1,21 +1,21 @@
 ﻿
 #include <Novice.h>
 #include <Windows.h>
-#include <cstring>
 #include <cmath>
+#include <cstring>
 
-#pragma region .h 読み込み
+#pragma region.h 読み込み
+#include "Source/BGM/BGM.h"
 #include "Source/Boss/BossA/BossA.h" // 鬼
 #include "Source/Boss/BossB/BossB.h" // 竜
 #include "Source/Boss/BossTutorial/BossTutorial.h"
-#include "Source/BGM/BGM.h"
 #include "Source/Bullet/bullet.h"
 #include "Source/Controller/Controller.h"
 #include "Source/Effect/effect.h"
 #include "Source/FullScreen/fullScreen.h"
 #include "Source/Game/game.h"
-#include "Source/Player/player.h"
 #include "Source/Pause/Pause.h"
+#include "Source/Player/player.h"
 #include "Source/ResourceManager/ResourceManager.h"
 #include "Source/Scene/scene.h"
 #include "Source/TimeAttack/TimeAttack.h"
@@ -33,7 +33,8 @@ const char kWindowTitle[] = "1263_鬼龍討伐-狐の仮面の少女の物語-";
 // ボス撃破後にチェック画像を45フレーム表示する。
 static void DrawBossDefeatMenu(const char* texturePath, int timer) {
 	const int texture = ResourceManager::LoadTexture(texturePath);
-	if (texture < 0 || timer < 0 || timer >= 45) return;
+	if (texture < 0 || timer < 0 || timer >= 45)
+		return;
 	float alpha = 1.0f;
 	if (timer >= 20) {
 		const float t = static_cast<float>(timer - 20) / 25.0f;
@@ -166,7 +167,6 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	bool previousRightDown = false;
 	BossA::Reset(oniState);
 
-
 	// ゲームループ
 	while (Novice::ProcessMessage() == 0) {
 
@@ -198,7 +198,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 #if defined(USE_IMGUI) && defined(_DEBUG)
 #pragma region ImGuiのフレーム開始
-		if (keys[DIK_F3] && !preKeys[DIK_F3]) showDebug = !showDebug;
+		if (keys[DIK_F3] && !preKeys[DIK_F3])
+			showDebug = !showDebug;
 		if (showDebug) {
 			// ウィンドウの初期サイズを設定
 			// ImGuiCond_Once == 起動後の初回だけ適用（移動・サイズ変更は可能）
@@ -213,8 +214,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			ImGui::SetWindowFontScale(1.5f);
 
 			ImGui::Combo(
-				"currentScene", reinterpret_cast<int*>(&currentScene),
-				"SCENE_TITLE\0SCENE_BGM\0SCENE_CREDITS\0SCENE_TUTORIAL\0SCENE_BOSS_SELECT\0SCENE_BOSS_A\0SCENE_BOSS_B\0SCENE_CLEAR\0SCENE_GAMEOVER\0");
+			    "currentScene", reinterpret_cast<int*>(&currentScene),
+			    "SCENE_TITLE\0SCENE_BGM\0SCENE_CREDITS\0SCENE_TUTORIAL\0SCENE_BOSS_SELECT\0SCENE_BOSS_A\0SCENE_BOSS_B\0SCENE_CLEAR\0SCENE_GAMEOVER\0");
 
 			// 文字を大きくする
 			ImGui::SetWindowFontScale(2.0f);
@@ -329,8 +330,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 			}
 			// デバッグ等で戦闘から退出した場合も計測を停止する。
 			// 新しい戦闘への遷移時は上のResetで初期化済み。
-			if ((lastScene == SCENE_BOSS_A || lastScene == SCENE_BOSS_B) &&
-				currentScene != SCENE_BOSS_A && currentScene != SCENE_BOSS_B) {
+			if ((lastScene == SCENE_BOSS_A || lastScene == SCENE_BOSS_B) && currentScene != SCENE_BOSS_A && currentScene != SCENE_BOSS_B) {
 				TimeAttack::Stop(false);
 			}
 
@@ -375,115 +375,131 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 		} else {
 			switch (currentScene) {
 
-		case SCENE_TITLE:
+			case SCENE_TITLE:
 
-			UpdateTitleScene(currentScene, titleSelection, keys, preKeys);
+				UpdateTitleScene(currentScene, titleSelection, keys, preKeys);
 
-			DrawTitleScene(titleSelection);
+				DrawTitleScene(titleSelection);
 
-			break;
-
-		case SCENE_BGM:
-
-			UpdateAudioSettingsScene(currentScene, audioSettingSelection, keys, preKeys);
-			DrawAudioSettingsScene(audioSettingSelection);
-
-			break;
-
-		case SCENE_CREDITS:
-
-			UpdateOtherScene(currentScene, keys, preKeys);
-
-			DrawCreditsScene();
-
-			break;
-
-		case SCENE_TUTORIAL:
-
-			BossTutorial::Update(tutorialState, state, currentScene, keys, preKeys, leftPressed, rightPressed);
-
-			BossTutorial::Draw(tutorialState, state);
-
-			break;
-
-		case SCENE_BOSS_SELECT:
-			UpdateBossSelectScene(currentScene, bossSelection, keys, preKeys);
-			DrawBossSelectScene(bossSelection);
-			break;
-
-		case SCENE_BOSS_A:
-			TimeAttack::Start();
-			if (oniClearMenuTimer < 0) {
-				BossA::Update(oniState, currentScene, keys, preKeys, leftPressed, rightPressed);
-				if (currentScene == SCENE_CLEAR && oniState.boss.hp <= 0) {
-					currentScene = SCENE_BOSS_A;
-					TimeAttack::Stop(true);
-					oniClearMenuTimer = 0;
-				}
-			}
-			if (oniClearMenuTimer >= 0) {
-				BossA::Draw(oniState);
-				DrawBossDefeatMenu("./Resources/images/Boss_A_Oni/OniMenu.png", oniClearMenuTimer);
-				if (++oniClearMenuTimer >= 45) currentScene = SCENE_CLEAR;
-			} else if (currentScene == SCENE_BOSS_A) {
-				oniState.shakeX = 0;
-				oniState.shakeY = 0;
-				if (oniState.shakeTimer > 0 && oniState.shakeTotalFrames > 0) {
-					const float t = (float)oniState.shakeTimer / (float)oniState.shakeTotalFrames;
-					const float power = oniState.shakeMaxPower * t;
-					const int step = oniState.shakeTotalFrames - oniState.shakeTimer;
-					oniState.shakeX = (int)(sinf(step * 2.4f + 0.7f) * power);
-					oniState.shakeY = (int)(cosf(step * 3.1f + 0.4f) * power);
-				}
-				BossA::Draw(oniState);
-				TimeAttack::HUD();
-			}
-			break;
-
-		case SCENE_BOSS_B:
-			BossB::Update(dragonState, keys, preKeys, leftPressed, rightPressed);
-			// 龍戦の結果を受け取り、シーン切り替えはメイン側で行う。
-			switch (BossB::GetResult(dragonState)) {
-			case BossB::Result::Fighting:
-				BossB::Draw(dragonState);
-				TimeAttack::HUD();
 				break;
-			case BossB::Result::Cleared:
-				if (dragonClearMenuTimer < 0) {
-					TimeAttack::Stop(true);
-					dragonClearMenuTimer = 0;
-				}
-				BossB::Draw(dragonState);
-				DrawBossDefeatMenu("./Resources/images/Boss_B_Dragon/DragonMenu.png", dragonClearMenuTimer);
-				if (++dragonClearMenuTimer >= 45) currentScene = SCENE_CLEAR;
+
+			case SCENE_BGM:
+
+				UpdateAudioSettingsScene(currentScene, audioSettingSelection, keys, preKeys);
+				DrawAudioSettingsScene(audioSettingSelection);
+
 				break;
-			case BossB::Result::GameOver:
-				TimeAttack::Stop(false);
-				currentScene = SCENE_GAMEOVER;
+
+			case SCENE_CREDITS:
+
+				UpdateOtherScene(currentScene, keys, preKeys);
+
+				DrawCreditsScene();
+
+				break;
+
+			case SCENE_TUTORIAL: {
+
+				// 決定入力はメイン側で管理する（Enter / パッドX）。
+				const bool confirm = (keys[DIK_RETURN] && !preKeys[DIK_RETURN]) || Controller::IsPressed(Controller::Button::kPadButton12);
+
+				// 完了済みなら、戦闘更新より先に決定を処理する。
+				if (BossTutorial::IsCompleted(tutorialState) && confirm) {
+					currentScene = SCENE_BOSS_SELECT;
+				} else {
+					BossTutorial::Update(tutorialState, state, currentScene, keys, preKeys, leftPressed, rightPressed);
+					// 完了と決定が同じフレームでも入力を取りこぼさない。
+					if (currentScene == SCENE_TUTORIAL && BossTutorial::IsCompleted(tutorialState) && confirm) {
+						currentScene = SCENE_BOSS_SELECT;
+					}
+				}
+				// 遷移先の初期化は次フレームの共通処理に任せる。
+				BossTutorial::Draw(tutorialState, state);
 				break;
 			}
-			break;
 
-		case SCENE_CLEAR:
-			if (resultFadeTimer >= resultFadeFrames) {
-				UpdateResultScene(currentScene, resultSelection, retryScene, keys, preKeys);
-			}
-			DrawClearScene(resultSelection);
-			DrawResultFade(resultFadeTimer, resultFadeFrames);
-			if (resultFadeTimer < resultFadeFrames) ++resultFadeTimer;
-			break;
+			case SCENE_BOSS_SELECT:
+				UpdateBossSelectScene(currentScene, bossSelection, keys, preKeys);
+				DrawBossSelectScene(bossSelection);
+				break;
 
-		case SCENE_GAMEOVER:
-			if (resultFadeTimer >= resultFadeFrames) {
-				UpdateResultScene(currentScene, resultSelection, retryScene, keys, preKeys);
-			}
-			DrawGameOverScene(resultSelection);
-			DrawResultFade(resultFadeTimer, resultFadeFrames);
-			if (resultFadeTimer < resultFadeFrames) ++resultFadeTimer;
-			break;
+			case SCENE_BOSS_A:
+				TimeAttack::Start();
+				if (oniClearMenuTimer < 0) {
+					BossA::Update(oniState, currentScene, keys, preKeys, leftPressed, rightPressed);
+					if (currentScene == SCENE_CLEAR && oniState.boss.hp <= 0) {
+						currentScene = SCENE_BOSS_A;
+						TimeAttack::Stop(true);
+						oniClearMenuTimer = 0;
+					}
+				}
+				if (oniClearMenuTimer >= 0) {
+					BossA::Draw(oniState);
+					DrawBossDefeatMenu("./Resources/images/Boss_A_Oni/OniMenu.png", oniClearMenuTimer);
+					if (++oniClearMenuTimer >= 45)
+						currentScene = SCENE_CLEAR;
+				} else if (currentScene == SCENE_BOSS_A) {
+					oniState.shakeX = 0;
+					oniState.shakeY = 0;
+					if (oniState.shakeTimer > 0 && oniState.shakeTotalFrames > 0) {
+						const float t = (float)oniState.shakeTimer / (float)oniState.shakeTotalFrames;
+						const float power = oniState.shakeMaxPower * t;
+						const int step = oniState.shakeTotalFrames - oniState.shakeTimer;
+						oniState.shakeX = (int)(sinf(step * 2.4f + 0.7f) * power);
+						oniState.shakeY = (int)(cosf(step * 3.1f + 0.4f) * power);
+					}
+					BossA::Draw(oniState);
+					TimeAttack::HUD();
+				}
+				break;
 
-		default:
-			break;
+			case SCENE_BOSS_B:
+				BossB::Update(dragonState, keys, preKeys, leftPressed, rightPressed);
+				// 龍戦の結果を受け取り、シーン切り替えはメイン側で行う。
+				switch (BossB::GetResult(dragonState)) {
+				case BossB::Result::Fighting:
+					BossB::Draw(dragonState);
+					TimeAttack::HUD();
+					break;
+				case BossB::Result::Cleared:
+					if (dragonClearMenuTimer < 0) {
+						TimeAttack::Stop(true);
+						dragonClearMenuTimer = 0;
+					}
+					BossB::Draw(dragonState);
+					DrawBossDefeatMenu("./Resources/images/Boss_B_Dragon/DragonMenu.png", dragonClearMenuTimer);
+					if (++dragonClearMenuTimer >= 45)
+						currentScene = SCENE_CLEAR;
+					break;
+				case BossB::Result::GameOver:
+					TimeAttack::Stop(false);
+					currentScene = SCENE_GAMEOVER;
+					break;
+				}
+				break;
+
+			case SCENE_CLEAR:
+				if (resultFadeTimer >= resultFadeFrames) {
+					UpdateResultScene(currentScene, resultSelection, retryScene, keys, preKeys);
+				}
+				DrawClearScene(resultSelection);
+				DrawResultFade(resultFadeTimer, resultFadeFrames);
+				if (resultFadeTimer < resultFadeFrames)
+					++resultFadeTimer;
+				break;
+
+			case SCENE_GAMEOVER:
+				if (resultFadeTimer >= resultFadeFrames) {
+					UpdateResultScene(currentScene, resultSelection, retryScene, keys, preKeys);
+				}
+				DrawGameOverScene(resultSelection);
+				DrawResultFade(resultFadeTimer, resultFadeFrames);
+				if (resultFadeTimer < resultFadeFrames)
+					++resultFadeTimer;
+				break;
+
+			default:
+				break;
 			}
 		}
 

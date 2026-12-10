@@ -437,7 +437,7 @@ static void DrawResultButton(int x, bool selected, bool clear, int texture, cons
 	Novice::DrawBox(x, 770, 420, 110, 0.0f, selected ? edge : 0x555555FFu, kFillModeWireFrame);
 	if (texture >= 0)
 		Novice::DrawSprite(x + 110, 775, texture, 1.0f, 1.0f, 0.0f, selected ? 0xFFFFFFFFu : 0xBBBBBBFFu);
-	else
+	else if (!clear)
 		DEBUG_SCREEN_PRINTF(x + 130, 815, "%s", fallback);
 }
 
@@ -475,8 +475,8 @@ static void DrawResultScene(bool clear, int selection) {
 	// 500×500のロゴを1.5倍で中央に描画する。
 	if (logo >= 0)
 		Novice::DrawSprite(585, 0, logo, 1.5f, 1.5f, 0.0f, 0xFFFFFFFFu);
-	else
-		DEBUG_SCREEN_PRINTF(860, 330, clear ? "GAME CLEAR" : "GAME OVER");
+	else if (!clear)
+		DEBUG_SCREEN_PRINTF(860, 330, "GAME OVER");
 	if (clear) {
 		DrawResultButton(270, selection == 0, true, retry, "RETRY");
 		DrawResultButton(750, selection == 1, true, boss, "BOSS SELECT");
